@@ -40,6 +40,9 @@ internal static class Program
             .UseWin32()
             .UseSkia()
             .UseHarfBuzz()
-            .LogToTrace();
+#if DEBUG
+            .LogToTrace()
+#endif
+            ;
     }
 }

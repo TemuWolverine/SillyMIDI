@@ -41,11 +41,15 @@ public sealed class App : Application
         configureHost?.Invoke(services);
         services.AddSillyMidiCore();
 
+#if DEBUG
         return services.BuildServiceProvider(new ServiceProviderOptions
         {
             ValidateOnBuild = true,
             ValidateScopes = true
         });
+#else
+        return services.BuildServiceProvider();
+#endif
     }
 
     public override void Initialize()
@@ -136,7 +140,7 @@ public sealed class App : Application
 
             try
             {
-                provider.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                provider.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));
             }
             catch
             {

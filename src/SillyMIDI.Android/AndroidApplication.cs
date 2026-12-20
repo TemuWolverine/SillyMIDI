@@ -26,6 +26,9 @@ public sealed class AndroidApplication : AvaloniaAndroidApplication<App>
         });
 
         return base.CustomizeAppBuilder(builder)
-            .LogToTrace();
+#if DEBUG
+            .LogToTrace()
+#endif
+            ;
     }
 }

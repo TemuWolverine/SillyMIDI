@@ -59,6 +59,7 @@ public sealed class FileLoggingTests
             settings.IsEnabled = false;
             logger.LogCritical("Disabled critical");
 
+            provider.Flush();
             var content = File.ReadAllText(logPath);
             Assert.DoesNotContain("Filtered info", content);
             Assert.Contains("[WRN] Playback: Visible warning", content);

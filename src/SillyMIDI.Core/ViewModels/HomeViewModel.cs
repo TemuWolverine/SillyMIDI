@@ -19,10 +19,8 @@ public sealed partial class HomeViewModel : PageViewModelBase
     }
 
     public BulkObservableCollection<RecommendationSectionViewModel> Recommendations { get; } = [];
-    public BulkObservableCollection<TrackRowViewModel> RecentlyPlayed { get; } = [];
 
     public bool HasRecommendations => Recommendations.Count > 0;
-    public bool HasRecentlyPlayed => RecentlyPlayed.Count > 0;
 
     public override async Task InitializeAsync()
     {
@@ -42,7 +40,7 @@ public sealed partial class HomeViewModel : PageViewModelBase
         try
         {
             var serverUrl = _service.CurrentServerUrl;
-            var (recSections, recentRows) = await Task.Run(async () =>
+            var recSections = await Task.Run(async () =>
             {
                 var recTask = _service.GetRecommendationsAsync();
                 var recentTask = _service.GetRecentlyPlayedAsync(16);
@@ -73,20 +71,14 @@ public sealed partial class HomeViewModel : PageViewModelBase
                     sections.Add(new RecommendationSectionViewModel(title, rec.Subtitle, cards, useWrapLayout));
                 }
 
-                var rows = recentTask.Result
-                    .Select((track, i) => new TrackRowViewModel(track, serverUrl, i + 1))
-                    .ToList();
-
-                return (sections, rows);
+                return sections;
             });
 
             Recommendations.ReplaceAll(recSections);
-            RecentlyPlayed.ReplaceAll(recentRows);
 
             _loaded = true;
             OnPropertyChanged(nameof(HasRecommendations));
-            OnPropertyChanged(nameof(HasRecentlyPlayed));
-            IsEmpty = Recommendations.Count == 0 && RecentlyPlayed.Count == 0;
+            IsEmpty = Recommendations.Count == 0;
         }
         catch (Exception ex)
         {
@@ -135,33 +127,6 @@ public sealed partial class HomeViewModel : PageViewModelBase
                     await _nav.PlayItemAsync(card.Item, PlayMode.Play);
                 }
                 break;
-        }
-    }
-
-    [RelayCommand]
-    private async Task PlayTrackAsync(TrackRowViewModel? row)
-    {
-        if (row is not null)
-        {
-            await _nav.PlayItemAsync(row.Item, PlayMode.Play);
-        }
-    }
-
-    [RelayCommand]
-    private async Task QueueNextAsync(TrackRowViewModel? row)
-    {
-        if (row is not null)
-        {
-            await _nav.PlayItemAsync(row.Item, PlayMode.Next);
-        }
-    }
-
-    [RelayCommand]
-    private async Task AddToQueueAsync(TrackRowViewModel? row)
-    {
-        if (row is not null)
-        {
-            await _nav.PlayItemAsync(row.Item, PlayMode.Add);
         }
     }
 

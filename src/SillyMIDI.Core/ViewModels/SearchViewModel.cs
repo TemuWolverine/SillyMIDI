@@ -1,3 +1,5 @@
+using Avalonia;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SillyMIDI.MusicAssistant.Models;
@@ -6,12 +8,14 @@ using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
 
-public sealed partial class SearchViewModel : PageViewModelBase
+public sealed partial class SearchViewModel : PageViewModelBase, IDisposable
 {
     private readonly IMusicAssistantService _service;
     private readonly INavigationService _nav;
+    private DispatcherTimer? _debounceTimer;
     private CancellationTokenSource? _debounceCts;
     private int _searchVersion;
+    private bool _disposed;
 
     public SearchViewModel(IMusicAssistantService service, INavigationService nav)
     {
@@ -53,6 +57,27 @@ public sealed partial class SearchViewModel : PageViewModelBase
 
     private void ScheduleSearch()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (Application.Current is not null)
+        {
+            if (_debounceTimer is null)
+            {
+                _debounceTimer = new DispatcherTimer
+                {
+                    Interval = TimeSpan.FromMilliseconds(300)
+                };
+                _debounceTimer.Tick += OnDebounceTick;
+            }
+
+            _debounceTimer.Stop();
+            _debounceTimer.Start();
+            return;
+        }
+
         _debounceCts?.Cancel();
         _debounceCts?.Dispose();
         _debounceCts = new CancellationTokenSource();
@@ -62,13 +87,45 @@ public sealed partial class SearchViewModel : PageViewModelBase
         {
             try
             {
-                await Task.Delay(300, token);
-                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(ExecuteSearchAsync);
+                await Task.Delay(300, token).ConfigureAwait(false);
+                if (!_disposed)
+                {
+                    await ExecuteSearchAsync().ConfigureAwait(false);
+                }
             }
             catch (OperationCanceledException)
             {
             }
-        });
+        }, token);
+    }
+
+    private void OnDebounceTick(object? sender, EventArgs e)
+    {
+        _debounceTimer?.Stop();
+        if (!_disposed)
+        {
+            _ = ExecuteSearchAsync();
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        if (_debounceTimer is not null)
+        {
+            _debounceTimer.Stop();
+            _debounceTimer.Tick -= OnDebounceTick;
+            _debounceTimer = null;
+        }
+
+        _debounceCts?.Cancel();
+        _debounceCts?.Dispose();
+        _debounceCts = null;
     }
 
     [RelayCommand]

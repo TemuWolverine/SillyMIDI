@@ -18,20 +18,4 @@ public partial class HomeView : UserControl
             _ = vm.OpenCardCommand.ExecuteAsync(card);
         }
     }
-
-    private void OnPlayTrackClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is HomeViewModel vm && sender is Button { DataContext: TrackRowViewModel row })
-        {
-            _ = vm.PlayTrackCommand.ExecuteAsync(row);
-        }
-    }
-
-    private void OnAddQueueClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is HomeViewModel vm && sender is Button { DataContext: TrackRowViewModel row })
-        {
-            _ = vm.AddToQueueCommand.ExecuteAsync(row);
-        }
-    }
 }

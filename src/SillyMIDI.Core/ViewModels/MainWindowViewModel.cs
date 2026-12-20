@@ -145,7 +145,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         IsInitializing = true;
         try
         {
-            var config = await _configService.LoadAsync();
+            var config = _configService.IsLoaded ? _configService.Current : await _configService.LoadAsync();
             Settings.SyncFromConfig(config);
             _themeService.ApplyTheme(config.ThemeMode);
             UpdateShowArtworkGradient();
@@ -191,43 +191,39 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private async Task EnterAuthenticatedShellAsync()
     {
-        BuildLibraryViewModels();
+        ResetLibraryViewModels();
         Settings.UpdateConnectionInfo(_configService.Current.ServerUrl, _service.CurrentUserName);
-        IsAuthenticated = true;
         IsSettingsSelected = false;
         SelectedNavIndex = 0;
+        IsAuthenticated = true;
         NavigateToIndex(0);
 
         await PlaybackBar.LoadPlayersAsync(_configService.Current.LastSelectedPlayerId);
     }
 
-    private void BuildLibraryViewModels()
+    private void ResetLibraryViewModels()
     {
-        _homeViewModel = _libraryPageFactory.CreateHome();
-        _searchViewModel = _libraryPageFactory.CreateSearch();
-        _artistsViewModel = _libraryPageFactory.CreateArtists();
-        _albumsViewModel = _libraryPageFactory.CreateAlbums();
-        _tracksViewModel = _libraryPageFactory.CreateTracks();
-        _playlistsViewModel = _libraryPageFactory.CreatePlaylists();
+        _homeViewModel = null;
+        _searchViewModel?.Dispose();
+        _searchViewModel = null;
+        _artistsViewModel = null;
+        _albumsViewModel = null;
+        _tracksViewModel = null;
+        _playlistsViewModel = null;
     }
 
     private void NavigateToIndex(int index)
     {
-        PageViewModelBase? target = index switch
+        PageViewModelBase target = index switch
         {
-            0 => _homeViewModel,
-            1 => _searchViewModel,
-            2 => _artistsViewModel,
-            3 => _albumsViewModel,
-            4 => _tracksViewModel,
-            5 => _playlistsViewModel,
-            _ => _homeViewModel
+            0 => _homeViewModel ??= _libraryPageFactory.CreateHome(),
+            1 => _searchViewModel ??= _libraryPageFactory.CreateSearch(),
+            2 => _artistsViewModel ??= _libraryPageFactory.CreateArtists(),
+            3 => _albumsViewModel ??= _libraryPageFactory.CreateAlbums(),
+            4 => _tracksViewModel ??= _libraryPageFactory.CreateTracks(),
+            5 => _playlistsViewModel ??= _libraryPageFactory.CreatePlaylists(),
+            _ => _homeViewModel ??= _libraryPageFactory.CreateHome()
         };
-
-        if (target is null)
-        {
-            return;
-        }
 
         IsSettingsSelected = false;
         _navigation.NavigateTo(target);
@@ -308,6 +304,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ArtworkColors.Clear();
         _dynamicColor.Clear();
         _navigation.Clear();
+        ResetLibraryViewModels();
         IsSettingsSelected = false;
         IsAuthenticated = false;
         Settings.UpdateConnectionInfo(null, null);
@@ -353,6 +350,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _navigation.StateChanged -= OnNavigationStateChanged;
         ArtworkColors.PropertyChanged -= OnArtworkColorsPropertyChanged;
         _configService.ConfigChanged -= OnConfigChanged;
+        ResetLibraryViewModels();
         if (_ownsNowPlaying)
         {
             NowPlaying.Dispose();

@@ -27,14 +27,16 @@ public static partial class LrcParser
         }
 
         var offset = TimeSpan.Zero;
-        var lines = lrcText.Replace("\r\n", "\n", StringComparison.Ordinal)
-            .Replace('\r', '\n')
-            .Split('\n');
-
-        foreach (var rawLine in lines)
+        foreach (var rawLine in lrcText.AsSpan().EnumerateLines())
         {
-            var offsetMatch = OffsetRegex().Match(rawLine);
-            if (offsetMatch.Success && int.TryParse(offsetMatch.Groups[1].Value, out var offsetMs))
+            if (rawLine.IndexOf("offset:", StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                continue;
+            }
+
+            var lineText = rawLine.ToString();
+            var offsetMatch = OffsetRegex().Match(lineText);
+            if (offsetMatch.Success && int.TryParse(offsetMatch.Groups[1].ValueSpan, out var offsetMs))
             {
                 offset = TimeSpan.FromMilliseconds(offsetMs);
                 break;
@@ -43,32 +45,60 @@ public static partial class LrcParser
 
         var result = new List<LyricLine>();
 
-        foreach (var rawLine in lines)
+        foreach (var rawLine in lrcText.AsSpan().EnumerateLines())
         {
-            var trimmed = rawLine.Trim();
-            if (trimmed.Length == 0)
+            var trimmedSpan = rawLine.Trim();
+            if (trimmedSpan.Length == 0 ||
+                !TimestampRegex().IsMatch(trimmedSpan) ||
+                MetadataTagRegex().IsMatch(trimmedSpan))
             {
                 continue;
             }
 
+            var trimmed = trimmedSpan.ToString();
             var matches = TimestampRegex().Matches(trimmed);
             if (matches.Count == 0)
             {
                 continue;
             }
 
-            if (MetadataTagRegex().IsMatch(trimmed))
+            string lyricText;
+            var firstMatch = matches[0];
+            if (matches.Count == 1)
             {
-                continue;
+                lyricText = string.Concat(trimmed.AsSpan(0, firstMatch.Index), trimmed.AsSpan(firstMatch.Index + firstMatch.Length)).Trim();
+            }
+            else
+            {
+                var sb = new System.Text.StringBuilder(trimmed.Length);
+                var pos = 0;
+                foreach (Match match in matches)
+                {
+                    if (match.Index > pos)
+                    {
+                        sb.Append(trimmed, pos, match.Index - pos);
+                    }
+
+                    pos = match.Index + match.Length;
+                }
+
+                if (pos < trimmed.Length)
+                {
+                    sb.Append(trimmed, pos, trimmed.Length - pos);
+                }
+
+                lyricText = sb.ToString().Trim();
             }
 
-            var lyricText = TimestampRegex().Replace(trimmed, string.Empty);
-            lyricText = EnhancedWordTagRegex().Replace(lyricText, string.Empty).Trim();
+            if (lyricText.Contains('<'))
+            {
+                lyricText = EnhancedWordTagRegex().Replace(lyricText, string.Empty).Trim();
+            }
 
             foreach (Match match in matches)
             {
-                if (!int.TryParse(match.Groups[1].Value, out var minutes) ||
-                    !int.TryParse(match.Groups[2].Value, out var seconds))
+                if (!int.TryParse(match.Groups[1].ValueSpan, out var minutes) ||
+                    !int.TryParse(match.Groups[2].ValueSpan, out var seconds))
                 {
                     continue;
                 }
@@ -76,7 +106,7 @@ public static partial class LrcParser
                 var milliseconds = 0;
                 if (match.Groups[3].Success)
                 {
-                    var frac = match.Groups[3].Value;
+                    var frac = match.Groups[3].ValueSpan;
                     if (int.TryParse(frac, out var parsedFrac))
                     {
                         milliseconds = frac.Length switch
@@ -109,18 +139,20 @@ public static partial class LrcParser
             return [];
         }
 
-        var rawLines = plainText.Replace("\r\n", "\n", StringComparison.Ordinal)
-            .Replace('\r', '\n')
-            .Split('\n');
+        var lines = new List<string>();
+        foreach (var rawLine in plainText.AsSpan().EnumerateLines())
+        {
+            lines.Add(rawLine.TrimEnd().ToString());
+        }
 
         var start = 0;
-        var end = rawLines.Length - 1;
-        while (start <= end && string.IsNullOrWhiteSpace(rawLines[start]))
+        var end = lines.Count - 1;
+        while (start <= end && lines[start].Length == 0)
         {
             start++;
         }
 
-        while (end >= start && string.IsNullOrWhiteSpace(rawLines[end]))
+        while (end >= start && lines[end].Length == 0)
         {
             end--;
         }
@@ -133,7 +165,7 @@ public static partial class LrcParser
         var result = new List<LyricLine>(end - start + 1);
         for (var i = start; i <= end; i++)
         {
-            result.Add(new LyricLine(null, rawLines[i].TrimEnd()));
+            result.Add(new LyricLine(null, lines[i]));
         }
 
         return result;

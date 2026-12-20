@@ -33,7 +33,20 @@ public static class ImageUrlHelper
             return string.Empty;
         }
 
+        if (!char.IsWhiteSpace(serverUrl[0]) &&
+            !char.IsWhiteSpace(serverUrl[^1]) &&
+            serverUrl[^1] != '/' &&
+            !serverUrl.Contains("://", StringComparison.Ordinal))
+        {
+            return serverUrl;
+        }
+
         var trimmed = serverUrl.Trim().TrimEnd('/');
+        if (!trimmed.Contains("://", StringComparison.Ordinal))
+        {
+            return trimmed;
+        }
+
         if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) &&
             (uri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase) ||
              uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase) ||

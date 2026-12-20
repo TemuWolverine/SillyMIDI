@@ -3,6 +3,7 @@ namespace SillyMIDI.Configuration;
 public interface IAppConfigService
 {
     AppConfig Current { get; }
+    bool IsLoaded { get; }
     event Action<AppConfig>? ConfigChanged;
 
     AppConfig LoadSync();

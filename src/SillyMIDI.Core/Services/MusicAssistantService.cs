@@ -13,6 +13,9 @@ namespace SillyMIDI.Services;
 
 public sealed class MusicAssistantService : IMusicAssistantService, IDisposable, IAsyncDisposable
 {
+    private static readonly TimeSpan DisconnectDisposeTimeout = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan ShutdownDisposeTimeout = TimeSpan.FromMilliseconds(300);
+
     private readonly ILogger<MusicAssistantService> _logger;
     private MusicAssistantClient? _client;
     private IDisposable? _eventSubscription;
@@ -105,7 +108,7 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
             {
                 if (!assigned && client is not null)
                 {
-                    await DisposeClientBestEffortAsync(client).ConfigureAwait(false);
+                    await DisposeClientBestEffortAsync(client, DisconnectDisposeTimeout).ConfigureAwait(false);
                 }
             }
         }, cancellationToken);
@@ -168,7 +171,7 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
             {
                 if (!assigned && client is not null)
                 {
-                    await DisposeClientBestEffortAsync(client).ConfigureAwait(false);
+                    await DisposeClientBestEffortAsync(client, DisconnectDisposeTimeout).ConfigureAwait(false);
                 }
             }
         }, cancellationToken);
@@ -187,16 +190,33 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
 
         if (client is not null)
         {
-            await DisposeClientBestEffortAsync(client).ConfigureAwait(false);
+            await DisposeClientBestEffortAsync(client, DisconnectDisposeTimeout).ConfigureAwait(false);
             _logger.LogInformation("Disconnected from Music Assistant.");
         }
     }
 
-    private async Task DisposeClientBestEffortAsync(MusicAssistantClient client)
+    private async Task DisposeClientBestEffortAsync(MusicAssistantClient client, TimeSpan timeout)
     {
         try
         {
-            await client.DisposeAsync().ConfigureAwait(false);
+            await Task.Run(async () => await client.DisposeAsync().ConfigureAwait(false))
+                .WaitAsync(timeout)
+                .ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            _logger.LogDebug("Timed out waiting {TimeoutMs}ms for Music Assistant client async disposal; forcing synchronous dispose.", timeout.TotalMilliseconds);
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    client.Dispose();
+                }
+                catch
+                {
+                    // Best-effort teardown.
+                }
+            });
         }
         catch (Exception ex)
         {
@@ -591,7 +611,7 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
         var client = Interlocked.Exchange(ref _client, null);
         if (client is not null)
         {
-            await DisposeClientBestEffortAsync(client).ConfigureAwait(false);
+            await DisposeClientBestEffortAsync(client, ShutdownDisposeTimeout).ConfigureAwait(false);
         }
     }
 }
