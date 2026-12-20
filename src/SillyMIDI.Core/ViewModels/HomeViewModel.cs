@@ -54,7 +54,7 @@ public sealed partial class HomeViewModel : PageViewModelBase
                     var recentCards = recentTask.Result
                         .Select(i => new MediaCardViewModel(i, serverUrl, artworkSize: 256))
                         .ToList();
-                    sections.Add(new RecommendationSectionViewModel("Recently played", null, recentCards));
+                    sections.Add(new RecommendationSectionViewModel("Recently played", null, recentCards, useWrapLayout: true));
                 }
 
                 foreach (var rec in recTask.Result)
@@ -68,7 +68,9 @@ public sealed partial class HomeViewModel : PageViewModelBase
                         .Take(12)
                         .Select(i => new MediaCardViewModel(i, serverUrl, artworkSize: 256))
                         .ToList();
-                    sections.Add(new RecommendationSectionViewModel(rec.Name, rec.Subtitle, cards));
+                    var title = rec.Name ?? string.Empty;
+                    var useWrapLayout = string.Equals(title.Trim(), "Recently played", StringComparison.OrdinalIgnoreCase);
+                    sections.Add(new RecommendationSectionViewModel(title, rec.Subtitle, cards, useWrapLayout));
                 }
 
                 var rows = recentTask.Result

@@ -1,12 +1,14 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:SillyMIDI.ViewModels"
+             xmlns:behaviors="using:SillyMIDI.Behaviors"
              xmlns:controls="using:SillyMIDI.Controls"
              xmlns:theme="using:CCSWE.Avalonia.Material"
              x:Class="SillyMIDI.Views.ArtistsView"
              x:DataType="vm:ArtistsViewModel">
-  <ScrollViewer Padding="24,16,24,24">
-    <StackPanel Spacing="20">
+  <Grid RowDefinitions="Auto,*,Auto" Margin="24,16,24,16" RowSpacing="12">
+    <!-- Row 0: Header + Error -->
+    <StackPanel Grid.Row="0" Spacing="12">
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
         <TextBlock Grid.Column="0" Classes="HeadlineMedium" Text="Artists" VerticalAlignment="Center" />
         <CheckBox Grid.Column="1" Content="Favorites" IsChecked="{Binding FavoritesOnly}" VerticalAlignment="Center" />
@@ -15,28 +17,28 @@
         </Button>
       </Grid>
 
-      <StackPanel IsVisible="{Binding IsLoading}" Spacing="10" HorizontalAlignment="Center" Margin="0,48">
-        <theme:CircularProgressIndicator IsIndeterminate="True" Width="36" Height="36" />
-        <TextBlock Classes="BodyMedium" Text="Loading artists..." Foreground="{DynamicResource OnSurfaceVariant}" />
-      </StackPanel>
-
       <Border IsVisible="{Binding HasError}" CornerRadius="16" Padding="18" Background="{DynamicResource ErrorContainer}">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
           <TextBlock Grid.Column="0" Classes="BodyMedium" Text="{Binding ErrorMessage}" Foreground="{DynamicResource OnErrorContainer}" VerticalAlignment="Center" TextWrapping="Wrap" />
           <Button Grid.Column="1" Classes="FilledTonal" Content="Retry" Command="{Binding ReloadCommand}" />
         </Grid>
       </Border>
+    </StackPanel>
 
-      <StackPanel IsVisible="{Binding IsEmpty}" Spacing="8" HorizontalAlignment="Center" Margin="0,48">
-        <PathIcon Data="{DynamicResource IconArtist}" Width="40" Height="40" Foreground="{DynamicResource OnSurfaceVariant}" Opacity="0.6" />
-        <TextBlock Classes="TitleMedium" Text="No artists found" HorizontalAlignment="Center" />
-      </StackPanel>
-
-      <ItemsControl ItemsSource="{Binding Artists}">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
+    <!-- Row 1: Artist Card Grid + Loading/Empty Overlays -->
+    <Panel Grid.Row="1">
+      <ListBox Classes="VirtualizedList"
+               ItemsSource="{Binding Artists}"
+               IsVisible="{Binding !IsLoading}"
+               behaviors:GridScrollBehavior.HasMoreItems="{Binding CanLoadMore}"
+               behaviors:GridScrollBehavior.IsLoading="{Binding IsLoadingMore}"
+               behaviors:GridScrollBehavior.LoadMoreCommand="{Binding LoadMoreCommand}">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:MediaCardViewModel">
             <Button Classes="MediaCardButton" Width="168" Click="OnArtistClick">
               <StackPanel Spacing="10" HorizontalAlignment="Center">
@@ -45,15 +47,38 @@
               </StackPanel>
             </Button>
           </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+        </ListBox.ItemTemplate>
+      </ListBox>
 
-      <Button Classes="FilledTonal"
-              Content="Load more"
-              Command="{Binding LoadMoreCommand}"
-              IsVisible="{Binding CanLoadMore}"
-              IsEnabled="{Binding !IsLoadingMore}"
-              HorizontalAlignment="Center" />
+      <StackPanel IsVisible="{Binding IsLoading}"
+                  Spacing="10"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center">
+        <theme:CircularProgressIndicator IsIndeterminate="True" Width="36" Height="36" />
+        <TextBlock Classes="BodyMedium" Text="Loading artists..." Foreground="{DynamicResource OnSurfaceVariant}" />
+      </StackPanel>
+
+      <StackPanel IsVisible="{Binding IsEmpty}"
+                  Spacing="8"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center">
+        <PathIcon Data="{DynamicResource IconArtist}" Width="40" Height="40" Foreground="{DynamicResource OnSurfaceVariant}" Opacity="0.6" />
+        <TextBlock Classes="TitleMedium" Text="No artists found" HorizontalAlignment="Center" />
+      </StackPanel>
+    </Panel>
+
+    <!-- Row 2: Inline infinite-scroll loading indicator -->
+    <StackPanel Grid.Row="2"
+                Orientation="Horizontal"
+                Spacing="8"
+                HorizontalAlignment="Center"
+                IsVisible="{Binding IsLoadingMore}"
+                Margin="0,4,0,0">
+      <theme:CircularProgressIndicator IsIndeterminate="True" Width="20" Height="20" />
+      <TextBlock Classes="BodySmall"
+                 Text="Loading more..."
+                 Foreground="{DynamicResource OnSurfaceVariant}"
+                 VerticalAlignment="Center" />
     </StackPanel>
-  </ScrollViewer>
+  </Grid>
 </UserControl>

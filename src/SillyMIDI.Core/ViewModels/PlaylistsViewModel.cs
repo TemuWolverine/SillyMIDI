@@ -25,6 +25,12 @@ public sealed partial class PlaylistsViewModel : PageViewModelBase
     [ObservableProperty]
     private bool _favoritesOnly;
 
+    [ObservableProperty]
+    private bool _canLoadMore;
+
+    [ObservableProperty]
+    private bool _isLoadingMore;
+
     partial void OnFavoritesOnlyChanged(bool value)
     {
         _ = ReloadAsync();
@@ -41,20 +47,23 @@ public sealed partial class PlaylistsViewModel : PageViewModelBase
     {
         var version = Interlocked.Increment(ref _loadVersion);
         IsLoading = true;
+        CanLoadMore = false;
         ErrorMessage = null;
         try
         {
             var favoritesOnly = FavoritesOnly;
             var serverUrl = _service.CurrentServerUrl;
-            var cards = await Task.Run(async () =>
+            var (cards, count) = await Task.Run(async () =>
             {
                 var items = await _service.GetPlaylistsAsync(limit: PageSize, offset: 0, favoriteOnly: favoritesOnly).ConfigureAwait(false);
-                return items.Select(p => new MediaCardViewModel(p, serverUrl, artworkSize: 256)).ToList();
+                var list = items.Select(p => new MediaCardViewModel(p, serverUrl, artworkSize: 256)).ToList();
+                return (list, items.Count);
             });
 
             if (version != Volatile.Read(ref _loadVersion)) return;
 
             Playlists.ReplaceAll(cards);
+            CanLoadMore = count >= PageSize;
             IsEmpty = Playlists.Count == 0;
             _loaded = true;
         }
@@ -71,6 +80,42 @@ public sealed partial class PlaylistsViewModel : PageViewModelBase
             {
                 IsLoading = false;
             }
+        }
+    }
+
+    [RelayCommand]
+    private async Task LoadMoreAsync()
+    {
+        if (IsLoading || IsLoadingMore || !CanLoadMore) return;
+        var version = Volatile.Read(ref _loadVersion);
+        var offset = Playlists.Count;
+        var favoritesOnly = FavoritesOnly;
+        var serverUrl = _service.CurrentServerUrl;
+        IsLoadingMore = true;
+        try
+        {
+            var (cards, count) = await Task.Run(async () =>
+            {
+                var items = await _service.GetPlaylistsAsync(limit: PageSize, offset: offset, favoriteOnly: favoritesOnly).ConfigureAwait(false);
+                var list = items.Select(p => new MediaCardViewModel(p, serverUrl, artworkSize: 256)).ToList();
+                return (list, items.Count);
+            });
+
+            if (version != Volatile.Read(ref _loadVersion)) return;
+
+            Playlists.AddRange(cards);
+            CanLoadMore = count >= PageSize;
+        }
+        catch (Exception ex)
+        {
+            if (version == Volatile.Read(ref _loadVersion))
+            {
+                ErrorMessage = $"Failed to load more playlists: {ex.Message}";
+            }
+        }
+        finally
+        {
+            IsLoadingMore = false;
         }
     }
 

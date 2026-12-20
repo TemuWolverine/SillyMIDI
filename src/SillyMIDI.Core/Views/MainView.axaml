@@ -38,6 +38,9 @@
     <DataTemplate DataType="vm:SettingsViewModel">
       <views:SettingsView />
     </DataTemplate>
+    <DataTemplate DataType="vm:NowPlayingViewModel">
+      <views:NowPlayingView />
+    </DataTemplate>
   </UserControl.DataTemplates>
 
   <Panel>
@@ -126,7 +129,49 @@
                 CornerRadius="24"
                 ClipToBounds="True"
                 Background="{DynamicResource SurfaceContainerLow}">
-          <DockPanel LastChildFill="True">
+          <Panel>
+            <Rectangle HorizontalAlignment="Stretch"
+                       VerticalAlignment="Stretch"
+                       IsHitTestVisible="False"
+                       Classes="ArtworkBackdrop"
+                       Classes.SlotB="{Binding ArtworkColors.IsSlotBActive}"
+                       Classes.Active="{Binding ShowArtworkGradient}">
+              <Rectangle.Styles>
+                <Style Selector="Rectangle.ArtworkBackdrop" x:DataType="vm:MainWindowViewModel">
+                  <Setter Property="Opacity" Value="0" />
+                  <Setter Property="Fill">
+                    <RadialGradientBrush Center="50%, 50%" GradientOrigin="100%, -15%" RadiusX="125%" RadiusY="125%">
+                      <RadialGradientBrush.GradientStops>
+                        <GradientStop Offset="0.142" Color="{Binding ArtworkColors.ColorSetA.Primary}" />
+                        <GradientStop Offset="1" Color="{Binding ArtworkColors.ColorSetA.Secondary}" />
+                      </RadialGradientBrush.GradientStops>
+                    </RadialGradientBrush>
+                  </Setter>
+                </Style>
+                <Style Selector="Rectangle.ArtworkBackdrop.SlotB" x:DataType="vm:MainWindowViewModel">
+                  <Setter Property="Fill">
+                    <RadialGradientBrush Center="50%, 50%" GradientOrigin="100%, -15%" RadiusX="125%" RadiusY="125%">
+                      <RadialGradientBrush.GradientStops>
+                        <GradientStop Offset="0.142" Color="{Binding ArtworkColors.ColorSetB.Primary}" />
+                        <GradientStop Offset="1" Color="{Binding ArtworkColors.ColorSetB.Secondary}" />
+                      </RadialGradientBrush.GradientStops>
+                    </RadialGradientBrush>
+                  </Setter>
+                </Style>
+                <Style Selector="Rectangle.ArtworkBackdrop.Active">
+                  <Setter Property="Opacity" Value="{DynamicResource ArtworkBackdropActiveOpacity}" />
+                </Style>
+              </Rectangle.Styles>
+
+              <Rectangle.Transitions>
+                <Transitions>
+                  <BrushTransition Property="Fill" Duration="0:0:1" />
+                  <DoubleTransition Property="Opacity" Duration="0:0:0.6" />
+                </Transitions>
+              </Rectangle.Transitions>
+            </Rectangle>
+
+            <DockPanel LastChildFill="True">
             <!-- Slim dismissible update banner -->
             <Border DockPanel.Dock="Top"
                     IsVisible="{Binding ShowUpdateBanner}"
@@ -181,8 +226,9 @@
               </Button>
             </Border>
 
-            <ContentControl Content="{Binding CurrentPage}" />
-          </DockPanel>
+              <ContentControl Content="{Binding CurrentPage}" />
+            </DockPanel>
+          </Panel>
         </Border>
 
         <!-- Row 1, Spanning Col 0 & 1: Full-width Playback Bar -->

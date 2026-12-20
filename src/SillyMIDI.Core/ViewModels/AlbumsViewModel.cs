@@ -47,6 +47,7 @@ public sealed partial class AlbumsViewModel : PageViewModelBase
     {
         var version = Interlocked.Increment(ref _loadVersion);
         IsLoading = true;
+        CanLoadMore = false;
         ErrorMessage = null;
         try
         {
@@ -85,7 +86,7 @@ public sealed partial class AlbumsViewModel : PageViewModelBase
     [RelayCommand]
     private async Task LoadMoreAsync()
     {
-        if (IsLoadingMore || !CanLoadMore) return;
+        if (IsLoading || IsLoadingMore || !CanLoadMore) return;
         var version = Volatile.Read(ref _loadVersion);
         var offset = Albums.Count;
         var favoritesOnly = FavoritesOnly;
