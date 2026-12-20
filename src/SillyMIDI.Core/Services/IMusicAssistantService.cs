@@ -28,6 +28,10 @@ public interface IMusicAssistantService
     Task SeekAsync(string queueId, int positionSeconds);
     Task SetVolumeAsync(string playerId, int volumeLevel);
     Task SetMuteAsync(string playerId, bool muted);
+    Task SetGroupVolumeAsync(string playerId, int volumeLevel);
+    Task SetGroupMuteAsync(string playerId, bool muted);
+    Task AddPlayerToGroupAsync(string targetPlayerId, string memberPlayerId);
+    Task RemovePlayerFromGroupAsync(string targetPlayerId, string memberPlayerId);
     Task SetShuffleAsync(string queueId, bool shuffleEnabled);
     Task SetRepeatAsync(string queueId, RepeatMode repeatMode);
     Task SetPowerAsync(string playerId, bool powered);

@@ -45,8 +45,48 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
     public Task PreviousAsync(string playerId) => Task.CompletedTask;
     public int? LastSeekPositionSeconds { get; private set; }
     public Task SeekAsync(string queueId, int positionSeconds) { LastSeekPositionSeconds = positionSeconds; return Task.CompletedTask; }
-    public Task SetVolumeAsync(string playerId, int volumeLevel) => Task.CompletedTask;
-    public Task SetMuteAsync(string playerId, bool muted) => Task.CompletedTask;
+    public List<(string PlayerId, int VolumeLevel)> VolumeCalls { get; } = [];
+    public List<(string PlayerId, bool Muted)> MuteCalls { get; } = [];
+    public List<(string PlayerId, int VolumeLevel)> GroupVolumeCalls { get; } = [];
+    public List<(string PlayerId, bool Muted)> GroupMuteCalls { get; } = [];
+    public List<(string TargetPlayerId, string MemberPlayerId)> AddedToGroupCalls { get; } = [];
+    public List<(string TargetPlayerId, string MemberPlayerId)> RemovedFromGroupCalls { get; } = [];
+
+    public Task SetVolumeAsync(string playerId, int volumeLevel)
+    {
+        VolumeCalls.Add((playerId, volumeLevel));
+        return Task.CompletedTask;
+    }
+
+    public Task SetMuteAsync(string playerId, bool muted)
+    {
+        MuteCalls.Add((playerId, muted));
+        return Task.CompletedTask;
+    }
+
+    public Task SetGroupVolumeAsync(string playerId, int volumeLevel)
+    {
+        GroupVolumeCalls.Add((playerId, volumeLevel));
+        return Task.CompletedTask;
+    }
+
+    public Task SetGroupMuteAsync(string playerId, bool muted)
+    {
+        GroupMuteCalls.Add((playerId, muted));
+        return Task.CompletedTask;
+    }
+
+    public Task AddPlayerToGroupAsync(string targetPlayerId, string memberPlayerId)
+    {
+        AddedToGroupCalls.Add((targetPlayerId, memberPlayerId));
+        return Task.CompletedTask;
+    }
+
+    public Task RemovePlayerFromGroupAsync(string targetPlayerId, string memberPlayerId)
+    {
+        RemovedFromGroupCalls.Add((targetPlayerId, memberPlayerId));
+        return Task.CompletedTask;
+    }
     public Task SetShuffleAsync(string queueId, bool shuffleEnabled) => Task.CompletedTask;
     public Task SetRepeatAsync(string queueId, RepeatMode repeatMode) { LastRepeatMode = repeatMode; return Task.CompletedTask; }
     public Task SetPowerAsync(string playerId, bool powered) => Task.CompletedTask;

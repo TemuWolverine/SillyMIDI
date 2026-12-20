@@ -143,11 +143,11 @@
           </StackPanel>
           <Button.Flyout>
             <Flyout Placement="TopEdgeAlignedRight">
-              <StackPanel Width="290" Spacing="10" Margin="4">
+              <StackPanel Width="350" Spacing="10" Margin="4">
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Grid.Column="0"
                              Classes="TitleSmall"
-                             Text="Network Players"
+                             Text="Players &amp; Groups"
                              VerticalAlignment="Center" />
                   <Button Grid.Column="1"
                           Classes="TransportIcon"
@@ -158,38 +158,138 @@
                   </Button>
                 </Grid>
 
-                <ScrollViewer MaxHeight="320">
+                <!-- Overall Group Volume -->
+                <Border IsVisible="{Binding IsGroupActive}"
+                        CornerRadius="14"
+                        Padding="12,10"
+                        Background="{DynamicResource SurfaceContainerHigh}">
+                  <StackPanel Spacing="6">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Grid.Column="0"
+                                 Classes="LabelLarge"
+                                 Text="Group volume"
+                                 VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1"
+                                 Classes="LabelSmall"
+                                 Text="{Binding ActiveGroupMembersLabel}"
+                                 Foreground="{DynamicResource OnSurfaceVariant}"
+                                 VerticalAlignment="Center" />
+                    </Grid>
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                      <Button Grid.Column="0"
+                              Classes="TransportIcon"
+                              Classes.Active="{Binding IsMuted}"
+                              Width="32"
+                              Height="32"
+                              Command="{Binding ToggleMuteCommand}"
+                              ToolTip.Tip="Mute / Unmute group"
+                              AutomationProperties.Name="Mute or unmute group">
+                        <Panel>
+                          <PathIcon Data="{DynamicResource IconVolumeHigh}" Width="18" Height="18" IsVisible="{Binding !IsMuted}" />
+                          <PathIcon Data="{DynamicResource IconVolumeMute}" Width="18" Height="18" IsVisible="{Binding IsMuted}" />
+                        </Panel>
+                      </Button>
+                      <Slider Grid.Column="1"
+                              Minimum="0"
+                              Maximum="100"
+                              Value="{Binding VolumeLevel, Mode=TwoWay}"
+                              VerticalAlignment="Center"
+                              AutomationProperties.Name="Group volume" />
+                      <TextBlock Grid.Column="2"
+                                 Classes="LabelSmall"
+                                 Text="{Binding VolumePercentText}"
+                                 Foreground="{DynamicResource OnSurfaceVariant}"
+                                 MinWidth="32"
+                                 TextAlignment="Right"
+                                 VerticalAlignment="Center" />
+                    </Grid>
+                  </StackPanel>
+                </Border>
+
+                <ScrollViewer MaxHeight="440">
                   <ItemsControl ItemsSource="{Binding Players}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:PlayerItemViewModel">
                         <Border CornerRadius="14"
-                                Padding="6,4"
+                                Padding="8,6"
                                 Margin="0,2"
                                 Background="{DynamicResource SurfaceContainerLow}">
-                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                            <Button Grid.Column="0"
-                                    Classes="Text"
-                                    HorizontalAlignment="Stretch"
-                                    HorizontalContentAlignment="Left"
-                                    Click="OnPlayerRowClick">
-                              <StackPanel Spacing="1">
-                                <TextBlock Classes="LabelLarge"
-                                           Text="{Binding DisplayName}"
-                                           TextTrimming="CharacterEllipsis" />
-                                <TextBlock Classes="BodySmall"
-                                           Text="{Binding StateText}"
-                                           Foreground="{DynamicResource OnSurfaceVariant}" />
-                              </StackPanel>
-                            </Button>
-                            <Button Grid.Column="1"
-                                    Classes="TransportIcon"
-                                    Classes.Active="{Binding IsPowered}"
-                                    Click="OnPlayerPowerClick"
-                                    ToolTip.Tip="Toggle power"
-                                    AutomationProperties.Name="Toggle player power">
-                              <PathIcon Data="{DynamicResource IconPower}" Width="18" Height="18" />
-                            </Button>
-                          </Grid>
+                          <StackPanel Spacing="4">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                              <Panel Grid.Column="0" VerticalAlignment="Center">
+                                <CheckBox IsVisible="{Binding ShowGroupCheckbox}"
+                                          IsChecked="{Binding IsInCurrentGroup, Mode=OneWay}"
+                                          IsEnabled="{Binding CanToggleGroupMembership}"
+                                          Click="OnPlayerGroupCheckClick"
+                                          ToolTip.Tip="{Binding GroupCheckboxTooltip}"
+                                          AutomationProperties.Name="{Binding GroupCheckboxAutomationName}"
+                                          VerticalAlignment="Center" />
+                                <PathIcon Data="{DynamicResource IconSpeaker}"
+                                          Width="18"
+                                          Height="18"
+                                          Margin="4,0"
+                                          IsVisible="{Binding IsGroupPlayer}"
+                                          Foreground="{DynamicResource Primary}"
+                                          VerticalAlignment="Center" />
+                              </Panel>
+                              <Button Grid.Column="1"
+                                      Classes="Text"
+                                      HorizontalAlignment="Stretch"
+                                      HorizontalContentAlignment="Left"
+                                      Click="OnPlayerRowClick">
+                                <StackPanel Spacing="1">
+                                  <TextBlock Classes="LabelLarge"
+                                             Text="{Binding DisplayName}"
+                                             TextTrimming="CharacterEllipsis" />
+                                  <TextBlock Classes="BodySmall"
+                                             Text="{Binding SubtitleText}"
+                                             Foreground="{DynamicResource OnSurfaceVariant}"
+                                             TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                              </Button>
+                              <Button Grid.Column="2"
+                                      Classes="TransportIcon"
+                                      Classes.Active="{Binding IsPowered}"
+                                      Click="OnPlayerPowerClick"
+                                      ToolTip.Tip="Toggle power"
+                                      AutomationProperties.Name="Toggle player power">
+                                <PathIcon Data="{DynamicResource IconPower}" Width="18" Height="18" />
+                              </Button>
+                            </Grid>
+
+                            <!-- Individual speaker volume for current group members -->
+                            <Grid IsVisible="{Binding ShowIndividualVolume}"
+                                  ColumnDefinitions="Auto,*,Auto"
+                                  ColumnSpacing="8"
+                                  Margin="4,2,4,0">
+                              <Button Grid.Column="0"
+                                      Classes="TransportIcon"
+                                      Classes.Active="{Binding IsMuted}"
+                                      Width="30"
+                                      Height="30"
+                                      Click="OnPlayerMuteClick"
+                                      ToolTip.Tip="Mute / Unmute speaker"
+                                      AutomationProperties.Name="{Binding MuteButtonAutomationName}">
+                                <Panel>
+                                  <PathIcon Data="{DynamicResource IconVolumeHigh}" Width="16" Height="16" IsVisible="{Binding !IsMuted}" />
+                                  <PathIcon Data="{DynamicResource IconVolumeMute}" Width="16" Height="16" IsVisible="{Binding IsMuted}" />
+                                </Panel>
+                              </Button>
+                              <Slider Grid.Column="1"
+                                      Minimum="0"
+                                      Maximum="100"
+                                      Value="{Binding VolumeLevel, Mode=TwoWay}"
+                                      VerticalAlignment="Center"
+                                      AutomationProperties.Name="{Binding VolumeSliderAutomationName}" />
+                              <TextBlock Grid.Column="2"
+                                         Classes="LabelSmall"
+                                         Text="{Binding VolumePercentText}"
+                                         Foreground="{DynamicResource OnSurfaceVariant}"
+                                         MinWidth="32"
+                                         TextAlignment="Right"
+                                         VerticalAlignment="Center" />
+                            </Grid>
+                          </StackPanel>
                         </Border>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>

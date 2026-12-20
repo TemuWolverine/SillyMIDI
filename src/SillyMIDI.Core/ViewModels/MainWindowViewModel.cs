@@ -38,7 +38,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         PlaybackBarViewModel playbackBar,
         SettingsViewModel settings,
         ILibraryPageFactory libraryPageFactory,
-        ILogger<MainWindowViewModel>? logger = null)
+        ILogger<MainWindowViewModel>? logger = null,
+        IArtworkColorService? artworkColors = null)
     {
         ArgumentNullException.ThrowIfNull(configService);
         ArgumentNullException.ThrowIfNull(service);
@@ -63,6 +64,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Login = login;
         PlaybackBar = playbackBar;
         Settings = settings;
+        ArtworkColors = artworkColors ?? playbackBar.ArtworkColors;
 
         Login.Authenticated += OnAuthenticated;
         Settings.SignOutRequested += OnSignOutRequested;
@@ -73,6 +75,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public LoginViewModel Login { get; }
     public PlaybackBarViewModel PlaybackBar { get; }
     public SettingsViewModel Settings { get; }
+    public IArtworkColorService ArtworkColors { get; }
 
     [ObservableProperty]
     private bool _isInitializing = true;
@@ -266,6 +269,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         _logger.LogInformation("Signing out of Music Assistant.");
         await _service.DisconnectAsync();
+        ArtworkColors.Clear();
         _dynamicColor.Clear();
         _navigation.Clear();
         IsSettingsSelected = false;

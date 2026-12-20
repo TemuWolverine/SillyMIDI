@@ -37,6 +37,10 @@ internal static class Program
 
         return AppBuilder.Configure<App>()
             .UseX11()
+            // Avalonia 12 gates X11 client-side drawn decorations behind the experimental AVALONIA_X11_CSD diagnostic.
+#pragma warning disable AVALONIA_X11_CSD
+            .With(new X11PlatformOptions { EnableDrawnDecorations = true })
+#pragma warning restore AVALONIA_X11_CSD
             .UseSkia()
             .UseHarfBuzz()
             .LogToTrace();

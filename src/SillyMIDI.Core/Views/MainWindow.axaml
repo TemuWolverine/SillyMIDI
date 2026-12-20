@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:chrome="using:Avalonia.Controls.Chrome"
         xmlns:views="using:SillyMIDI.Views"
         x:Class="SillyMIDI.Views.MainWindow"
         Title="SillyMIDI"
@@ -7,6 +8,16 @@
         Height="820"
         MinWidth="900"
         MinHeight="600"
-        Background="{DynamicResource Background}">
-  <views:MainView />
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="36"
+        chrome:WindowDrawnDecorations.TitleBarDecorations="Title, MinimizeButton, MaximizeButton, CloseButton"
+        Background="{DynamicResource Surface}">
+  <Window.Styles>
+    <Style Selector="Button#PART_FullScreenButton">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+  </Window.Styles>
+  <Grid x:Name="WindowRoot">
+    <views:MainView />
+  </Grid>
 </Window>

@@ -290,6 +290,33 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
             await RequireWs().PlayersCmdVolumeMuteAsync(playerId, muted).ConfigureAwait(false);
         });
 
+    public Task SetGroupVolumeAsync(string playerId, int volumeLevel)
+        => RunOffUiAsync(async () =>
+        {
+            await RequireWs().PlayersCmdGroupVolumeAsync(playerId, Math.Clamp(volumeLevel, 0, 100)).ConfigureAwait(false);
+        });
+
+    public Task SetGroupMuteAsync(string playerId, bool muted)
+        => RunOffUiAsync(async () =>
+        {
+            await RequireWs().PlayersCmdGroupVolumeMuteAsync(playerId, muted).ConfigureAwait(false);
+        });
+
+    public Task AddPlayerToGroupAsync(string targetPlayerId, string memberPlayerId)
+        => RunOffUiAsync(async () =>
+        {
+            // PlayersCmdGroupAsync takes (playerId: joining member, targetPlayer: leader/group).
+            await RequireWs().PlayersCmdGroupAsync(memberPlayerId, targetPlayerId).ConfigureAwait(false);
+            _logger.LogInformation("Added player {MemberPlayerId} to group {TargetPlayerId}.", memberPlayerId, targetPlayerId);
+        });
+
+    public Task RemovePlayerFromGroupAsync(string targetPlayerId, string memberPlayerId)
+        => RunOffUiAsync(async () =>
+        {
+            await RequireWs().PlayersCmdSetMembersAsync(targetPlayerId, playerIdsToRemove: [memberPlayerId]).ConfigureAwait(false);
+            _logger.LogInformation("Removed player {MemberPlayerId} from group {TargetPlayerId}.", memberPlayerId, targetPlayerId);
+        });
+
     public Task SetShuffleAsync(string queueId, bool shuffleEnabled)
         => RunOffUiAsync(async () =>
         {

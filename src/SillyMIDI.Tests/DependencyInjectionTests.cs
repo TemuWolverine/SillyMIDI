@@ -28,11 +28,14 @@ public sealed class DependencyInjectionTests
         var logger = provider.GetRequiredService<ILogger>();
         var typedLogger = provider.GetRequiredService<ILogger<MainWindowViewModel>>();
         var loggerSettings = provider.GetRequiredService<FileLoggerSettings>();
+        var artworkColors = provider.GetRequiredService<IArtworkColorService>();
 
         Assert.NotNull(loggerFactory);
         Assert.NotNull(logger);
         Assert.NotNull(typedLogger);
         Assert.EndsWith("sillymidi.log", loggerSettings.LogFilePath);
+        Assert.Same(artworkColors, main.ArtworkColors);
+        Assert.Same(artworkColors, main.PlaybackBar.ArtworkColors);
 
         Assert.IsType<DefaultPlatformPaths>(paths);
         Assert.IsType<NullAudioPlaybackService>(audio);

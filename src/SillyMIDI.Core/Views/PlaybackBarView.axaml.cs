@@ -29,4 +29,22 @@ public partial class PlaybackBarView : UserControl
             _ = vm.TogglePlayerPowerCommand.ExecuteAsync(player);
         }
     }
+
+    private void OnPlayerGroupCheckClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is PlaybackBarViewModel vm &&
+            sender is CheckBox { DataContext: PlayerItemViewModel player })
+        {
+            _ = vm.TogglePlayerGroupMembershipCommand.ExecuteAsync(player);
+        }
+    }
+
+    private void OnPlayerMuteClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is PlaybackBarViewModel vm &&
+            sender is Button { DataContext: PlayerItemViewModel player })
+        {
+            _ = vm.TogglePlayerMuteCommand.ExecuteAsync(player);
+        }
+    }
 }

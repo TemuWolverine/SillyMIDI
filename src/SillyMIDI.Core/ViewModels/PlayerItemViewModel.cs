@@ -6,6 +6,8 @@ namespace SillyMIDI.ViewModels;
 
 public sealed partial class PlayerItemViewModel : ObservableObject
 {
+    private bool _suppressVolumeEvent;
+
     public PlayerItemViewModel(Player player)
     {
         PlayerId = player.PlayerId ?? string.Empty;
@@ -14,11 +16,16 @@ public sealed partial class PlayerItemViewModel : ObservableObject
 
     public string PlayerId { get; }
 
+    public event Action<PlayerItemViewModel, int>? VolumeChangedByUser;
+
     [ObservableProperty]
     private string _displayName = string.Empty;
 
     [ObservableProperty]
     private string _stateText = "Idle";
+
+    [ObservableProperty]
+    private string _subtitleText = "Idle";
 
     [ObservableProperty]
     private bool _isAvailable;
@@ -33,12 +40,55 @@ public sealed partial class PlayerItemViewModel : ObservableObject
     private bool _isSelected;
 
     [ObservableProperty]
-    private int _volumeLevel;
+    private double _volumeLevel;
 
     [ObservableProperty]
     private bool _isMuted;
 
+    [ObservableProperty]
+    private bool _isGroupPlayer;
+
+    [ObservableProperty]
+    private bool _isInCurrentGroup;
+
+    [ObservableProperty]
+    private bool _isCurrentGroupLeader;
+
+    [ObservableProperty]
+    private bool _showGroupCheckbox;
+
+    [ObservableProperty]
+    private bool _canToggleGroupMembership;
+
+    [ObservableProperty]
+    private bool _showIndividualVolume;
+
+    [ObservableProperty]
+    private string _groupCheckboxTooltip = string.Empty;
+
+    public string VolumePercentText => $"{(int)Math.Round(VolumeLevel)}%";
+    public string GroupCheckboxAutomationName => $"Include {DisplayName} in current group";
+    public string VolumeSliderAutomationName => $"{DisplayName} volume";
+    public string MuteButtonAutomationName => $"Mute {DisplayName}";
+
     public Player Model { get; private set; } = null!;
+
+    partial void OnDisplayNameChanged(string value)
+    {
+        OnPropertyChanged(nameof(GroupCheckboxAutomationName));
+        OnPropertyChanged(nameof(VolumeSliderAutomationName));
+        OnPropertyChanged(nameof(MuteButtonAutomationName));
+    }
+
+    partial void OnVolumeLevelChanged(double value)
+    {
+        OnPropertyChanged(nameof(VolumePercentText));
+
+        if (!_suppressVolumeEvent)
+        {
+            VolumeChangedByUser?.Invoke(this, (int)Math.Round(Math.Clamp(value, 0, 100)));
+        }
+    }
 
     public void UpdateFrom(Player player)
     {
@@ -49,8 +99,19 @@ public sealed partial class PlayerItemViewModel : ObservableObject
         IsAvailable = player.Available;
         IsPowered = player.Powered;
         IsPlaying = player.PlaybackState == PlaybackState.Playing;
-        VolumeLevel = player.VolumeLevel ?? 0;
+        IsGroupPlayer = player.Type == PlayerType.Group;
         IsMuted = player.VolumeMuted ?? false;
+
+        _suppressVolumeEvent = true;
+        try
+        {
+            VolumeLevel = player.VolumeLevel ?? 0;
+        }
+        finally
+        {
+            _suppressVolumeEvent = false;
+        }
+
         StateText = !player.Available
             ? "Offline"
             : player.PlaybackState switch
@@ -60,5 +121,46 @@ public sealed partial class PlayerItemViewModel : ObservableObject
                 PlaybackState.Stopped => "Stopped",
                 _ => player.Powered ? "Idle" : "Standby"
             };
+
+        SubtitleText = StateText;
+    }
+
+    public void ApplyGroupContext(
+        bool isInCurrentGroup,
+        bool isCurrentGroupLeader,
+        bool showGroupCheckbox,
+        bool canToggleGroupMembership,
+        string checkboxTooltip,
+        string? otherGroupLeaderName,
+        int memberCount)
+    {
+        IsInCurrentGroup = isInCurrentGroup;
+        IsCurrentGroupLeader = isCurrentGroupLeader;
+        ShowGroupCheckbox = showGroupCheckbox;
+        CanToggleGroupMembership = canToggleGroupMembership;
+        GroupCheckboxTooltip = checkboxTooltip;
+        ShowIndividualVolume = isInCurrentGroup && !IsGroupPlayer;
+
+        if (IsGroupPlayer)
+        {
+            var countLabel = memberCount == 1 ? "1 speaker" : $"{memberCount} speakers";
+            SubtitleText = $"{countLabel} · {StateText}";
+        }
+        else if (isCurrentGroupLeader && memberCount > 1)
+        {
+            SubtitleText = $"Group leader · {StateText}";
+        }
+        else if (isInCurrentGroup && memberCount > 1)
+        {
+            SubtitleText = $"In this group · {StateText}";
+        }
+        else if (!string.IsNullOrWhiteSpace(otherGroupLeaderName))
+        {
+            SubtitleText = $"Grouped with {otherGroupLeaderName}";
+        }
+        else
+        {
+            SubtitleText = StateText;
+        }
     }
 }

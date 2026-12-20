@@ -18,6 +18,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
     private readonly IMusicAssistantService _service;
     private readonly ArtworkBytesService _artworkBytes;
+    private readonly IArtworkColorService _artworkColors;
     private readonly IDynamicColorService _dynamicColor;
     private readonly IAppConfigService _configService;
     private readonly ILogger<PlaybackBarViewModel> _logger;
@@ -38,7 +39,8 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         ArtworkBytesService artworkBytes,
         IDynamicColorService dynamicColor,
         IAppConfigService configService,
-        ILogger<PlaybackBarViewModel>? logger = null)
+        ILogger<PlaybackBarViewModel>? logger = null,
+        IArtworkColorService? artworkColors = null)
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(artworkBytes);
@@ -47,6 +49,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
         _service = service;
         _artworkBytes = artworkBytes;
+        _artworkColors = artworkColors ?? new ArtworkColorService();
         _dynamicColor = dynamicColor;
         _configService = configService;
         _logger = logger ?? NullLogger<PlaybackBarViewModel>.Instance;
@@ -58,6 +61,8 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         _service.QueueTimeUpdated += OnQueueTimeUpdated;
         _configService.ConfigChanged += OnConfigChanged;
     }
+
+    public IArtworkColorService ArtworkColors => _artworkColors;
 
     public TimeSpan WaveformRetryDelay { get; set; } = DefaultWaveformRetryDelay;
 
@@ -118,11 +123,24 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     private bool _hasSelectedPlayer;
 
     [ObservableProperty]
+    private bool _isGroupActive;
+
+    [ObservableProperty]
+    private int _activeGroupMemberCount;
+
+    [ObservableProperty]
     private string? _statusError;
 
+    public string ActiveGroupMembersLabel => ActiveGroupMemberCount == 1 ? "1 speaker" : $"{ActiveGroupMemberCount} speakers";
+    public string VolumePercentText => $"{(int)Math.Round(VolumeLevel)}%";
     public bool IsRepeatActive => RepeatMode is RepeatMode.One or RepeatMode.All;
     public bool IsRepeatOne => RepeatMode == RepeatMode.One;
     public string? ActiveQueueId => ActiveQueue?.QueueId ?? SelectedPlayer?.PlayerId;
+
+    partial void OnActiveGroupMemberCountChanged(int value)
+    {
+        OnPropertyChanged(nameof(ActiveGroupMembersLabel));
+    }
 
     partial void OnElapsedSecondsChanged(double value)
     {
@@ -204,12 +222,23 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
     partial void OnVolumeLevelChanged(double value)
     {
+        OnPropertyChanged(nameof(VolumePercentText));
+
         if (_suppressVolumeSend || SelectedPlayer is null)
         {
             return;
         }
 
-        _ = SendVolumeSafeAsync(SelectedPlayer.PlayerId, (int)Math.Round(value));
+        var leader = ResolveActiveGroupLeader() ?? SelectedPlayer;
+        var level = (int)Math.Round(Math.Clamp(value, 0, 100));
+        if (IsGroupActive)
+        {
+            _ = SendGroupVolumeSafeAsync(leader.PlayerId, level);
+        }
+        else
+        {
+            _ = SendVolumeSafeAsync(SelectedPlayer.PlayerId, level);
+        }
     }
 
     [RelayCommand]
@@ -268,6 +297,11 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
                     .ToList();
             });
 
+            DetachAllPlayerHandlers();
+            foreach (var vm in playerVms)
+            {
+                vm.VolumeChangedByUser += OnMemberVolumeChangedByUser;
+            }
             Players.ReplaceAll(playerVms);
 
             PlayerItemViewModel? pick = null;
@@ -289,6 +323,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
                 SelectedPlayer = null;
                 HasSelectedPlayer = false;
                 SelectedPlayerLabel = "No players found";
+                RefreshGroupStates();
             }
         }
         catch (Exception ex)
@@ -303,6 +338,12 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         if (!_configService.Current.DynamicColorEnabled)
         {
             _dynamicColor.Clear();
+            return;
+        }
+
+        if (_artworkColors.HasColors)
+        {
+            _dynamicColor.ApplyFromColorSet(_artworkColors.ActiveColorSet);
             return;
         }
 
@@ -335,13 +376,13 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
         SelectedPlayer = player;
         HasSelectedPlayer = true;
-        SelectedPlayerLabel = player.DisplayName;
         if (_configService.Current.LastSelectedPlayerId != player.PlayerId)
         {
             var selectedId = player.PlayerId;
             _ = _configService.UpdateAsync(c => c.LastSelectedPlayerId = selectedId);
         }
 
+        RefreshGroupStates();
         ApplyPlayerState(player.Model);
 
         try
@@ -376,6 +417,52 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             StatusError = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task TogglePlayerMuteAsync(PlayerItemViewModel? player)
+    {
+        if (player is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _service.SetMuteAsync(player.PlayerId, !player.IsMuted);
+        }
+        catch (Exception ex)
+        {
+            StatusError = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task TogglePlayerGroupMembershipAsync(PlayerItemViewModel? player)
+    {
+        var activeLeader = ResolveActiveGroupLeader();
+        if (player is null || activeLeader is null || !player.CanToggleGroupMembership)
+        {
+            return;
+        }
+
+        try
+        {
+            if (player.IsInCurrentGroup)
+            {
+                await _service.RemovePlayerFromGroupAsync(activeLeader.PlayerId, player.PlayerId);
+            }
+            else
+            {
+                await _service.AddPlayerToGroupAsync(activeLeader.PlayerId, player.PlayerId);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not update group membership for player {PlayerId}.", player.PlayerId);
+            StatusError = ex.Message;
+            RefreshGroupStates();
         }
     }
 
@@ -441,9 +528,17 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
             return;
         }
 
+        var leader = ResolveActiveGroupLeader() ?? SelectedPlayer;
         try
         {
-            await _service.SetMuteAsync(SelectedPlayer.PlayerId, !IsMuted);
+            if (IsGroupActive)
+            {
+                await _service.SetGroupMuteAsync(leader.PlayerId, !IsMuted);
+            }
+            else
+            {
+                await _service.SetMuteAsync(SelectedPlayer.PlayerId, !IsMuted);
+            }
         }
         catch (Exception ex)
         {
@@ -532,6 +627,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         if (vm is null)
         {
             vm = new PlayerItemViewModel(player);
+            vm.VolumeChangedByUser += OnMemberVolumeChangedByUser;
             var insertIndex = 0;
             while (insertIndex < Players.Count &&
                    string.Compare(Players[insertIndex].DisplayName, vm.DisplayName, StringComparison.OrdinalIgnoreCase) <= 0)
@@ -545,10 +641,15 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
             vm.UpdateFrom(player);
         }
 
+        RefreshGroupStates();
+
         if (SelectedPlayer?.PlayerId == player.PlayerId)
         {
-            SelectedPlayerLabel = vm.DisplayName;
             ApplyPlayerState(player);
+        }
+        else if (ResolveActiveGroupLeader()?.PlayerId == player.PlayerId)
+        {
+            SyncVolumeFromActiveLeader();
         }
     }
 
@@ -557,6 +658,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         var existing = Players.FirstOrDefault(p => p.PlayerId == playerId);
         if (existing is not null)
         {
+            existing.VolumeChangedByUser -= OnMemberVolumeChangedByUser;
             Players.Remove(existing);
         }
 
@@ -567,6 +669,8 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
             SelectedPlayerLabel = "No player";
             ClearWaveform();
         }
+
+        RefreshGroupStates();
     }
 
     private void OnQueueUpdated(PlayerQueue queue)
@@ -600,17 +704,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     private void ApplyPlayerState(Player player)
     {
         IsPlaying = player.PlaybackState == PlaybackState.Playing;
-        IsMuted = player.VolumeMuted ?? false;
-
-        _suppressVolumeSend = true;
-        try
-        {
-            VolumeLevel = player.VolumeLevel ?? 0;
-        }
-        finally
-        {
-            _suppressVolumeSend = false;
-        }
+        SyncVolumeFromActiveLeader(fallbackPlayer: player);
 
         if (player.CurrentMedia is { } media)
         {
@@ -889,41 +983,59 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
         _lastArtworkUrl = url;
         ArtworkUrl = url;
-
-        if (_configService.Current.DynamicColorEnabled)
-        {
-            _ = ApplyArtworkDynamicColorAsync(url);
-        }
+        _ = ApplyArtworkDynamicColorAsync(url);
     }
 
     private async Task ApplyArtworkDynamicColorAsync(string? url)
     {
         if (string.IsNullOrWhiteSpace(url))
         {
+            _artworkColors.Clear();
             _dynamicColor.Clear();
             return;
         }
 
         var imageBytes = await _artworkBytes.GetImageBytesAsync(url);
-        if (imageBytes is null || !string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal) || !_configService.Current.DynamicColorEnabled)
+        if (imageBytes is null || !string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal))
         {
             return;
         }
 
-        var palette = await Task.Run(() =>
+        var applyDynamicTheme = _configService.Current.DynamicColorEnabled;
+        var (colorSet, palette) = await Task.Run(() =>
         {
-            var seed = DynamicColorService.ExtractSeedColor(imageBytes);
-            return seed is null ? null : DynamicColorService.GeneratePalette(seed.Value);
+            var extracted = _artworkColors.ExtractColors(imageBytes);
+            if (!applyDynamicTheme)
+            {
+                return (extracted, (DynamicPalette?)null);
+            }
+
+            var seed = DynamicColorService.SelectVibrantSeed(extracted);
+            return (extracted, seed is null ? null : DynamicColorService.GeneratePalette(seed.Value));
         });
 
-        if (!string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal) || !_configService.Current.DynamicColorEnabled)
+        if (!string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal))
         {
             return;
         }
 
-        Dispatcher.UIThread.Post(() =>
+        void ApplyOnUi()
         {
-            if (palette is null)
+            if (!string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            if (colorSet is null || colorSet.IsEmpty)
+            {
+                _artworkColors.Clear();
+            }
+            else
+            {
+                _artworkColors.ApplyColorSet(colorSet);
+            }
+
+            if (!_configService.Current.DynamicColorEnabled || palette is null)
             {
                 _dynamicColor.Clear();
             }
@@ -931,7 +1043,16 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
             {
                 _dynamicColor.ApplyPalette(palette);
             }
-        });
+        }
+
+        if (Application.Current is null)
+        {
+            ApplyOnUi();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(ApplyOnUi);
+        }
     }
 
     private void OnProgressTick(object? sender, EventArgs e)
@@ -945,11 +1066,256 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         ElapsedSeconds = Math.Clamp(elapsed, 0, DurationSeconds);
     }
 
+    private PlayerItemViewModel? ResolveActiveGroupLeader()
+    {
+        if (SelectedPlayer is null)
+        {
+            return null;
+        }
+
+        if (!string.IsNullOrEmpty(SelectedPlayer.Model.ActiveGroup))
+        {
+            var groupLeader = Players.FirstOrDefault(p => p.PlayerId == SelectedPlayer.Model.ActiveGroup);
+            if (groupLeader is not null)
+            {
+                return groupLeader;
+            }
+        }
+
+        if (!string.IsNullOrEmpty(SelectedPlayer.Model.SyncedTo))
+        {
+            var syncLeader = Players.FirstOrDefault(p => p.PlayerId == SelectedPlayer.Model.SyncedTo);
+            if (syncLeader is not null)
+            {
+                return syncLeader;
+            }
+        }
+
+        return SelectedPlayer;
+    }
+
+    private HashSet<string> GetGroupMemberIds(PlayerItemViewModel leader)
+    {
+        var memberIds = new HashSet<string>(StringComparer.Ordinal);
+        if (leader.Model.GroupMembers is { Count: > 0 } members)
+        {
+            foreach (var id in members)
+            {
+                if (!string.IsNullOrEmpty(id))
+                {
+                    memberIds.Add(id);
+                }
+            }
+        }
+
+        foreach (var candidate in Players)
+        {
+            if (candidate.Model.SyncedTo == leader.PlayerId ||
+                candidate.Model.ActiveGroup == leader.PlayerId)
+            {
+                memberIds.Add(candidate.PlayerId);
+            }
+        }
+
+        if (!leader.IsGroupPlayer && !string.IsNullOrEmpty(leader.PlayerId))
+        {
+            memberIds.Add(leader.PlayerId);
+        }
+
+        return memberIds;
+    }
+
+    private static bool CanPlayerGroupWithLeader(Player leader, Player candidate, bool alreadyInGroup)
+    {
+        if (candidate.Type == PlayerType.Group)
+        {
+            return false;
+        }
+
+        if (alreadyInGroup)
+        {
+            return true;
+        }
+
+        var candidateId = candidate.PlayerId ?? string.Empty;
+        var leaderId = leader.PlayerId ?? string.Empty;
+
+        if (leader.CanGroupWith is not null)
+        {
+            return leader.CanGroupWith.Contains(candidateId) ||
+                   (!string.IsNullOrEmpty(candidate.Provider) && leader.CanGroupWith.Contains(candidate.Provider));
+        }
+
+        if (candidate.CanGroupWith is not null)
+        {
+            return candidate.CanGroupWith.Contains(leaderId) ||
+                   (!string.IsNullOrEmpty(leader.Provider) && candidate.CanGroupWith.Contains(leader.Provider));
+        }
+
+        if (leader.SupportedFeatures is not null)
+        {
+            return leader.SupportedFeatures.Contains(PlayerFeature.SetMembers);
+        }
+
+        return true;
+    }
+
+    private void RefreshGroupStates()
+    {
+        var activeLeader = ResolveActiveGroupLeader();
+        if (activeLeader is null)
+        {
+            IsGroupActive = false;
+            ActiveGroupMemberCount = 0;
+
+            foreach (var item in Players)
+            {
+                var count = item.IsGroupPlayer ? GetGroupMemberIds(item).Count : 0;
+                item.ApplyGroupContext(
+                    isInCurrentGroup: false,
+                    isCurrentGroupLeader: false,
+                    showGroupCheckbox: false,
+                    canToggleGroupMembership: false,
+                    checkboxTooltip: string.Empty,
+                    otherGroupLeaderName: null,
+                    memberCount: count);
+            }
+            return;
+        }
+
+        var activeMembers = GetGroupMemberIds(activeLeader);
+        var activeGroup = activeLeader.IsGroupPlayer || activeMembers.Count > 1;
+        IsGroupActive = activeGroup;
+        ActiveGroupMemberCount = activeMembers.Count;
+
+        if (SelectedPlayer is not null)
+        {
+            SelectedPlayerLabel = activeLeader.IsGroupPlayer
+                ? activeLeader.DisplayName
+                : activeMembers.Count > 1
+                    ? $"{activeLeader.DisplayName} +{activeMembers.Count - 1}"
+                    : activeLeader.DisplayName;
+        }
+
+        foreach (var candidate in Players)
+        {
+            var isLeader = candidate.PlayerId == activeLeader.PlayerId;
+            var isInCurrentGroup = !candidate.IsGroupPlayer && activeMembers.Contains(candidate.PlayerId);
+            var showCheckbox = !candidate.IsGroupPlayer;
+
+            string? otherLeaderName = null;
+            if (!isInCurrentGroup && !candidate.IsGroupPlayer)
+            {
+                var otherLeaderId = candidate.Model.ActiveGroup ?? candidate.Model.SyncedTo;
+                if (!string.IsNullOrEmpty(otherLeaderId) && otherLeaderId != activeLeader.PlayerId)
+                {
+                    otherLeaderName = Players.FirstOrDefault(p => p.PlayerId == otherLeaderId)?.DisplayName;
+                }
+            }
+
+            bool canToggle;
+            string tooltip;
+            if (!showCheckbox)
+            {
+                canToggle = false;
+                tooltip = string.Empty;
+            }
+            else if (isLeader && !activeLeader.IsGroupPlayer)
+            {
+                canToggle = false;
+                tooltip = "Active group leader";
+            }
+            else if (activeLeader.Model.StaticGroupMembers?.Contains(candidate.PlayerId) == true)
+            {
+                canToggle = false;
+                tooltip = "Static member of this group";
+            }
+            else if (!CanPlayerGroupWithLeader(activeLeader.Model, candidate.Model, isInCurrentGroup))
+            {
+                canToggle = false;
+                tooltip = "Cannot be grouped with the active player";
+            }
+            else
+            {
+                canToggle = true;
+                tooltip = isInCurrentGroup ? "Remove from current group" : "Add to current group";
+            }
+
+            var memberCount = candidate.IsGroupPlayer
+                ? GetGroupMemberIds(candidate).Count
+                : isLeader ? activeMembers.Count : isInCurrentGroup ? activeMembers.Count : 1;
+
+            candidate.ApplyGroupContext(
+                isInCurrentGroup: isInCurrentGroup,
+                isCurrentGroupLeader: isLeader,
+                showGroupCheckbox: showCheckbox,
+                canToggleGroupMembership: canToggle,
+                checkboxTooltip: tooltip,
+                otherGroupLeaderName: otherLeaderName,
+                memberCount: memberCount);
+        }
+    }
+
+    private void SyncVolumeFromActiveLeader(Player? fallbackPlayer = null)
+    {
+        var leader = ResolveActiveGroupLeader()?.Model ?? fallbackPlayer;
+        if (leader is null)
+        {
+            return;
+        }
+
+        if (IsGroupActive)
+        {
+            IsMuted = leader.GroupVolumeMuted ?? leader.VolumeMuted ?? false;
+        }
+        else
+        {
+            IsMuted = leader.VolumeMuted ?? false;
+        }
+
+        _suppressVolumeSend = true;
+        try
+        {
+            VolumeLevel = IsGroupActive
+                ? leader.GroupVolume ?? leader.VolumeLevel ?? 0
+                : leader.VolumeLevel ?? 0;
+        }
+        finally
+        {
+            _suppressVolumeSend = false;
+        }
+    }
+
+    private void OnMemberVolumeChangedByUser(PlayerItemViewModel player, int volume)
+    {
+        _ = SendVolumeSafeAsync(player.PlayerId, volume);
+    }
+
+    private void DetachAllPlayerHandlers()
+    {
+        foreach (var player in Players)
+        {
+            player.VolumeChangedByUser -= OnMemberVolumeChangedByUser;
+        }
+    }
+
     private async Task SendVolumeSafeAsync(string playerId, int volume)
     {
         try
         {
             await _service.SetVolumeAsync(playerId, volume);
+        }
+        catch (Exception ex)
+        {
+            StatusError = ex.Message;
+        }
+    }
+
+    private async Task SendGroupVolumeSafeAsync(string playerId, int volume)
+    {
+        try
+        {
+            await _service.SetGroupVolumeAsync(playerId, volume);
         }
         catch (Exception ex)
         {
@@ -968,6 +1334,8 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
             _progressTimer.Stop();
             _progressTimer.Tick -= OnProgressTick;
         }
+
+        DetachAllPlayerHandlers();
         _service.PlayerUpdated -= OnPlayerUpdated;
         _service.PlayerRemoved -= OnPlayerRemoved;
         _service.QueueUpdated -= OnQueueUpdated;
