@@ -11,7 +11,7 @@ using SillyMIDI.MusicAssistant.WsExtensions;
 
 namespace SillyMIDI.Services;
 
-public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
+public sealed class MusicAssistantService : IMusicAssistantService, IDisposable, IAsyncDisposable
 {
     private readonly ILogger<MusicAssistantService> _logger;
     private MusicAssistantClient? _client;
@@ -62,9 +62,11 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
 
             await DisconnectCoreAsync().ConfigureAwait(false);
 
+            MusicAssistantClient? client = null;
+            var assigned = false;
             try
             {
-                var client = new MusicAssistantClient(normalized);
+                client = new MusicAssistantClient(normalized);
                 var authResult = await client.WithRpc().LoginRestAsync(username.Trim(), password, cancellationToken: cancellationToken).ConfigureAwait(false);
                 if (authResult is null || !authResult.Success || string.IsNullOrWhiteSpace(authResult.Token))
                 {
@@ -85,6 +87,7 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
                 }
 
                 _client = client;
+                assigned = true;
                 _currentServerUrl = normalized;
                 _currentUserName = authResult.User?.DisplayName ?? authResult.User?.Username ?? username.Trim();
                 _isConnected = true;
@@ -97,6 +100,13 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
             {
                 _logger.LogError(ex, "Login failed for server {ServerUrl}.", normalized);
                 return new AuthResult(false, ErrorMessage: $"Connection failed: {ex.Message}");
+            }
+            finally
+            {
+                if (!assigned && client is not null)
+                {
+                    await DisposeClientBestEffortAsync(client).ConfigureAwait(false);
+                }
             }
         }, cancellationToken);
     }
@@ -116,9 +126,11 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
 
             await DisconnectCoreAsync().ConfigureAwait(false);
 
+            MusicAssistantClient? client = null;
+            var assigned = false;
             try
             {
-                var client = new MusicAssistantClient(normalized);
+                client = new MusicAssistantClient(normalized);
                 _ = client.WithWs();
                 _ = client.WithRpc();
                 client.SetToken(token);
@@ -127,7 +139,6 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
                 if (!connected)
                 {
                     _logger.LogWarning("Token reconnect WebSocket failed for {ServerUrl}.", normalized);
-                    await client.WithWs().DisconnectAsync().ConfigureAwait(false);
                     return new AuthResult(false, ErrorMessage: "Saved token is invalid or server is unreachable.");
                 }
 
@@ -135,11 +146,11 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
                 if (me?.Result is null)
                 {
                     _logger.LogWarning("Saved session expired for {ServerUrl}.", normalized);
-                    await client.WithWs().DisconnectAsync().ConfigureAwait(false);
                     return new AuthResult(false, ErrorMessage: "Saved session expired. Please sign in again.");
                 }
 
                 _client = client;
+                assigned = true;
                 _currentServerUrl = normalized;
                 _currentUserName = me.Result.DisplayName ?? me.Result.Username;
                 _isConnected = true;
@@ -153,6 +164,13 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
                 _logger.LogError(ex, "Token reconnect failed for server {ServerUrl}.", normalized);
                 return new AuthResult(false, ErrorMessage: $"Could not reconnect with saved token: {ex.Message}");
             }
+            finally
+            {
+                if (!assigned && client is not null)
+                {
+                    await DisposeClientBestEffortAsync(client).ConfigureAwait(false);
+                }
+            }
         }, cancellationToken);
     }
 
@@ -164,22 +182,26 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
         _eventSubscription?.Dispose();
         _eventSubscription = null;
 
-        var client = _client;
-        _client = null;
+        var client = Interlocked.Exchange(ref _client, null);
         _currentUserName = null;
 
         if (client is not null)
         {
-            try
-            {
-                await client.WithWs().DisconnectAsync().ConfigureAwait(false);
-                _logger.LogInformation("Disconnected from Music Assistant.");
-            }
-            catch (Exception ex)
-            {
-                _logger.LogDebug(ex, "Ignored error while disconnecting Music Assistant client.");
-                // Best-effort teardown.
-            }
+            await DisposeClientBestEffortAsync(client).ConfigureAwait(false);
+            _logger.LogInformation("Disconnected from Music Assistant.");
+        }
+    }
+
+    private async Task DisposeClientBestEffortAsync(MusicAssistantClient client)
+    {
+        try
+        {
+            await client.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Ignored error while disposing Music Assistant client.");
+            // Best-effort teardown.
         }
     }
 
@@ -204,15 +226,18 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
                     break;
 
                 case PlayerQueueEventResponse queueEvent when queueEvent.Data is not null:
-                    DispatchToUi(() => QueueUpdated?.Invoke(queueEvent.Data));
-                    if (queueEvent.EventName == EventType.QueueItemsUpdated)
+                    var queueData = queueEvent.Data;
+                    var updatedQueueId = queueEvent.EventName == EventType.QueueItemsUpdated
+                        ? (queueData.QueueId ?? queueEvent.ObjectId)
+                        : null;
+                    DispatchToUi(() =>
                     {
-                        var queueId = queueEvent.Data.QueueId ?? queueEvent.ObjectId;
-                        if (!string.IsNullOrEmpty(queueId))
+                        QueueUpdated?.Invoke(queueData);
+                        if (!string.IsNullOrEmpty(updatedQueueId))
                         {
-                            DispatchToUi(() => QueueItemsUpdated?.Invoke(queueId));
+                            QueueItemsUpdated?.Invoke(updatedQueueId);
                         }
-                    }
+                    });
                     break;
 
                 case PlayerQueueTimeUpdatedEventResponse timeEvent when !string.IsNullOrEmpty(timeEvent.ObjectId):
@@ -244,227 +269,200 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
         return _client.WithWs();
     }
 
-    public Task<IReadOnlyList<Player>> GetPlayersAsync()
-        => RunOffUiAsync<IReadOnlyList<Player>>(async () =>
-        {
-            var response = await RequireWs().PlayersAllAsync(returnUnavailable: false, returnDisabled: false).ConfigureAwait(false);
-            return response.Result ?? [];
-        });
+    public async Task<IReadOnlyList<Player>> GetPlayersAsync()
+    {
+        var response = await RequireWs().PlayersAllAsync(returnUnavailable: false, returnDisabled: false).ConfigureAwait(false);
+        return response.Result ?? [];
+    }
 
-    public Task<PlayerQueue?> GetActiveQueueAsync(string playerId)
-        => RunOffUiAsync<PlayerQueue?>(async () =>
+    public async Task<PlayerQueue?> GetActiveQueueAsync(string playerId)
+    {
+        var response = await RequireWs().PlayerQueuesGetActiveQueueAsync(playerId).ConfigureAwait(false);
+        return response.Result;
+    }
+
+    public async Task<IReadOnlyList<QueuedItem>> GetQueueItemsAsync(string queueId, int limit = 200, int offset = 0)
+    {
+        var response = await RequireWs().PlayerQueuesItemsAsync(queueId, limit: limit, offset: offset).ConfigureAwait(false);
+        return response.Result ?? [];
+    }
+
+    public async Task PlayQueueItemAsync(string queueId, string indexOrItemId)
+    {
+        await RequireWs().PlayerQueuesPlayIndexAsync(queueId, indexOrItemId).ConfigureAwait(false);
+    }
+
+    public async Task PlayMediaAsync(string queueId, MediaItemBase item, PlayMode mode = PlayMode.Play, bool radioMode = false)
+    {
+        await RequireWs().PlayAsync(queueId, item, mode, radioMode).ConfigureAwait(false);
+    }
+
+    public async Task PlayPauseAsync(string playerId)
+    {
+        await RequireWs().PlayersCmdPlayPauseAsync(playerId).ConfigureAwait(false);
+    }
+
+    public async Task NextAsync(string playerId)
+    {
+        await RequireWs().PlayersCmdNextAsync(playerId).ConfigureAwait(false);
+    }
+
+    public async Task PreviousAsync(string playerId)
+    {
+        await RequireWs().PlayersCmdPreviousAsync(playerId).ConfigureAwait(false);
+    }
+
+    public async Task SeekAsync(string queueId, int positionSeconds)
+    {
+        await RequireWs().PlayerQueuesSeekAsync(queueId, Math.Max(0, positionSeconds)).ConfigureAwait(false);
+    }
+
+    public async Task SetVolumeAsync(string playerId, int volumeLevel)
+    {
+        await RequireWs().PlayersCmdVolumeSetAsync(playerId, Math.Clamp(volumeLevel, 0, 100)).ConfigureAwait(false);
+    }
+
+    public async Task SetMuteAsync(string playerId, bool muted)
+    {
+        await RequireWs().PlayersCmdVolumeMuteAsync(playerId, muted).ConfigureAwait(false);
+    }
+
+    public async Task SetGroupVolumeAsync(string playerId, int volumeLevel)
+    {
+        await RequireWs().PlayersCmdGroupVolumeAsync(playerId, Math.Clamp(volumeLevel, 0, 100)).ConfigureAwait(false);
+    }
+
+    public async Task SetGroupMuteAsync(string playerId, bool muted)
+    {
+        await RequireWs().PlayersCmdGroupVolumeMuteAsync(playerId, muted).ConfigureAwait(false);
+    }
+
+    public async Task AddPlayerToGroupAsync(string targetPlayerId, string memberPlayerId)
+    {
+        // PlayersCmdGroupAsync takes (playerId: joining member, targetPlayer: leader/group).
+        await RequireWs().PlayersCmdGroupAsync(memberPlayerId, targetPlayerId).ConfigureAwait(false);
+        _logger.LogInformation("Added player {MemberPlayerId} to group {TargetPlayerId}.", memberPlayerId, targetPlayerId);
+    }
+
+    public async Task RemovePlayerFromGroupAsync(string targetPlayerId, string memberPlayerId)
+    {
+        await RequireWs().PlayersCmdSetMembersAsync(targetPlayerId, playerIdsToRemove: [memberPlayerId]).ConfigureAwait(false);
+        _logger.LogInformation("Removed player {MemberPlayerId} from group {TargetPlayerId}.", memberPlayerId, targetPlayerId);
+    }
+
+    public async Task SetShuffleAsync(string queueId, bool shuffleEnabled)
+    {
+        await RequireWs().PlayerQueuesShuffleAsync(queueId, shuffleEnabled).ConfigureAwait(false);
+    }
+
+    public async Task SetRepeatAsync(string queueId, RepeatMode repeatMode)
+    {
+        await RequireWs().PlayerQueuesRepeatAsync(queueId, repeatMode).ConfigureAwait(false);
+    }
+
+    public async Task SetPowerAsync(string playerId, bool powered)
+    {
+        await RequireWs().PlayersCmdPowerAsync(playerId, powered).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<Recommendation>> GetRecommendationsAsync()
+    {
+        var response = await RequireWs().MusicRecommendationsAsync().ConfigureAwait(false);
+        return response.Result ?? [];
+    }
+
+    public async Task<IReadOnlyList<Item>> GetRecentlyPlayedAsync(int limit = 20)
+    {
+        var response = await RequireWs().MusicRecentlyPlayedItemsAsync(limit: limit).ConfigureAwait(false);
+        return response.Result ?? [];
+    }
+
+    public async Task<Search> SearchAsync(string query, int limit = 25, bool libraryOnly = false)
+    {
+        var response = await RequireWs().MusicSearchAsync(query, limit: limit, libraryOnly: libraryOnly).ConfigureAwait(false);
+        return response.Result ?? new Search();
+    }
+
+    public async Task<IReadOnlyList<Artist>> GetArtistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false)
+    {
+        var response = await RequireWs().MusicArtistsLibraryItemsAsync(
+            favorite: favoriteOnly ? true : null,
+            limit: limit,
+            offset: offset,
+            orderBy: "sort_name").ConfigureAwait(false);
+        return response.Result ?? [];
+    }
+
+    public async Task<IReadOnlyList<Album>> GetArtistAlbumsAsync(string artistId, string provider)
+    {
+        var response = await RequireWs().MusicArtistsArtistAlbumsAsync(artistId, provider).ConfigureAwait(false);
+        return response.Result ?? [];
+    }
+
+    public async Task<IReadOnlyList<Item>> GetArtistTracksAsync(string artistId, string provider)
+    {
+        var response = await RequireWs().MusicArtistsArtistTracksAsync(artistId, provider).ConfigureAwait(false);
+        return response.Result ?? [];
+    }
+
+    public async Task<IReadOnlyList<Album>> GetAlbumsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name)
+    {
+        var response = await RequireWs().MusicAlbumsLibraryItemsAsync(
+            favorite: favoriteOnly ? true : null,
+            limit: limit,
+            offset: offset,
+            orderBy: order == OrderBy.Unknown ? null : order.ToString()).ConfigureAwait(false);
+        return response.Result ?? [];
+    }
+
+    public async Task<IReadOnlyList<Item>> GetAlbumTracksAsync(string albumId, string provider)
+    {
+        var response = await RequireWs().MusicAlbumsAlbumTracksAsync(albumId, provider).ConfigureAwait(false);
+        return response.Result ?? [];
+    }
+
+    public async Task<IReadOnlyList<Item>> GetTracksAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name)
+    {
+        var response = await RequireWs().MusicTracksLibraryItemsAsync(
+            favorite: favoriteOnly ? true : null,
+            limit: limit,
+            offset: offset,
+            orderBy: order == OrderBy.Unknown ? null : order.ToString()).ConfigureAwait(false);
+        return response.Result ?? [];
+    }
+
+    public async Task<IReadOnlyList<Playlist>> GetPlaylistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false)
+    {
+        var response = await RequireWs().MusicPlaylistsLibraryItemsAsync(
+            favorite: favoriteOnly ? true : null,
+            limit: limit,
+            offset: offset,
+            orderBy: "name").ConfigureAwait(false);
+        return response.Result ?? [];
+    }
+
+    public async Task<IReadOnlyList<Item>> GetPlaylistTracksAsync(string playlistId, string provider)
+    {
+        var response = await RequireWs().MusicPlaylistsPlaylistTracksAsync(playlistId, provider).ConfigureAwait(false);
+        return response.Result ?? [];
+    }
+
+    public async Task<Track?> GetTrackAsync(string itemId, string providerInstanceIdOrDomain)
+    {
+        try
         {
-            var response = await RequireWs().PlayerQueuesGetActiveQueueAsync(playerId).ConfigureAwait(false);
+            var response = await RequireWs().MusicTracksGetAsync(
+                itemId,
+                providerInstanceIdOrDomain,
+                allowUpdateMetadata: true).ConfigureAwait(false);
             return response.Result;
-        });
-
-    public Task<IReadOnlyList<QueuedItem>> GetQueueItemsAsync(string queueId, int limit = 200, int offset = 0)
-        => RunOffUiAsync<IReadOnlyList<QueuedItem>>(async () =>
+        }
+        catch (MusicAssistantException ex)
         {
-            var response = await RequireWs().PlayerQueuesItemsAsync(queueId, limit: limit, offset: offset).ConfigureAwait(false);
-            return response.Result ?? [];
-        });
-
-    public Task PlayQueueItemAsync(string queueId, string indexOrItemId)
-        => RunOffUiAsync(() => RequireWs().PlayerQueuesPlayIndexAsync(queueId, indexOrItemId));
-
-    public Task PlayMediaAsync(string queueId, MediaItemBase item, PlayMode mode = PlayMode.Play, bool radioMode = false)
-        => RunOffUiAsync(async () =>
-        {
-            await RequireWs().PlayAsync(queueId, item, mode, radioMode).ConfigureAwait(false);
-        });
-
-    public Task PlayPauseAsync(string playerId)
-        => RunOffUiAsync(async () =>
-        {
-            await RequireWs().PlayersCmdPlayPauseAsync(playerId).ConfigureAwait(false);
-        });
-
-    public Task NextAsync(string playerId)
-        => RunOffUiAsync(async () =>
-        {
-            await RequireWs().PlayersCmdNextAsync(playerId).ConfigureAwait(false);
-        });
-
-    public Task PreviousAsync(string playerId)
-        => RunOffUiAsync(async () =>
-        {
-            await RequireWs().PlayersCmdPreviousAsync(playerId).ConfigureAwait(false);
-        });
-
-    public Task SeekAsync(string queueId, int positionSeconds)
-        => RunOffUiAsync(async () =>
-        {
-            await RequireWs().PlayerQueuesSeekAsync(queueId, Math.Max(0, positionSeconds)).ConfigureAwait(false);
-        });
-
-    public Task SetVolumeAsync(string playerId, int volumeLevel)
-        => RunOffUiAsync(async () =>
-        {
-            await RequireWs().PlayersCmdVolumeSetAsync(playerId, Math.Clamp(volumeLevel, 0, 100)).ConfigureAwait(false);
-        });
-
-    public Task SetMuteAsync(string playerId, bool muted)
-        => RunOffUiAsync(async () =>
-        {
-            await RequireWs().PlayersCmdVolumeMuteAsync(playerId, muted).ConfigureAwait(false);
-        });
-
-    public Task SetGroupVolumeAsync(string playerId, int volumeLevel)
-        => RunOffUiAsync(async () =>
-        {
-            await RequireWs().PlayersCmdGroupVolumeAsync(playerId, Math.Clamp(volumeLevel, 0, 100)).ConfigureAwait(false);
-        });
-
-    public Task SetGroupMuteAsync(string playerId, bool muted)
-        => RunOffUiAsync(async () =>
-        {
-            await RequireWs().PlayersCmdGroupVolumeMuteAsync(playerId, muted).ConfigureAwait(false);
-        });
-
-    public Task AddPlayerToGroupAsync(string targetPlayerId, string memberPlayerId)
-        => RunOffUiAsync(async () =>
-        {
-            // PlayersCmdGroupAsync takes (playerId: joining member, targetPlayer: leader/group).
-            await RequireWs().PlayersCmdGroupAsync(memberPlayerId, targetPlayerId).ConfigureAwait(false);
-            _logger.LogInformation("Added player {MemberPlayerId} to group {TargetPlayerId}.", memberPlayerId, targetPlayerId);
-        });
-
-    public Task RemovePlayerFromGroupAsync(string targetPlayerId, string memberPlayerId)
-        => RunOffUiAsync(async () =>
-        {
-            await RequireWs().PlayersCmdSetMembersAsync(targetPlayerId, playerIdsToRemove: [memberPlayerId]).ConfigureAwait(false);
-            _logger.LogInformation("Removed player {MemberPlayerId} from group {TargetPlayerId}.", memberPlayerId, targetPlayerId);
-        });
-
-    public Task SetShuffleAsync(string queueId, bool shuffleEnabled)
-        => RunOffUiAsync(async () =>
-        {
-            await RequireWs().PlayerQueuesShuffleAsync(queueId, shuffleEnabled).ConfigureAwait(false);
-        });
-
-    public Task SetRepeatAsync(string queueId, RepeatMode repeatMode)
-        => RunOffUiAsync(async () =>
-        {
-            await RequireWs().PlayerQueuesRepeatAsync(queueId, repeatMode).ConfigureAwait(false);
-        });
-
-    public Task SetPowerAsync(string playerId, bool powered)
-        => RunOffUiAsync(async () =>
-        {
-            await RequireWs().PlayersCmdPowerAsync(playerId, powered).ConfigureAwait(false);
-        });
-
-    public Task<IReadOnlyList<Recommendation>> GetRecommendationsAsync()
-        => RunOffUiAsync<IReadOnlyList<Recommendation>>(async () =>
-        {
-            var response = await RequireWs().MusicRecommendationsAsync().ConfigureAwait(false);
-            return response.Result ?? [];
-        });
-
-    public Task<IReadOnlyList<Item>> GetRecentlyPlayedAsync(int limit = 20)
-        => RunOffUiAsync<IReadOnlyList<Item>>(async () =>
-        {
-            var response = await RequireWs().MusicRecentlyPlayedItemsAsync(limit: limit).ConfigureAwait(false);
-            return response.Result ?? [];
-        });
-
-    public Task<Search> SearchAsync(string query, int limit = 25, bool libraryOnly = false)
-        => RunOffUiAsync(async () =>
-        {
-            var response = await RequireWs().MusicSearchAsync(query, limit: limit, libraryOnly: libraryOnly).ConfigureAwait(false);
-            return response.Result ?? new Search();
-        });
-
-    public Task<IReadOnlyList<Artist>> GetArtistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false)
-        => RunOffUiAsync<IReadOnlyList<Artist>>(async () =>
-        {
-            var response = await RequireWs().MusicArtistsLibraryItemsAsync(
-                favorite: favoriteOnly ? true : null,
-                limit: limit,
-                offset: offset,
-                orderBy: "sort_name").ConfigureAwait(false);
-            return response.Result ?? [];
-        });
-
-    public Task<IReadOnlyList<Album>> GetArtistAlbumsAsync(string artistId, string provider)
-        => RunOffUiAsync<IReadOnlyList<Album>>(async () =>
-        {
-            var response = await RequireWs().MusicArtistsArtistAlbumsAsync(artistId, provider).ConfigureAwait(false);
-            return response.Result ?? [];
-        });
-
-    public Task<IReadOnlyList<Item>> GetArtistTracksAsync(string artistId, string provider)
-        => RunOffUiAsync<IReadOnlyList<Item>>(async () =>
-        {
-            var response = await RequireWs().MusicArtistsArtistTracksAsync(artistId, provider).ConfigureAwait(false);
-            return response.Result ?? [];
-        });
-
-    public Task<IReadOnlyList<Album>> GetAlbumsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name)
-        => RunOffUiAsync<IReadOnlyList<Album>>(async () =>
-        {
-            var response = await RequireWs().MusicAlbumsLibraryItemsAsync(
-                favorite: favoriteOnly ? true : null,
-                limit: limit,
-                offset: offset,
-                orderBy: order == OrderBy.Unknown ? null : order.ToString()).ConfigureAwait(false);
-            return response.Result ?? [];
-        });
-
-    public Task<IReadOnlyList<Item>> GetAlbumTracksAsync(string albumId, string provider)
-        => RunOffUiAsync<IReadOnlyList<Item>>(async () =>
-        {
-            var response = await RequireWs().MusicAlbumsAlbumTracksAsync(albumId, provider).ConfigureAwait(false);
-            return response.Result ?? [];
-        });
-
-    public Task<IReadOnlyList<Item>> GetTracksAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name)
-        => RunOffUiAsync<IReadOnlyList<Item>>(async () =>
-        {
-            var response = await RequireWs().MusicTracksLibraryItemsAsync(
-                favorite: favoriteOnly ? true : null,
-                limit: limit,
-                offset: offset,
-                orderBy: order == OrderBy.Unknown ? null : order.ToString()).ConfigureAwait(false);
-            return response.Result ?? [];
-        });
-
-    public Task<IReadOnlyList<Playlist>> GetPlaylistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false)
-        => RunOffUiAsync<IReadOnlyList<Playlist>>(async () =>
-        {
-            var response = await RequireWs().MusicPlaylistsLibraryItemsAsync(
-                favorite: favoriteOnly ? true : null,
-                limit: limit,
-                offset: offset,
-                orderBy: "name").ConfigureAwait(false);
-            return response.Result ?? [];
-        });
-
-    public Task<IReadOnlyList<Item>> GetPlaylistTracksAsync(string playlistId, string provider)
-        => RunOffUiAsync<IReadOnlyList<Item>>(async () =>
-        {
-            var response = await RequireWs().MusicPlaylistsPlaylistTracksAsync(playlistId, provider).ConfigureAwait(false);
-            return response.Result ?? [];
-        });
-
-    public Task<Track?> GetTrackAsync(string itemId, string providerInstanceIdOrDomain)
-        => RunOffUiAsync<Track?>(async () =>
-        {
-            try
-            {
-                var response = await RequireWs().MusicTracksGetAsync(
-                    itemId,
-                    providerInstanceIdOrDomain,
-                    allowUpdateMetadata: true).ConfigureAwait(false);
-                return response.Result;
-            }
-            catch (MusicAssistantException ex)
-            {
-                _logger.LogDebug(ex, "Could not fetch full track details for {Provider}::{ItemId}.", providerInstanceIdOrDomain, itemId);
-                return null;
-            }
-        });
+            _logger.LogDebug(ex, "Could not fetch full track details for {Provider}::{ItemId}.", providerInstanceIdOrDomain, itemId);
+            return null;
+        }
+    }
 
     public Task<TrackLyricsResult?> GetTrackLyricsAsync(Track track, CancellationToken cancellationToken = default)
         => RunOffUiAsync<TrackLyricsResult?>(async () =>
@@ -533,43 +531,67 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
         return result.HasAnyLyrics ? result : null;
     }
 
-    public Task<IReadOnlyList<double>?> GetWaveformAsync(
+    public async Task<IReadOnlyList<double>?> GetWaveformAsync(
         string itemId,
         string providerInstanceIdOrDomain,
         CancellationToken cancellationToken = default)
-        => RunOffUiAsync<IReadOnlyList<double>?>(async () =>
+    {
+        try
         {
-            try
-            {
-                var response = await RequireWs().AudioAnalysisWaveFormAsync(itemId, providerInstanceIdOrDomain, cancellationToken).ConfigureAwait(false);
-                return response.Result;
-            }
-            catch (MusicAssistantException)
-            {
-                return null;
-            }
-        }, cancellationToken);
+            var response = await RequireWs().AudioAnalysisWaveFormAsync(itemId, providerInstanceIdOrDomain, cancellationToken).ConfigureAwait(false);
+            return response.Result;
+        }
+        catch (MusicAssistantException)
+        {
+            return null;
+        }
+    }
 
-    public Task ToggleFavoriteAsync(MediaItemBase item)
-        => RunOffUiAsync(async () =>
+    public async Task ToggleFavoriteAsync(MediaItemBase item)
+    {
+        var ws = RequireWs();
+        if (item.Favorite ?? false)
         {
-            var ws = RequireWs();
-            if (item.Favorite ?? false)
-            {
-                await ws.RemoveFavoriteAsync(item).ConfigureAwait(false);
-                item.Favorite = false;
-            }
-            else
-            {
-                await ws.AddFavoriteAsync(item).ConfigureAwait(false);
-                item.Favorite = true;
-            }
-        });
+            await ws.RemoveFavoriteAsync(item).ConfigureAwait(false);
+            item.Favorite = false;
+        }
+        else
+        {
+            await ws.AddFavoriteAsync(item).ConfigureAwait(false);
+            item.Favorite = true;
+        }
+    }
 
     public void Dispose()
     {
         _eventSubscription?.Dispose();
         _eventSubscription = null;
         _isConnected = false;
+
+        var client = Interlocked.Exchange(ref _client, null);
+        if (client is not null)
+        {
+            try
+            {
+                client.Dispose();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "Ignored error while disposing Music Assistant client.");
+            }
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _eventSubscription?.Dispose();
+        _eventSubscription = null;
+        _isConnected = false;
+
+        var client = Interlocked.Exchange(ref _client, null);
+        if (client is not null)
+        {
+            await DisposeClientBestEffortAsync(client).ConfigureAwait(false);
+        }
     }
 }

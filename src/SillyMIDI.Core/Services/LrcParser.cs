@@ -146,6 +146,39 @@ public static partial class LrcParser
             return -1;
         }
 
+        if (lines[0].Timestamp.HasValue && lines[^1].Timestamp.HasValue)
+        {
+            var lo = 0;
+            var hi = lines.Count - 1;
+            var binaryActiveIndex = -1;
+            var validForBinarySearch = true;
+
+            while (lo <= hi)
+            {
+                var mid = lo + ((hi - lo) >> 1);
+                if (lines[mid].Timestamp is not { } ts)
+                {
+                    validForBinarySearch = false;
+                    break;
+                }
+
+                if (ts <= elapsed)
+                {
+                    binaryActiveIndex = mid;
+                    lo = mid + 1;
+                }
+                else
+                {
+                    hi = mid - 1;
+                }
+            }
+
+            if (validForBinarySearch)
+            {
+                return binaryActiveIndex;
+            }
+        }
+
         var activeIndex = -1;
         for (var i = 0; i < lines.Count; i++)
         {

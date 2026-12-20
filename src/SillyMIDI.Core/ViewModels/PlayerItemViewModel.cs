@@ -92,6 +92,9 @@ public sealed partial class PlayerItemViewModel : ObservableObject
 
     public void UpdateFrom(Player player)
     {
+        var isInitial = Model is null;
+        var previousStateText = StateText;
+
         Model = player;
         DisplayName = !string.IsNullOrWhiteSpace(player.DisplayName)
             ? player.DisplayName
@@ -122,7 +125,10 @@ public sealed partial class PlayerItemViewModel : ObservableObject
                 _ => player.Powered ? "Idle" : "Standby"
             };
 
-        SubtitleText = StateText;
+        if (isInitial || !string.Equals(previousStateText, StateText, StringComparison.Ordinal))
+        {
+            SubtitleText = StateText;
+        }
     }
 
     public void ApplyGroupContext(

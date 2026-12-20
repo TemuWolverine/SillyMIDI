@@ -15,6 +15,15 @@ namespace SillyMIDI.ViewModels;
 public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 {
     public static readonly TimeSpan DefaultWaveformRetryDelay = TimeSpan.FromSeconds(15);
+    public static readonly TimeSpan DefaultVolumeThrottleInterval = TimeSpan.FromMilliseconds(75);
+
+    private sealed class VolumeThrottleSlot
+    {
+        public int LastSentVolume = -1;
+        public DateTimeOffset LastSentUtc = DateTimeOffset.MinValue;
+        public int? PendingVolume;
+        public CancellationTokenSource? PendingCts;
+    }
 
     private readonly IMusicAssistantService _service;
     private readonly ArtworkBytesService _artworkBytes;
@@ -22,8 +31,12 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     private readonly IDynamicColorService _dynamicColor;
     private readonly IAppConfigService _configService;
     private readonly ILogger<PlaybackBarViewModel> _logger;
+    private readonly Dictionary<string, PlayerItemViewModel> _playersById = new(StringComparer.Ordinal);
+    private readonly Lock _volumeThrottleLock = new();
+    private readonly Dictionary<string, VolumeThrottleSlot> _volumeSlots = new(StringComparer.Ordinal);
     private DispatcherTimer? _progressTimer;
     private bool _lastDynamicColorEnabled;
+    private bool _isDisposed;
 
     private string? _lastArtworkUrl;
     private string? _lastWaveformTrackKey;
@@ -71,6 +84,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     public IArtworkColorService ArtworkColors => _artworkColors;
 
     public TimeSpan WaveformRetryDelay { get; set; } = DefaultWaveformRetryDelay;
+    public TimeSpan VolumeThrottleInterval { get; set; } = DefaultVolumeThrottleInterval;
 
     public BulkObservableCollection<PlayerItemViewModel> Players { get; } = [];
 
@@ -239,11 +253,11 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         var level = (int)Math.Round(Math.Clamp(value, 0, 100));
         if (IsGroupActive)
         {
-            _ = SendGroupVolumeSafeAsync(leader.PlayerId, level);
+            ScheduleVolumeSend(leader.PlayerId, level, isGroup: true);
         }
         else
         {
-            _ = SendVolumeSafeAsync(SelectedPlayer.PlayerId, level);
+            ScheduleVolumeSend(SelectedPlayer.PlayerId, level, isGroup: false);
         }
     }
 
@@ -303,10 +317,13 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
                     .ToList();
             });
 
+            CancelAllVolumeThrottles();
             DetachAllPlayerHandlers();
+            _playersById.Clear();
             foreach (var vm in playerVms)
             {
                 vm.VolumeChangedByUser += OnMemberVolumeChangedByUser;
+                _playersById[vm.PlayerId] = vm;
             }
             Players.ReplaceAll(playerVms);
 
@@ -629,11 +646,12 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var vm = Players.FirstOrDefault(p => p.PlayerId == player.PlayerId);
-        if (vm is null)
+        bool needsGroupRefresh;
+        if (!_playersById.TryGetValue(player.PlayerId, out var vm))
         {
             vm = new PlayerItemViewModel(player);
             vm.VolumeChangedByUser += OnMemberVolumeChangedByUser;
+            _playersById[vm.PlayerId] = vm;
             var insertIndex = 0;
             while (insertIndex < Players.Count &&
                    string.Compare(Players[insertIndex].DisplayName, vm.DisplayName, StringComparison.OrdinalIgnoreCase) <= 0)
@@ -641,13 +659,19 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
                 insertIndex++;
             }
             Players.Insert(insertIndex, vm);
+            needsGroupRefresh = true;
         }
         else
         {
+            var previousModel = vm.Model;
             vm.UpdateFrom(player);
+            needsGroupRefresh = HasGroupRelevantChange(previousModel, player);
         }
 
-        RefreshGroupStates();
+        if (needsGroupRefresh)
+        {
+            RefreshGroupStates();
+        }
 
         if (SelectedPlayer?.PlayerId == player.PlayerId)
         {
@@ -661,8 +685,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
     private void OnPlayerRemoved(string playerId)
     {
-        var existing = Players.FirstOrDefault(p => p.PlayerId == playerId);
-        if (existing is not null)
+        if (_playersById.Remove(playerId, out var existing))
         {
             existing.VolumeChangedByUser -= OnMemberVolumeChangedByUser;
             Players.Remove(existing);
@@ -1111,56 +1134,136 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
             return null;
         }
 
-        if (!string.IsNullOrEmpty(SelectedPlayer.Model.ActiveGroup))
+        if (!string.IsNullOrEmpty(SelectedPlayer.Model.ActiveGroup) &&
+            _playersById.TryGetValue(SelectedPlayer.Model.ActiveGroup, out var groupLeader))
         {
-            var groupLeader = Players.FirstOrDefault(p => p.PlayerId == SelectedPlayer.Model.ActiveGroup);
-            if (groupLeader is not null)
-            {
-                return groupLeader;
-            }
+            return groupLeader;
         }
 
-        if (!string.IsNullOrEmpty(SelectedPlayer.Model.SyncedTo))
+        if (!string.IsNullOrEmpty(SelectedPlayer.Model.SyncedTo) &&
+            _playersById.TryGetValue(SelectedPlayer.Model.SyncedTo, out var syncLeader))
         {
-            var syncLeader = Players.FirstOrDefault(p => p.PlayerId == SelectedPlayer.Model.SyncedTo);
-            if (syncLeader is not null)
-            {
-                return syncLeader;
-            }
+            return syncLeader;
         }
 
         return SelectedPlayer;
     }
 
-    private HashSet<string> GetGroupMemberIds(PlayerItemViewModel leader)
+    private static bool HasGroupRelevantChange(Player previous, Player current) =>
+        !string.Equals(previous.DisplayName, current.DisplayName, StringComparison.Ordinal) ||
+        !string.Equals(previous.Name, current.Name, StringComparison.Ordinal) ||
+        previous.Type != current.Type ||
+        previous.Available != current.Available ||
+        previous.Powered != current.Powered ||
+        previous.PlaybackState != current.PlaybackState ||
+        !string.Equals(previous.ActiveGroup, current.ActiveGroup, StringComparison.Ordinal) ||
+        !string.Equals(previous.SyncedTo, current.SyncedTo, StringComparison.Ordinal) ||
+        !StringListsEqual(previous.GroupMembers, current.GroupMembers) ||
+        !StringListsEqual(previous.StaticGroupMembers, current.StaticGroupMembers) ||
+        !StringListsEqual(previous.CanGroupWith, current.CanGroupWith) ||
+        !FeatureListsEqual(previous.SupportedFeatures, current.SupportedFeatures);
+
+    private static bool StringListsEqual(IReadOnlyList<string>? a, IReadOnlyList<string>? b)
     {
-        var memberIds = new HashSet<string>(StringComparer.Ordinal);
-        if (leader.Model.GroupMembers is { Count: > 0 } members)
+        if (ReferenceEquals(a, b))
         {
-            foreach (var id in members)
+            return true;
+        }
+
+        var countA = a?.Count ?? 0;
+        var countB = b?.Count ?? 0;
+        if (countA != countB)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < countA; i++)
+        {
+            if (!string.Equals(a![i], b![i], StringComparison.Ordinal))
             {
-                if (!string.IsNullOrEmpty(id))
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool FeatureListsEqual(IReadOnlyList<PlayerFeature>? a, IReadOnlyList<PlayerFeature>? b)
+    {
+        if (ReferenceEquals(a, b))
+        {
+            return true;
+        }
+
+        var countA = a?.Count ?? 0;
+        var countB = b?.Count ?? 0;
+        if (countA != countB)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < countA; i++)
+        {
+            if (a![i] != b![i])
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private Dictionary<string, HashSet<string>> BuildGroupMembersMap()
+    {
+        var map = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+
+        HashSet<string> GetOrCreate(string leaderId)
+        {
+            if (!map.TryGetValue(leaderId, out var set))
+            {
+                set = new HashSet<string>(StringComparer.Ordinal);
+                map[leaderId] = set;
+            }
+
+            return set;
+        }
+
+        foreach (var player in Players)
+        {
+            if (string.IsNullOrEmpty(player.PlayerId))
+            {
+                continue;
+            }
+
+            if (player.Model.GroupMembers is { Count: > 0 } members)
+            {
+                var set = GetOrCreate(player.PlayerId);
+                foreach (var id in members)
                 {
-                    memberIds.Add(id);
+                    if (!string.IsNullOrEmpty(id))
+                    {
+                        set.Add(id);
+                    }
                 }
             }
-        }
 
-        foreach (var candidate in Players)
-        {
-            if (candidate.Model.SyncedTo == leader.PlayerId ||
-                candidate.Model.ActiveGroup == leader.PlayerId)
+            if (!player.IsGroupPlayer)
             {
-                memberIds.Add(candidate.PlayerId);
+                GetOrCreate(player.PlayerId).Add(player.PlayerId);
+            }
+
+            if (!string.IsNullOrEmpty(player.Model.SyncedTo))
+            {
+                GetOrCreate(player.Model.SyncedTo).Add(player.PlayerId);
+            }
+
+            if (!string.IsNullOrEmpty(player.Model.ActiveGroup))
+            {
+                GetOrCreate(player.Model.ActiveGroup).Add(player.PlayerId);
             }
         }
 
-        if (!leader.IsGroupPlayer && !string.IsNullOrEmpty(leader.PlayerId))
-        {
-            memberIds.Add(leader.PlayerId);
-        }
-
-        return memberIds;
+        return map;
     }
 
     private static bool CanPlayerGroupWithLeader(Player leader, Player candidate, bool alreadyInGroup)
@@ -1200,6 +1303,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
     private void RefreshGroupStates()
     {
+        var membersByLeader = BuildGroupMembersMap();
         var activeLeader = ResolveActiveGroupLeader();
         if (activeLeader is null)
         {
@@ -1208,7 +1312,9 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
             foreach (var item in Players)
             {
-                var count = item.IsGroupPlayer ? GetGroupMemberIds(item).Count : 0;
+                var count = item.IsGroupPlayer && membersByLeader.TryGetValue(item.PlayerId, out var groupSet)
+                    ? groupSet.Count
+                    : 0;
                 item.ApplyGroupContext(
                     isInCurrentGroup: false,
                     isCurrentGroupLeader: false,
@@ -1221,7 +1327,9 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var activeMembers = GetGroupMemberIds(activeLeader);
+        var activeMembers = membersByLeader.TryGetValue(activeLeader.PlayerId, out var activeSet)
+            ? activeSet
+            : [];
         var activeGroup = activeLeader.IsGroupPlayer || activeMembers.Count > 1;
         IsGroupActive = activeGroup;
         ActiveGroupMemberCount = activeMembers.Count;
@@ -1245,9 +1353,11 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
             if (!isInCurrentGroup && !candidate.IsGroupPlayer)
             {
                 var otherLeaderId = candidate.Model.ActiveGroup ?? candidate.Model.SyncedTo;
-                if (!string.IsNullOrEmpty(otherLeaderId) && otherLeaderId != activeLeader.PlayerId)
+                if (!string.IsNullOrEmpty(otherLeaderId) &&
+                    otherLeaderId != activeLeader.PlayerId &&
+                    _playersById.TryGetValue(otherLeaderId, out var otherLeader))
                 {
-                    otherLeaderName = Players.FirstOrDefault(p => p.PlayerId == otherLeaderId)?.DisplayName;
+                    otherLeaderName = otherLeader.DisplayName;
                 }
             }
 
@@ -1280,7 +1390,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
             }
 
             var memberCount = candidate.IsGroupPlayer
-                ? GetGroupMemberIds(candidate).Count
+                ? (membersByLeader.TryGetValue(candidate.PlayerId, out var candidateMembers) ? candidateMembers.Count : 0)
                 : isLeader ? activeMembers.Count : isInCurrentGroup ? activeMembers.Count : 1;
 
             candidate.ApplyGroupContext(
@@ -1326,7 +1436,143 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
     private void OnMemberVolumeChangedByUser(PlayerItemViewModel player, int volume)
     {
-        _ = SendVolumeSafeAsync(player.PlayerId, volume);
+        ScheduleVolumeSend(player.PlayerId, volume, isGroup: false);
+    }
+
+    private void ScheduleVolumeSend(string playerId, int level, bool isGroup)
+    {
+        if (string.IsNullOrEmpty(playerId))
+        {
+            return;
+        }
+
+        var key = isGroup ? $"g:{playerId}" : $"p:{playerId}";
+        bool sendNow = false;
+        CancellationTokenSource? delayedCts = null;
+        VolumeThrottleSlot? targetSlot = null;
+        TimeSpan delay = TimeSpan.Zero;
+
+        lock (_volumeThrottleLock)
+        {
+            if (_isDisposed)
+            {
+                return;
+            }
+
+            if (!_volumeSlots.TryGetValue(key, out var slot))
+            {
+                slot = new VolumeThrottleSlot();
+                _volumeSlots[key] = slot;
+            }
+
+            var now = DateTimeOffset.UtcNow;
+            var interval = VolumeThrottleInterval;
+            if (interval <= TimeSpan.Zero || (now - slot.LastSentUtc) >= interval)
+            {
+                if (slot.PendingCts is not null)
+                {
+                    slot.PendingCts.Cancel();
+                    slot.PendingCts.Dispose();
+                    slot.PendingCts = null;
+                }
+
+                slot.PendingVolume = null;
+                slot.LastSentVolume = level;
+                slot.LastSentUtc = now;
+                sendNow = true;
+            }
+            else
+            {
+                if (slot.PendingVolume is null && slot.LastSentVolume == level)
+                {
+                    return;
+                }
+
+                slot.PendingVolume = level;
+                if (slot.PendingCts is null)
+                {
+                    delayedCts = new CancellationTokenSource();
+                    slot.PendingCts = delayedCts;
+                    targetSlot = slot;
+                    delay = interval - (now - slot.LastSentUtc);
+                    if (delay < TimeSpan.FromMilliseconds(1))
+                    {
+                        delay = TimeSpan.FromMilliseconds(1);
+                    }
+                }
+            }
+        }
+
+        if (sendNow)
+        {
+            _ = isGroup ? SendGroupVolumeSafeAsync(playerId, level) : SendVolumeSafeAsync(playerId, level);
+        }
+        else if (delayedCts is not null && targetSlot is not null)
+        {
+            _ = FlushPendingVolumeAfterDelayAsync(playerId, isGroup, targetSlot, delay, delayedCts);
+        }
+    }
+
+    private async Task FlushPendingVolumeAfterDelayAsync(
+        string playerId,
+        bool isGroup,
+        VolumeThrottleSlot slot,
+        TimeSpan delay,
+        CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.Delay(delay, cts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        int pending;
+        lock (_volumeThrottleLock)
+        {
+            if (!ReferenceEquals(slot.PendingCts, cts))
+            {
+                return;
+            }
+
+            slot.PendingCts = null;
+            cts.Dispose();
+
+            if (_isDisposed || slot.PendingVolume is not { } value || value == slot.LastSentVolume)
+            {
+                slot.PendingVolume = null;
+                return;
+            }
+
+            pending = value;
+            slot.PendingVolume = null;
+            slot.LastSentVolume = pending;
+            slot.LastSentUtc = DateTimeOffset.UtcNow;
+        }
+
+        await (isGroup ? SendGroupVolumeSafeAsync(playerId, pending) : SendVolumeSafeAsync(playerId, pending)).ConfigureAwait(false);
+    }
+
+    private void CancelAllVolumeThrottles()
+    {
+        lock (_volumeThrottleLock)
+        {
+            foreach (var slot in _volumeSlots.Values)
+            {
+                if (slot.PendingCts is not null)
+                {
+                    slot.PendingCts.Cancel();
+                    slot.PendingCts.Dispose();
+                    slot.PendingCts = null;
+                }
+
+                slot.PendingVolume = null;
+            }
+
+            _volumeSlots.Clear();
+        }
     }
 
     private void DetachAllPlayerHandlers()
@@ -1363,6 +1609,9 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        _isDisposed = true;
+        CancelAllVolumeThrottles();
+
         _waveformCts?.Cancel();
         _waveformCts?.Dispose();
         _waveformCts = null;

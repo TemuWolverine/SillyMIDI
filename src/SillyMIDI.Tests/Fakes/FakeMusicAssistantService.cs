@@ -41,9 +41,13 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
         => Task.FromResult<PlayerQueue?>(ActiveQueueToReturn);
 
     public IReadOnlyList<QueuedItem> QueueItemsToReturn { get; set; } = [];
+    public int GetQueueItemsCallCount { get; private set; }
     public List<(string QueueId, string IndexOrItemId)> PlayedQueueItems { get; } = [];
     public Task<IReadOnlyList<QueuedItem>> GetQueueItemsAsync(string queueId, int limit = 200, int offset = 0)
-        => Task.FromResult<IReadOnlyList<QueuedItem>>(QueueItemsToReturn.Skip(offset).Take(limit).ToList());
+    {
+        GetQueueItemsCallCount++;
+        return Task.FromResult<IReadOnlyList<QueuedItem>>(QueueItemsToReturn.Skip(offset).Take(limit).ToList());
+    }
     public Task PlayQueueItemAsync(string queueId, string indexOrItemId)
     {
         PlayedQueueItems.Add((queueId, indexOrItemId));
@@ -127,8 +131,12 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
     public Task<IReadOnlyList<Playlist>> GetPlaylistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false)
         => Task.FromResult(PlaylistsProvider is not null ? PlaylistsProvider(limit, offset, favoriteOnly) : []);
     public Track? TrackToReturn { get; set; }
+    public int GetTrackCallCount { get; private set; }
     public Task<Track?> GetTrackAsync(string itemId, string providerInstanceIdOrDomain)
-        => Task.FromResult(TrackToReturn);
+    {
+        GetTrackCallCount++;
+        return Task.FromResult(TrackToReturn);
+    }
 
     public TrackLyricsResult? TrackLyricsToReturn { get; set; }
     public int GetTrackLyricsCallCount { get; private set; }
