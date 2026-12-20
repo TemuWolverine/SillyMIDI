@@ -133,4 +133,96 @@ public sealed class ViewModelTests
         await vm.CommitSeekPercentCommand.ExecuteAsync(50.0);
         Assert.Equal(100, fake.LastSeekPositionSeconds);
     }
+
+    [Fact]
+    public async Task PlaybackBarViewModel_RetriesWaveformAfterDelay_WhenInitialFetchHasNoData()
+    {
+        var trackItem = new QueuedItem
+        {
+            QueueItemId = "qi1",
+            Name = "First Play Track",
+            Duration = 200,
+            StreamDetails = new Streamdetails { ItemId = "trk-first", Provider = "tidal--abc" },
+            MediaItem = new MediaItem { ItemId = "trk-first", Provider = "library", Name = "First Play Track" }
+        };
+        var queue = new PlayerQueue
+        {
+            QueueId = "q1",
+            ElapsedTime = 0,
+            CurrentItem = trackItem
+        };
+        var waveformReady = false;
+        var fake = new FakeMusicAssistantService
+        {
+            ActiveQueueToReturn = queue,
+            WaveformProvider = (_, _, _) => waveformReady ? [0.2, 0.7, 0.4] : null
+        };
+
+        using var artworkBytes = new ArtworkBytesService();
+        var dynamicColor = new DynamicColorService();
+        using var configService = CreateConfigService();
+        configService.Current.DynamicColorEnabled = false;
+        using var vm = new PlaybackBarViewModel(fake, artworkBytes, dynamicColor, configService)
+        {
+            WaveformRetryDelay = TimeSpan.FromMilliseconds(40)
+        };
+
+        await vm.LoadPlayersAsync();
+        Assert.Null(vm.WaveformPeaks);
+        var initialCallCount = fake.WaveformCalls.Count;
+        Assert.Equal(2, initialCallCount);
+
+        waveformReady = true;
+        await Task.Delay(120);
+
+        Assert.Equal(initialCallCount + 1, fake.WaveformCalls.Count);
+        Assert.Equal(("trk-first", "tidal--abc"), fake.WaveformCalls[^1]);
+        Assert.Equal([0.2, 0.7, 0.4], vm.WaveformPeaks);
+    }
+
+    [Fact]
+    public async Task PlaybackBarViewModel_CancelsPendingWaveformRetry_WhenTrackChanges()
+    {
+        var track1 = new QueuedItem
+        {
+            QueueItemId = "qi1",
+            Name = "Track One",
+            Duration = 180,
+            StreamDetails = new Streamdetails { ItemId = "trk-1", Provider = "tidal--abc" },
+            MediaItem = new MediaItem { ItemId = "trk-1", Provider = "library", Name = "Track One" }
+        };
+        var track2 = new QueuedItem
+        {
+            QueueItemId = "qi2",
+            Name = "Track Two",
+            Duration = 180,
+            StreamDetails = new Streamdetails { ItemId = "trk-2", Provider = "tidal--abc" },
+            MediaItem = new MediaItem { ItemId = "trk-2", Provider = "library", Name = "Track Two" }
+        };
+        var fake = new FakeMusicAssistantService
+        {
+            ActiveQueueToReturn = new PlayerQueue { QueueId = "q1", ElapsedTime = 0, CurrentItem = track1 },
+            WaveformProvider = (itemId, _, _) => itemId == "trk-1" ? null : [0.9, 0.6]
+        };
+
+        using var artworkBytes = new ArtworkBytesService();
+        var dynamicColor = new DynamicColorService();
+        using var configService = CreateConfigService();
+        configService.Current.DynamicColorEnabled = false;
+        using var vm = new PlaybackBarViewModel(fake, artworkBytes, dynamicColor, configService)
+        {
+            WaveformRetryDelay = TimeSpan.FromMilliseconds(80)
+        };
+
+        await vm.LoadPlayersAsync();
+        var track1InitialCalls = fake.WaveformCalls.Count(c => c.ItemId == "trk-1");
+        Assert.Equal(2, track1InitialCalls);
+
+        fake.RaiseQueueUpdated(new PlayerQueue { QueueId = "q1", ElapsedTime = 0, CurrentItem = track2 });
+        await Task.Delay(180);
+
+        Assert.Equal(track1InitialCalls, fake.WaveformCalls.Count(c => c.ItemId == "trk-1"));
+        Assert.Equal(1, fake.WaveformCalls.Count(c => c.ItemId == "trk-2"));
+        Assert.Equal([0.9, 0.6], vm.WaveformPeaks);
+    }
 }

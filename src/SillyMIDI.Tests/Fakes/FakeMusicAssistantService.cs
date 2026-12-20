@@ -72,10 +72,16 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
     }
     public Task<IReadOnlyList<Playlist>> GetPlaylistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false) => Task.FromResult<IReadOnlyList<Playlist>>([]);
     public IReadOnlyList<double>? WaveformToReturn { get; set; }
+    public Func<string, string, int, IReadOnlyList<double>?>? WaveformProvider { get; set; }
     public List<(string ItemId, string Provider)> WaveformCalls { get; } = [];
     public Task<IReadOnlyList<double>?> GetWaveformAsync(string itemId, string providerInstanceIdOrDomain, CancellationToken cancellationToken = default)
     {
         WaveformCalls.Add((itemId, providerInstanceIdOrDomain));
+        if (WaveformProvider is not null)
+        {
+            return Task.FromResult(WaveformProvider(itemId, providerInstanceIdOrDomain, WaveformCalls.Count));
+        }
+
         return Task.FromResult(WaveformToReturn);
     }
     public Task<IReadOnlyList<Item>> GetPlaylistTracksAsync(string playlistId, string provider) => Task.FromResult<IReadOnlyList<Item>>([]);

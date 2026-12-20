@@ -12,6 +12,8 @@ namespace SillyMIDI.ViewModels;
 
 public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 {
+    public static readonly TimeSpan DefaultWaveformRetryDelay = TimeSpan.FromSeconds(15);
+
     private readonly IMusicAssistantService _service;
     private readonly ArtworkBytesService _artworkBytes;
     private readonly IDynamicColorService _dynamicColor;
@@ -51,6 +53,8 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         _service.QueueTimeUpdated += OnQueueTimeUpdated;
         _configService.ConfigChanged += OnConfigChanged;
     }
+
+    public TimeSpan WaveformRetryDelay { get; set; } = DefaultWaveformRetryDelay;
 
     public BulkObservableCollection<PlayerItemViewModel> Players { get; } = [];
 
@@ -745,51 +749,115 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         _waveformCts?.Cancel();
         _waveformCts?.Dispose();
         var cts = new CancellationTokenSource();
+        var token = cts.Token;
         _waveformCts = cts;
         _lastWaveformTrackKey = key;
         WaveformPeaks = null;
 
-        IReadOnlyList<double>? peaks = null;
+        IReadOnlyList<double>? peaks;
         try
         {
-            foreach (var (itemId, provider) in candidates)
-            {
-                if (cts.IsCancellationRequested)
-                {
-                    return;
-                }
-
-                var result = await _service.GetWaveformAsync(itemId, provider, cts.Token).ConfigureAwait(false);
-                if (result is { Count: > 0 })
-                {
-                    peaks = result;
-                    break;
-                }
-            }
+            peaks = await FetchWaveformCandidatesAsync(candidates, token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
             return;
         }
-        catch
-        {
-            peaks = null;
-        }
 
-        if (cts.IsCancellationRequested || !string.Equals(_lastWaveformTrackKey, key, StringComparison.Ordinal))
+        if (token.IsCancellationRequested || !string.Equals(_lastWaveformTrackKey, key, StringComparison.Ordinal))
         {
             return;
         }
 
+        if (peaks is { Count: > 0 })
+        {
+            ApplyWaveformPeaks(peaks, key, token);
+            return;
+        }
+
+        // Music Assistant only generates waveforms after a track starts playing for the first time.
+        var retryDelay = WaveformRetryDelay;
+        if (retryDelay <= TimeSpan.Zero)
+        {
+            return;
+        }
+
+        try
+        {
+            await Task.Delay(retryDelay, token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (token.IsCancellationRequested || !string.Equals(_lastWaveformTrackKey, key, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        IReadOnlyList<double>? retryPeaks;
+        try
+        {
+            retryPeaks = await FetchWaveformCandidatesAsync(candidates, token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (retryPeaks is { Count: > 0 } && !token.IsCancellationRequested && string.Equals(_lastWaveformTrackKey, key, StringComparison.Ordinal))
+        {
+            ApplyWaveformPeaks(retryPeaks, key, token);
+        }
+    }
+
+    private async Task<IReadOnlyList<double>?> FetchWaveformCandidatesAsync(
+        List<(string ItemId, string Provider)> candidates,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            foreach (var (itemId, provider) in candidates)
+            {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return null;
+                }
+
+                var result = await _service.GetWaveformAsync(itemId, provider, cancellationToken).ConfigureAwait(false);
+                if (result is { Count: > 0 })
+                {
+                    return result;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch
+        {
+            return null;
+        }
+
+        return null;
+    }
+
+    private void ApplyWaveformPeaks(IReadOnlyList<double>? peaks, string key, CancellationToken token)
+    {
         if (Application.Current is null)
         {
-            WaveformPeaks = peaks;
+            if (!token.IsCancellationRequested && string.Equals(_lastWaveformTrackKey, key, StringComparison.Ordinal))
+            {
+                WaveformPeaks = peaks;
+            }
         }
         else
         {
             Dispatcher.UIThread.Post(() =>
             {
-                if (!cts.IsCancellationRequested && string.Equals(_lastWaveformTrackKey, key, StringComparison.Ordinal))
+                if (!token.IsCancellationRequested && string.Equals(_lastWaveformTrackKey, key, StringComparison.Ordinal))
                 {
                     WaveformPeaks = peaks;
                 }
