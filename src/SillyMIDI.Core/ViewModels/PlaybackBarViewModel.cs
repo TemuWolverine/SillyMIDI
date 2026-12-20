@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SillyMIDI.Configuration;
 using SillyMIDI.MusicAssistant.Models;
 using SillyMIDI.MusicAssistant.Models.Enums;
 using SillyMIDI.Services;
@@ -13,10 +14,10 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 {
     private readonly IMusicAssistantService _service;
     private readonly ArtworkBytesService _artworkBytes;
-    private readonly DynamicColorService _dynamicColor;
-    private readonly Action<string?> _onPlayerSelected;
+    private readonly IDynamicColorService _dynamicColor;
+    private readonly IAppConfigService _configService;
     private DispatcherTimer? _progressTimer;
-    private readonly Func<bool> _isDynamicColorEnabled;
+    private bool _lastDynamicColorEnabled;
 
     private string? _lastArtworkUrl;
     private string? _lastWaveformTrackKey;
@@ -30,20 +31,25 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     public PlaybackBarViewModel(
         IMusicAssistantService service,
         ArtworkBytesService artworkBytes,
-        DynamicColorService dynamicColor,
-        Func<bool> isDynamicColorEnabled,
-        Action<string?> onPlayerSelected)
+        IDynamicColorService dynamicColor,
+        IAppConfigService configService)
     {
+        ArgumentNullException.ThrowIfNull(service);
+        ArgumentNullException.ThrowIfNull(artworkBytes);
+        ArgumentNullException.ThrowIfNull(dynamicColor);
+        ArgumentNullException.ThrowIfNull(configService);
+
         _service = service;
         _artworkBytes = artworkBytes;
         _dynamicColor = dynamicColor;
-        _isDynamicColorEnabled = isDynamicColorEnabled;
-        _onPlayerSelected = onPlayerSelected;
+        _configService = configService;
+        _lastDynamicColorEnabled = configService.Current.DynamicColorEnabled;
 
         _service.PlayerUpdated += OnPlayerUpdated;
         _service.PlayerRemoved += OnPlayerRemoved;
         _service.QueueUpdated += OnQueueUpdated;
         _service.QueueTimeUpdated += OnQueueTimeUpdated;
+        _configService.ConfigChanged += OnConfigChanged;
     }
 
     public BulkObservableCollection<PlayerItemViewModel> Players { get; } = [];
@@ -284,13 +290,24 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
     public async Task RefreshDynamicColorAsync()
     {
-        if (!_isDynamicColorEnabled())
+        if (!_configService.Current.DynamicColorEnabled)
         {
             _dynamicColor.Clear();
             return;
         }
 
         await ApplyArtworkDynamicColorAsync(ArtworkUrl);
+    }
+
+    private void OnConfigChanged(AppConfig config)
+    {
+        if (config.DynamicColorEnabled == _lastDynamicColorEnabled)
+        {
+            return;
+        }
+
+        _lastDynamicColorEnabled = config.DynamicColorEnabled;
+        _ = RefreshDynamicColorAsync();
     }
 
     [RelayCommand]
@@ -309,7 +326,11 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         SelectedPlayer = player;
         HasSelectedPlayer = true;
         SelectedPlayerLabel = player.DisplayName;
-        _onPlayerSelected(player.PlayerId);
+        if (_configService.Current.LastSelectedPlayerId != player.PlayerId)
+        {
+            var selectedId = player.PlayerId;
+            _ = _configService.UpdateAsync(c => c.LastSelectedPlayerId = selectedId);
+        }
 
         ApplyPlayerState(player.Model);
 
@@ -786,7 +807,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         _lastArtworkUrl = url;
         ArtworkUrl = url;
 
-        if (_isDynamicColorEnabled())
+        if (_configService.Current.DynamicColorEnabled)
         {
             _ = ApplyArtworkDynamicColorAsync(url);
         }
@@ -801,7 +822,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         }
 
         var imageBytes = await _artworkBytes.GetImageBytesAsync(url);
-        if (imageBytes is null || !string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal) || !_isDynamicColorEnabled())
+        if (imageBytes is null || !string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal) || !_configService.Current.DynamicColorEnabled)
         {
             return;
         }
@@ -812,7 +833,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
             return seed is null ? null : DynamicColorService.GeneratePalette(seed.Value);
         });
 
-        if (!string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal) || !_isDynamicColorEnabled())
+        if (!string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal) || !_configService.Current.DynamicColorEnabled)
         {
             return;
         }
@@ -868,5 +889,6 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         _service.PlayerRemoved -= OnPlayerRemoved;
         _service.QueueUpdated -= OnQueueUpdated;
         _service.QueueTimeUpdated -= OnQueueTimeUpdated;
+        _configService.ConfigChanged -= OnConfigChanged;
     }
 }

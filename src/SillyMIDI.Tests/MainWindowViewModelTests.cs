@@ -9,6 +9,41 @@ namespace SillyMIDI.Tests;
 
 public sealed class MainWindowViewModelTests
 {
+    private static (MainWindowViewModel ViewModel, AppConfigService ConfigService, ArtworkBytesService Artwork, PlaybackBarViewModel PlaybackBar)
+        CreateShell(string configPath, FakeUpdateService updates)
+    {
+        var configService = new AppConfigService(new AppConfigStore(configPath));
+        var fakeService = new FakeMusicAssistantService();
+        var artwork = new ArtworkBytesService();
+        var theme = new ThemeService();
+        var dynamicColor = new DynamicColorService();
+        var navigation = new FakeNavigationService();
+        var login = new LoginViewModel(fakeService);
+        var playbackBar = new PlaybackBarViewModel(fakeService, artwork, dynamicColor, configService);
+        var settings = new SettingsViewModel(updates, configService, theme);
+        var libraryFactory = new LibraryPageFactory(
+            () => new HomeViewModel(fakeService, navigation),
+            () => new SearchViewModel(fakeService, navigation),
+            () => new ArtistsViewModel(fakeService, navigation),
+            () => new AlbumsViewModel(fakeService, navigation),
+            () => new TracksViewModel(fakeService, navigation),
+            () => new PlaylistsViewModel(fakeService, navigation));
+
+        var vm = new MainWindowViewModel(
+            configService,
+            fakeService,
+            theme,
+            dynamicColor,
+            updates,
+            navigation,
+            login,
+            playbackBar,
+            settings,
+            libraryFactory);
+
+        return (vm, configService, artwork, playbackBar);
+    }
+
     [Fact]
     public async Task InitializeAsync_AutoChecksUpdatesOnlyWhenEnabled()
     {
@@ -16,17 +51,16 @@ public sealed class MainWindowViewModelTests
         var tempPath = Path.Combine(tempDir, "config.json");
         try
         {
-            var store = new AppConfigStore(tempPath);
-            var fakeService = new FakeMusicAssistantService();
-            using var artwork = new ArtworkBytesService();
-            var theme = new ThemeService();
-            var dynamicColor = new DynamicColorService();
             var updatesOn = new FakeUpdateService
             {
                 CheckResult = new UpdateCheckResult(UpdateCheckStatus.UpdateAvailable, "3.0.0")
             };
 
-            using (var vmOn = new MainWindowViewModel(store, fakeService, artwork, theme, dynamicColor, updatesOn))
+            var (vmOn, cfgOn, artOn, pbOn) = CreateShell(tempPath, updatesOn);
+            using (vmOn)
+            using (cfgOn)
+            using (artOn)
+            using (pbOn)
             {
                 await vmOn.InitializeAsync();
                 await Task.Delay(50);
@@ -36,9 +70,13 @@ public sealed class MainWindowViewModelTests
                 Assert.True(vmOn.ShowUpdateBanner);
             }
 
-            await store.SaveAsync(new AppConfig { AutoCheckForUpdates = false });
+            await new AppConfigStore(tempPath).SaveAsync(new AppConfig { AutoCheckForUpdates = false });
             var updatesOff = new FakeUpdateService();
-            using (var vmOff = new MainWindowViewModel(store, fakeService, artwork, theme, dynamicColor, updatesOff))
+            var (vmOff, cfgOff, artOff, pbOff) = CreateShell(tempPath, updatesOff);
+            using (vmOff)
+            using (cfgOff)
+            using (artOff)
+            using (pbOff)
             {
                 await vmOff.InitializeAsync();
                 await Task.Delay(50);
@@ -63,36 +101,36 @@ public sealed class MainWindowViewModelTests
         var tempPath = Path.Combine(tempDir, "config.json");
         try
         {
-            var store = new AppConfigStore(tempPath);
-            await store.SaveAsync(new AppConfig
+            await new AppConfigStore(tempPath).SaveAsync(new AppConfig
             {
                 ServerUrl = "10.0.1.20:8095",
                 AuthToken = "tok-123",
                 AutoCheckForUpdates = false
             });
 
-            var fakeService = new FakeMusicAssistantService();
-            using var artwork = new ArtworkBytesService();
-            var theme = new ThemeService();
-            var dynamicColor = new DynamicColorService();
             var updates = new FakeUpdateService();
+            var (vm, cfg, art, pb) = CreateShell(tempPath, updates);
+            using (vm)
+            using (cfg)
+            using (art)
+            using (pb)
+            {
+                await vm.InitializeAsync();
 
-            using var vm = new MainWindowViewModel(store, fakeService, artwork, theme, dynamicColor, updates);
-            await vm.InitializeAsync();
+                Assert.True(vm.IsAuthenticated);
+                Assert.Equal(0, vm.SelectedNavIndex);
+                Assert.False(vm.IsSettingsSelected);
 
-            Assert.True(vm.IsAuthenticated);
-            Assert.Equal(0, vm.SelectedNavIndex);
-            Assert.False(vm.IsSettingsSelected);
+                vm.OpenSettingsCommand.Execute(null);
+                Assert.True(vm.IsSettingsSelected);
+                Assert.Equal(-1, vm.SelectedNavIndex);
+                Assert.Same(vm.Settings, vm.CurrentPage);
+                Assert.False(vm.ShowUpdateBanner);
 
-            vm.OpenSettingsCommand.Execute(null);
-            Assert.True(vm.IsSettingsSelected);
-            Assert.Equal(-1, vm.SelectedNavIndex);
-            Assert.Same(vm.Settings, vm.CurrentPage);
-            Assert.False(vm.ShowUpdateBanner);
-
-            vm.SelectedNavIndex = 2;
-            Assert.False(vm.IsSettingsSelected);
-            Assert.IsType<ArtistsViewModel>(vm.CurrentPage);
+                vm.SelectedNavIndex = 2;
+                Assert.False(vm.IsSettingsSelected);
+                Assert.IsType<ArtistsViewModel>(vm.CurrentPage);
+            }
         }
         finally
         {

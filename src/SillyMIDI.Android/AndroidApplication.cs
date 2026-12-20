@@ -2,6 +2,7 @@ using global::Android.App;
 using global::Android.Runtime;
 using Avalonia;
 using Avalonia.Android;
+using Microsoft.Extensions.DependencyInjection;
 using SillyMIDI.Android.Platform;
 using SillyMIDI.Platform;
 
@@ -17,11 +18,12 @@ public sealed class AndroidApplication : AvaloniaAndroidApplication<App>
 
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)
     {
-        App.ConfigurePlatformServices(new PlatformServices(
-            PlatformName: "Android",
-            Paths: new AndroidPlatformPaths(this),
-            AudioPlayback: new AndroidAudioPlaybackService(this),
-            Updates: NullUpdateService.Instance));
+        App.ConfigureHostServices(services =>
+        {
+            services.AddSingleton<IPlatformPaths>(_ => new AndroidPlatformPaths(this));
+            services.AddSingleton<IAudioPlaybackService>(_ => new AndroidAudioPlaybackService(this));
+            services.AddSingleton<IUpdateService>(_ => NullUpdateService.Instance);
+        });
 
         return base.CustomizeAppBuilder(builder)
             .LogToTrace();

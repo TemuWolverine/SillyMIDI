@@ -9,11 +9,11 @@ namespace SillyMIDI.ViewModels;
 public sealed partial class SearchViewModel : PageViewModelBase
 {
     private readonly IMusicAssistantService _service;
-    private readonly LibraryNavigationCallbacks _nav;
+    private readonly INavigationService _nav;
     private CancellationTokenSource? _debounceCts;
     private int _searchVersion;
 
-    public SearchViewModel(IMusicAssistantService service, LibraryNavigationCallbacks nav)
+    public SearchViewModel(IMusicAssistantService service, INavigationService nav)
     {
         _service = service;
         _nav = nav;
@@ -163,18 +163,18 @@ public sealed partial class SearchViewModel : PageViewModelBase
     [RelayCommand]
     private async Task PlayTrackAsync(TrackRowViewModel? row)
     {
-        if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Play);
+        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Play);
     }
 
     [RelayCommand]
     private async Task QueueNextAsync(TrackRowViewModel? row)
     {
-        if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Next);
+        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Next);
     }
 
     [RelayCommand]
     private async Task AddToQueueAsync(TrackRowViewModel? row)
     {
-        if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Add);
+        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Add);
     }
 }

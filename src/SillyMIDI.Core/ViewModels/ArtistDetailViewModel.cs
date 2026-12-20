@@ -9,9 +9,9 @@ namespace SillyMIDI.ViewModels;
 public sealed partial class ArtistDetailViewModel : PageViewModelBase
 {
     private readonly IMusicAssistantService _service;
-    private readonly LibraryNavigationCallbacks _nav;
+    private readonly INavigationService _nav;
 
-    public ArtistDetailViewModel(Artist artist, IMusicAssistantService service, LibraryNavigationCallbacks nav)
+    public ArtistDetailViewModel(Artist artist, IMusicAssistantService service, INavigationService nav)
     {
         Artist = artist;
         _service = service;
@@ -73,7 +73,7 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase
     [RelayCommand]
     private async Task PlayArtistAsync()
     {
-        await _nav.PlayItem(Artist, PlayMode.Replace);
+        await _nav.PlayItemAsync(Artist, PlayMode.Replace);
     }
 
     [RelayCommand]
@@ -88,18 +88,18 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase
     [RelayCommand]
     private async Task PlayTrackAsync(TrackRowViewModel? row)
     {
-        if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Play);
+        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Play);
     }
 
     [RelayCommand]
     private async Task QueueNextAsync(TrackRowViewModel? row)
     {
-        if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Next);
+        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Next);
     }
 
     [RelayCommand]
     private async Task AddToQueueAsync(TrackRowViewModel? row)
     {
-        if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Add);
+        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Add);
     }
 }

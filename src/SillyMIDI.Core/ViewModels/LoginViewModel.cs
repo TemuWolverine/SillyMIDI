@@ -7,14 +7,15 @@ namespace SillyMIDI.ViewModels;
 public sealed partial class LoginViewModel : ObservableObject
 {
     private readonly IMusicAssistantService _service;
-    private readonly Action<string, string> _onAuthenticated;
 
-    public LoginViewModel(IMusicAssistantService service, Action<string, string> onAuthenticated, string? initialServerUrl = null)
+    public LoginViewModel(IMusicAssistantService service)
     {
+        ArgumentNullException.ThrowIfNull(service);
         _service = service;
-        _onAuthenticated = onAuthenticated;
-        _serverUrl = initialServerUrl ?? string.Empty;
+        _serverUrl = string.Empty;
     }
+
+    public event Action<string, string>? Authenticated;
 
     [ObservableProperty]
     private string _serverUrl;
@@ -71,7 +72,7 @@ public sealed partial class LoginViewModel : ObservableObject
 
             var server = _service.CurrentServerUrl ?? ImageUrlHelper.NormalizeHost(ServerUrl);
             Password = string.Empty;
-            _onAuthenticated(server, result.Token);
+            Authenticated?.Invoke(server, result.Token);
         }
         finally
         {

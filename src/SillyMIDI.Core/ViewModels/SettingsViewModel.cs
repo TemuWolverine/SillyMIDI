@@ -4,38 +4,37 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SillyMIDI.Configuration;
 using SillyMIDI.Platform;
+using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
 
 public sealed partial class SettingsViewModel : PageViewModelBase
 {
     private readonly IUpdateService _updateService;
-    private readonly Action<AppThemeMode> _onThemeModeChanged;
-    private readonly Func<bool, Task> _onDynamicColorChanged;
-    private readonly Action<bool> _onAutoCheckForUpdatesChanged;
-    private readonly Func<Task> _onSignOutRequested;
-    private readonly Action? _onUpdateStateChanged;
+    private readonly IAppConfigService _configService;
+    private readonly IThemeService _themeService;
 
     private bool _isSyncing;
 
     public SettingsViewModel(
         IUpdateService updateService,
-        Action<AppThemeMode> onThemeModeChanged,
-        Func<bool, Task> onDynamicColorChanged,
-        Action<bool> onAutoCheckForUpdatesChanged,
-        Func<Task> onSignOutRequested,
-        Action? onUpdateStateChanged = null)
+        IAppConfigService configService,
+        IThemeService themeService)
     {
+        ArgumentNullException.ThrowIfNull(updateService);
+        ArgumentNullException.ThrowIfNull(configService);
+        ArgumentNullException.ThrowIfNull(themeService);
+
         _updateService = updateService;
-        _onThemeModeChanged = onThemeModeChanged;
-        _onDynamicColorChanged = onDynamicColorChanged;
-        _onAutoCheckForUpdatesChanged = onAutoCheckForUpdatesChanged;
-        _onSignOutRequested = onSignOutRequested;
-        _onUpdateStateChanged = onUpdateStateChanged;
+        _configService = configService;
+        _themeService = themeService;
 
         Title = "Settings";
         _statusSummary = GetInitialStatusSummary();
     }
+
+    public event Action? SignOutRequested;
+    public event Action? UpdateStateChanged;
 
     public string CurrentVersion => _updateService.CurrentVersion;
     public string RepositoryUrl => _updateService.RepositoryUrl;
@@ -107,7 +106,8 @@ public sealed partial class SettingsViewModel : PageViewModelBase
 
         if (!_isSyncing)
         {
-            _onThemeModeChanged(value);
+            _themeService.ApplyTheme(value);
+            _ = _configService.UpdateAsync(c => c.ThemeMode = value);
         }
     }
 
@@ -115,7 +115,7 @@ public sealed partial class SettingsViewModel : PageViewModelBase
     {
         if (!_isSyncing)
         {
-            _ = _onDynamicColorChanged(value);
+            _ = _configService.UpdateAsync(c => c.DynamicColorEnabled = value);
         }
     }
 
@@ -123,7 +123,7 @@ public sealed partial class SettingsViewModel : PageViewModelBase
     {
         if (!_isSyncing)
         {
-            _onAutoCheckForUpdatesChanged(value);
+            _ = _configService.UpdateAsync(c => c.AutoCheckForUpdates = value);
         }
     }
 
@@ -230,7 +230,7 @@ public sealed partial class SettingsViewModel : PageViewModelBase
                 UpdateStatus = UpdateCheckStatus.Unsupported;
                 UpdateErrorMessage = null;
                 StatusSummary = "Automatic updates are not available on this platform.";
-                _onUpdateStateChanged?.Invoke();
+                UpdateStateChanged?.Invoke();
             }
             return;
         }
@@ -297,7 +297,7 @@ public sealed partial class SettingsViewModel : PageViewModelBase
                     break;
             }
 
-            _onUpdateStateChanged?.Invoke();
+            UpdateStateChanged?.Invoke();
         }
         catch (Exception ex)
         {
@@ -312,7 +312,7 @@ public sealed partial class SettingsViewModel : PageViewModelBase
                 UpdateErrorMessage = ex.Message;
                 StatusSummary = "Update check failed.";
             }
-            _onUpdateStateChanged?.Invoke();
+            UpdateStateChanged?.Invoke();
         }
         finally
         {
@@ -379,14 +379,14 @@ public sealed partial class SettingsViewModel : PageViewModelBase
                     break;
             }
 
-            _onUpdateStateChanged?.Invoke();
+            UpdateStateChanged?.Invoke();
         }
         catch (Exception ex)
         {
             UpdateStatus = UpdateCheckStatus.Error;
             UpdateErrorMessage = ex.Message;
             StatusSummary = "Update download failed.";
-            _onUpdateStateChanged?.Invoke();
+            UpdateStateChanged?.Invoke();
         }
         finally
         {
@@ -406,7 +406,7 @@ public sealed partial class SettingsViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private Task SignOutAsync() => _onSignOutRequested();
+    private void SignOut() => SignOutRequested?.Invoke();
 
     private string GetInitialStatusSummary()
     {

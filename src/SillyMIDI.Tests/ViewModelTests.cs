@@ -1,3 +1,4 @@
+using SillyMIDI.Configuration;
 using SillyMIDI.MusicAssistant.Models;
 using SillyMIDI.MusicAssistant.Models.Enums;
 using SillyMIDI.Services;
@@ -9,18 +10,25 @@ namespace SillyMIDI.Tests;
 
 public sealed class ViewModelTests
 {
+    private static AppConfigService CreateConfigService()
+    {
+        var tempPath = Path.Combine(Path.GetTempPath(), $"sillymidi-test-{Guid.NewGuid()}", "config.json");
+        return new AppConfigService(new AppConfigStore(tempPath));
+    }
+
     [Fact]
     public async Task LoginViewModel_EmitsToken_OnSuccess_AndClearsPassword()
     {
         var fake = new FakeMusicAssistantService();
         string? authedServer = null;
         string? authedToken = null;
-        var vm = new LoginViewModel(fake, (s, t) => { authedServer = s; authedToken = t; })
+        var vm = new LoginViewModel(fake)
         {
             ServerUrl = "10.0.1.20:8095",
             Username = "ok",
             Password = "secret"
         };
+        vm.Authenticated += (s, t) => { authedServer = s; authedToken = t; };
 
         await vm.SignInCommand.ExecuteAsync(null);
 
@@ -36,7 +44,9 @@ public sealed class ViewModelTests
         var fake = new FakeMusicAssistantService();
         using var artworkBytes = new ArtworkBytesService();
         var dynamicColor = new DynamicColorService();
-        using var vm = new PlaybackBarViewModel(fake, artworkBytes, dynamicColor, () => false, _ => { });
+        using var configService = CreateConfigService();
+        configService.Current.DynamicColorEnabled = false;
+        using var vm = new PlaybackBarViewModel(fake, artworkBytes, dynamicColor, configService);
 
         await vm.LoadPlayersAsync();
         await vm.PlayPauseCommand.ExecuteAsync(null);
@@ -62,7 +72,9 @@ public sealed class ViewModelTests
         };
         using var artworkBytes = new ArtworkBytesService();
         var dynamicColor = new DynamicColorService();
-        using var vm = new PlaybackBarViewModel(fake, artworkBytes, dynamicColor, () => false, _ => { });
+        using var configService = CreateConfigService();
+        configService.Current.DynamicColorEnabled = false;
+        using var vm = new PlaybackBarViewModel(fake, artworkBytes, dynamicColor, configService);
 
         await vm.LoadPlayersAsync();
         Assert.Single(vm.Players);
@@ -102,7 +114,9 @@ public sealed class ViewModelTests
 
         using var artworkBytes = new ArtworkBytesService();
         var dynamicColor = new DynamicColorService();
-        using var vm = new PlaybackBarViewModel(fake, artworkBytes, dynamicColor, () => false, _ => { });
+        using var configService = CreateConfigService();
+        configService.Current.DynamicColorEnabled = false;
+        using var vm = new PlaybackBarViewModel(fake, artworkBytes, dynamicColor, configService);
 
         await vm.LoadPlayersAsync();
         await Task.Delay(50);

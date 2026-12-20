@@ -9,11 +9,11 @@ public sealed partial class AlbumsViewModel : PageViewModelBase
 {
     private const int PageSize = 50;
     private readonly IMusicAssistantService _service;
-    private readonly LibraryNavigationCallbacks _nav;
+    private readonly INavigationService _nav;
     private bool _loaded;
     private int _loadVersion;
 
-    public AlbumsViewModel(IMusicAssistantService service, LibraryNavigationCallbacks nav)
+    public AlbumsViewModel(IMusicAssistantService service, INavigationService nav)
     {
         _service = service;
         _nav = nav;

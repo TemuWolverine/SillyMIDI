@@ -10,9 +10,9 @@ namespace SillyMIDI.ViewModels;
 public sealed partial class AlbumDetailViewModel : PageViewModelBase
 {
     private readonly IMusicAssistantService _service;
-    private readonly LibraryNavigationCallbacks _nav;
+    private readonly INavigationService _nav;
 
-    public AlbumDetailViewModel(Album album, IMusicAssistantService service, LibraryNavigationCallbacks nav)
+    public AlbumDetailViewModel(Album album, IMusicAssistantService service, INavigationService nav)
     {
         Album = album;
         _service = service;
@@ -70,51 +70,51 @@ public sealed partial class AlbumDetailViewModel : PageViewModelBase
     [RelayCommand]
     private async Task PlayAlbumAsync()
     {
-        await _nav.PlayItem(Album, PlayMode.Replace);
+        await _nav.PlayItemAsync(Album, PlayMode.Replace);
     }
 
     [RelayCommand]
     private async Task QueueAlbumNextAsync()
     {
-        await _nav.PlayItem(Album, PlayMode.Next);
+        await _nav.PlayItemAsync(Album, PlayMode.Next);
     }
 
     [RelayCommand]
     private async Task AddAlbumToQueueAsync()
     {
-        await _nav.PlayItem(Album, PlayMode.Add);
+        await _nav.PlayItemAsync(Album, PlayMode.Add);
     }
 
     [RelayCommand]
     private async Task ToggleAlbumFavoriteAsync()
     {
-        await _nav.ToggleFavorite(Album);
+        await _nav.ToggleFavoriteAsync(Album);
         IsFavorite = Album.Favorite ?? false;
     }
 
     [RelayCommand]
     private async Task PlayTrackAsync(TrackRowViewModel? row)
     {
-        if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Play);
+        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Play);
     }
 
     [RelayCommand]
     private async Task QueueNextAsync(TrackRowViewModel? row)
     {
-        if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Next);
+        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Next);
     }
 
     [RelayCommand]
     private async Task AddToQueueAsync(TrackRowViewModel? row)
     {
-        if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Add);
+        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Add);
     }
 
     [RelayCommand]
     private async Task ToggleTrackFavoriteAsync(TrackRowViewModel? row)
     {
         if (row is null) return;
-        await _nav.ToggleFavorite(row.Item);
+        await _nav.ToggleFavoriteAsync(row.Item);
         row.IsFavorite = row.Item.Favorite ?? false;
     }
 }

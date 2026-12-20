@@ -1,0 +1,128 @@
+using AsyncImageLoader;
+using AsyncImageLoader.Core.Caching;
+using AsyncImageLoader.Core.Pipeline;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using SillyMIDI.Configuration;
+using SillyMIDI.Platform;
+using SillyMIDI.Services;
+using SillyMIDI.ViewModels;
+
+namespace SillyMIDI.DependencyInjection;
+
+public static class ServiceCollectionExtensions
+{
+    public static IServiceCollection AddSillyMidiCore(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        // Platform defaults (hosts register overrides before calling AddSillyMidiCore).
+        services.TryAddSingleton<IPlatformPaths>(_ => new DefaultPlatformPaths());
+        services.TryAddSingleton<IAudioPlaybackService>(_ => new NullAudioPlaybackService());
+        services.TryAddSingleton<IUpdateService>(_ => NullUpdateService.Instance);
+
+        // Infrastructure singletons (explicit lambdas for NativeAOT safety).
+        services.AddSingleton<IImageByteCache>(sp =>
+            new DiskImageByteCache(sp.GetRequiredService<IPlatformPaths>().GetImageCacheDirectory()));
+
+        services.AddSingleton<IAsyncImageLoader>(sp =>
+        {
+            var byteCache = sp.GetRequiredService<IImageByteCache>();
+            var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+
+            return ImageLoaderPipelineBuilder.RamCached(new MemoryImageCacheOptions
+                {
+                    MaxItems = 200,
+                    SlidingExpiration = TimeSpan.FromMinutes(5),
+                    AbsoluteExpiration = TimeSpan.FromMinutes(20)
+                })
+                .UseByteCache(byteCache)
+                .UseHttpClient(httpClient, disposeHttpClient: true)
+                .Build();
+        });
+
+        services.AddSingleton<ArtworkBytesService>(sp =>
+            new ArtworkBytesService(sp.GetRequiredService<IImageByteCache>()));
+
+        services.AddSingleton<AppConfigStore>(sp =>
+            new AppConfigStore(Path.Combine(sp.GetRequiredService<IPlatformPaths>().GetConfigDirectory(), "config.json")));
+
+        services.AddSingleton<IAppConfigService>(sp =>
+            new AppConfigService(sp.GetRequiredService<AppConfigStore>()));
+
+        services.AddSingleton<IMusicAssistantService>(_ => new MusicAssistantService());
+        services.AddSingleton<IThemeService>(_ => new ThemeService());
+        services.AddSingleton<IDynamicColorService>(_ => new DynamicColorService());
+
+        services.AddSingleton<IDetailViewModelFactory>(sp =>
+            new DetailViewModelFactory(sp.GetRequiredService<IMusicAssistantService>()));
+
+        services.AddSingleton<INavigationService>(sp =>
+            new NavigationService(
+                sp.GetRequiredService<IMusicAssistantService>(),
+                sp.GetRequiredService<PlaybackBarViewModel>(),
+                sp.GetRequiredService<IDetailViewModelFactory>()));
+
+        // Shell ViewModels (singletons).
+        services.AddSingleton<LoginViewModel>(sp =>
+            new LoginViewModel(sp.GetRequiredService<IMusicAssistantService>()));
+
+        services.AddSingleton<PlaybackBarViewModel>(sp =>
+            new PlaybackBarViewModel(
+                sp.GetRequiredService<IMusicAssistantService>(),
+                sp.GetRequiredService<ArtworkBytesService>(),
+                sp.GetRequiredService<IDynamicColorService>(),
+                sp.GetRequiredService<IAppConfigService>()));
+
+        services.AddSingleton<SettingsViewModel>(sp =>
+            new SettingsViewModel(
+                sp.GetRequiredService<IUpdateService>(),
+                sp.GetRequiredService<IAppConfigService>(),
+                sp.GetRequiredService<IThemeService>()));
+
+        services.AddSingleton<MainWindowViewModel>(sp =>
+            new MainWindowViewModel(
+                sp.GetRequiredService<IAppConfigService>(),
+                sp.GetRequiredService<IMusicAssistantService>(),
+                sp.GetRequiredService<IThemeService>(),
+                sp.GetRequiredService<IDynamicColorService>(),
+                sp.GetRequiredService<IUpdateService>(),
+                sp.GetRequiredService<INavigationService>(),
+                sp.GetRequiredService<LoginViewModel>(),
+                sp.GetRequiredService<PlaybackBarViewModel>(),
+                sp.GetRequiredService<SettingsViewModel>(),
+                sp.GetRequiredService<ILibraryPageFactory>()));
+
+        // Library page ViewModels (transient so each sign-in starts with fresh pages).
+        services.AddTransient<HomeViewModel>(sp =>
+            new HomeViewModel(sp.GetRequiredService<IMusicAssistantService>(), sp.GetRequiredService<INavigationService>()));
+        services.AddTransient<SearchViewModel>(sp =>
+            new SearchViewModel(sp.GetRequiredService<IMusicAssistantService>(), sp.GetRequiredService<INavigationService>()));
+        services.AddTransient<ArtistsViewModel>(sp =>
+            new ArtistsViewModel(sp.GetRequiredService<IMusicAssistantService>(), sp.GetRequiredService<INavigationService>()));
+        services.AddTransient<AlbumsViewModel>(sp =>
+            new AlbumsViewModel(sp.GetRequiredService<IMusicAssistantService>(), sp.GetRequiredService<INavigationService>()));
+        services.AddTransient<TracksViewModel>(sp =>
+            new TracksViewModel(sp.GetRequiredService<IMusicAssistantService>(), sp.GetRequiredService<INavigationService>()));
+        services.AddTransient<PlaylistsViewModel>(sp =>
+            new PlaylistsViewModel(sp.GetRequiredService<IMusicAssistantService>(), sp.GetRequiredService<INavigationService>()));
+
+        services.AddSingleton<Func<HomeViewModel>>(sp => () => sp.GetRequiredService<HomeViewModel>());
+        services.AddSingleton<Func<SearchViewModel>>(sp => () => sp.GetRequiredService<SearchViewModel>());
+        services.AddSingleton<Func<ArtistsViewModel>>(sp => () => sp.GetRequiredService<ArtistsViewModel>());
+        services.AddSingleton<Func<AlbumsViewModel>>(sp => () => sp.GetRequiredService<AlbumsViewModel>());
+        services.AddSingleton<Func<TracksViewModel>>(sp => () => sp.GetRequiredService<TracksViewModel>());
+        services.AddSingleton<Func<PlaylistsViewModel>>(sp => () => sp.GetRequiredService<PlaylistsViewModel>());
+
+        services.AddSingleton<ILibraryPageFactory>(sp =>
+            new LibraryPageFactory(
+                sp.GetRequiredService<Func<HomeViewModel>>(),
+                sp.GetRequiredService<Func<SearchViewModel>>(),
+                sp.GetRequiredService<Func<ArtistsViewModel>>(),
+                sp.GetRequiredService<Func<AlbumsViewModel>>(),
+                sp.GetRequiredService<Func<TracksViewModel>>(),
+                sp.GetRequiredService<Func<PlaylistsViewModel>>()));
+
+        return services;
+    }
+}

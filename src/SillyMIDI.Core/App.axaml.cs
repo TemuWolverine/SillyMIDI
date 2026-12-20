@@ -1,14 +1,12 @@
 using AsyncImageLoader;
-using AsyncImageLoader.Core.Caching;
-using AsyncImageLoader.Core.Pipeline;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
-using SillyMIDI.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using SillyMIDI.DependencyInjection;
 using SillyMIDI.Platform;
-using SillyMIDI.Services;
 using SillyMIDI.ViewModels;
 using SillyMIDI.Views;
 
@@ -16,25 +14,35 @@ namespace SillyMIDI;
 
 public sealed class App : Application
 {
-    private MusicAssistantService? _musicAssistantService;
-    private ArtworkBytesService? _artworkBytesService;
-    private IDisposable? _imageLoaderPipeline;
+    private ServiceProvider? _serviceProvider;
     private MainWindowViewModel? _mainViewModel;
 
-    public static PlatformServices? ConfiguredPlatformServices { get; private set; }
+    public static Action<IServiceCollection>? ConfiguredHostServices { get; private set; }
     public static SingleInstanceGuard? ConfiguredSingleInstance { get; private set; }
-    public PlatformServices PlatformServices { get; private set; } = PlatformServices.CreateDefault();
 
-    public static void ConfigurePlatformServices(PlatformServices services)
+    public static void ConfigureHostServices(Action<IServiceCollection> configure)
     {
-        ArgumentNullException.ThrowIfNull(services);
-        ConfiguredPlatformServices = services;
+        ArgumentNullException.ThrowIfNull(configure);
+        ConfiguredHostServices = configure;
     }
 
     public static void ConfigureSingleInstance(SingleInstanceGuard guard)
     {
         ArgumentNullException.ThrowIfNull(guard);
         ConfiguredSingleInstance = guard;
+    }
+
+    public static ServiceProvider BuildServiceProvider(Action<IServiceCollection>? configureHost = null)
+    {
+        var services = new ServiceCollection();
+        configureHost?.Invoke(services);
+        services.AddSillyMidiCore();
+
+        return services.BuildServiceProvider(new ServiceProviderOptions
+        {
+            ValidateOnBuild = true,
+            ValidateScopes = true
+        });
     }
 
     public override void Initialize()
@@ -44,42 +52,14 @@ public sealed class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        PlatformServices = ConfiguredPlatformServices ?? PlatformServices.CreateDefault();
+        _serviceProvider = BuildServiceProvider(ConfiguredHostServices);
 
-        var cacheDir = PlatformServices.Paths.GetImageCacheDirectory();
-        var byteCache = new DiskImageByteCache(cacheDir);
-        var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-
-        var pipeline = ImageLoaderPipelineBuilder.RamCached(new MemoryImageCacheOptions
-            {
-                MaxItems = 200,
-                SlidingExpiration = TimeSpan.FromMinutes(5),
-                AbsoluteExpiration = TimeSpan.FromMinutes(20)
-            })
-            .UseByteCache(byteCache)
-            .UseHttpClient(httpClient, disposeHttpClient: true)
-            .Build();
-
+        var imageLoader = _serviceProvider.GetRequiredService<IAsyncImageLoader>();
         var previousLoader = ImageLoader.AsyncImageLoader;
-        ImageLoader.AsyncImageLoader = pipeline;
+        ImageLoader.AsyncImageLoader = imageLoader;
         (previousLoader as IDisposable)?.Dispose();
-        _imageLoaderPipeline = pipeline;
 
-        var configPath = Path.Combine(PlatformServices.Paths.GetConfigDirectory(), "config.json");
-        var configStore = new AppConfigStore(configPath);
-        _musicAssistantService = new MusicAssistantService();
-        _artworkBytesService = new ArtworkBytesService(byteCache);
-
-        var themeService = new ThemeService();
-        var dynamicColorService = new DynamicColorService();
-
-        _mainViewModel = new MainWindowViewModel(
-            configStore,
-            _musicAssistantService,
-            _artworkBytesService,
-            themeService,
-            dynamicColorService,
-            PlatformServices.Updates);
+        _mainViewModel = _serviceProvider.GetRequiredService<MainWindowViewModel>();
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
@@ -110,13 +90,17 @@ public sealed class App : Application
 
     private async Task InitializeAppAsync()
     {
-        try
+        if (_serviceProvider is not null)
         {
-            await PlatformServices.AudioPlayback.InitializeAsync();
-        }
-        catch
-        {
-            // Keep UI startup resilient when a platform audio backend is stubbed or unavailable.
+            try
+            {
+                var audioPlayback = _serviceProvider.GetRequiredService<IAudioPlaybackService>();
+                await audioPlayback.InitializeAsync();
+            }
+            catch
+            {
+                // Keep UI startup resilient when a platform audio backend is stubbed or unavailable.
+            }
         }
 
         if (_mainViewModel is not null)
@@ -132,25 +116,21 @@ public sealed class App : Application
             ConfiguredSingleInstance.ActivationRequested -= OnActivationRequested;
         }
 
-        _mainViewModel?.Dispose();
         _mainViewModel = null;
 
-        _musicAssistantService?.Dispose();
-        _musicAssistantService = null;
-
-        _artworkBytesService?.Dispose();
-        _artworkBytesService = null;
-
-        _imageLoaderPipeline?.Dispose();
-        _imageLoaderPipeline = null;
-
-        try
+        if (_serviceProvider is not null)
         {
-            PlatformServices.AudioPlayback.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        }
-        catch
-        {
-            // Ignore disposal errors during shutdown.
+            var provider = _serviceProvider;
+            _serviceProvider = null;
+
+            try
+            {
+                provider.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            }
+            catch
+            {
+                // Ignore disposal errors during shutdown.
+            }
         }
     }
 

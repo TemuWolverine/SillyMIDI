@@ -4,7 +4,7 @@ using SillyMIDI.Configuration;
 
 namespace SillyMIDI.Services;
 
-public sealed class ThemeService
+public sealed class ThemeService : IThemeService
 {
     public AppThemeMode CurrentMode { get; private set; } = AppThemeMode.System;
 

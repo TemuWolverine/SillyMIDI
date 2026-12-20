@@ -9,11 +9,11 @@ public sealed partial class TracksViewModel : PageViewModelBase
 {
     private const int PageSize = 50;
     private readonly IMusicAssistantService _service;
-    private readonly LibraryNavigationCallbacks _nav;
+    private readonly INavigationService _nav;
     private bool _loaded;
     private int _loadVersion;
 
-    public TracksViewModel(IMusicAssistantService service, LibraryNavigationCallbacks nav)
+    public TracksViewModel(IMusicAssistantService service, INavigationService nav)
     {
         _service = service;
         _nav = nav;
@@ -121,26 +121,26 @@ public sealed partial class TracksViewModel : PageViewModelBase
     [RelayCommand]
     private async Task PlayTrackAsync(TrackRowViewModel? row)
     {
-        if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Play);
+        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Play);
     }
 
     [RelayCommand]
     private async Task QueueNextAsync(TrackRowViewModel? row)
     {
-        if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Next);
+        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Next);
     }
 
     [RelayCommand]
     private async Task AddToQueueAsync(TrackRowViewModel? row)
     {
-        if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Add);
+        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Add);
     }
 
     [RelayCommand]
     private async Task ToggleFavoriteAsync(TrackRowViewModel? row)
     {
         if (row is null) return;
-        await _nav.ToggleFavorite(row.Item);
+        await _nav.ToggleFavoriteAsync(row.Item);
         row.IsFavorite = row.Item.Favorite  ?? false;
     }
 }

@@ -8,10 +8,10 @@ namespace SillyMIDI.ViewModels;
 public sealed partial class HomeViewModel : PageViewModelBase
 {
     private readonly IMusicAssistantService _service;
-    private readonly LibraryNavigationCallbacks _nav;
+    private readonly INavigationService _nav;
     private bool _loaded;
 
-    public HomeViewModel(IMusicAssistantService service, LibraryNavigationCallbacks nav)
+    public HomeViewModel(IMusicAssistantService service, INavigationService nav)
     {
         _service = service;
         _nav = nav;
@@ -130,7 +130,7 @@ public sealed partial class HomeViewModel : PageViewModelBase
                 }
                 else
                 {
-                    await _nav.PlayItem(card.Item, PlayMode.Play);
+                    await _nav.PlayItemAsync(card.Item, PlayMode.Play);
                 }
                 break;
         }
@@ -141,7 +141,7 @@ public sealed partial class HomeViewModel : PageViewModelBase
     {
         if (row is not null)
         {
-            await _nav.PlayItem(row.Item, PlayMode.Play);
+            await _nav.PlayItemAsync(row.Item, PlayMode.Play);
         }
     }
 
@@ -150,7 +150,7 @@ public sealed partial class HomeViewModel : PageViewModelBase
     {
         if (row is not null)
         {
-            await _nav.PlayItem(row.Item, PlayMode.Next);
+            await _nav.PlayItemAsync(row.Item, PlayMode.Next);
         }
     }
 
@@ -159,7 +159,7 @@ public sealed partial class HomeViewModel : PageViewModelBase
     {
         if (row is not null)
         {
-            await _nav.PlayItem(row.Item, PlayMode.Add);
+            await _nav.PlayItemAsync(row.Item, PlayMode.Add);
         }
     }
 

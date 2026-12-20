@@ -1,8 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SillyMIDI.Configuration;
-using SillyMIDI.MusicAssistant.Models;
-using SillyMIDI.MusicAssistant.Models.Enums;
 using SillyMIDI.Platform;
 using SillyMIDI.Services;
 
@@ -10,55 +8,61 @@ namespace SillyMIDI.ViewModels;
 
 public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 {
-    private readonly AppConfigStore _configStore;
+    private readonly IAppConfigService _configService;
     private readonly IMusicAssistantService _service;
-    private readonly ArtworkBytesService _artworkBytes;
-    private readonly ThemeService _themeService;
-    private readonly DynamicColorService _dynamicColor;
+    private readonly IThemeService _themeService;
+    private readonly IDynamicColorService _dynamicColor;
     private readonly IUpdateService _updateService;
-    private readonly Stack<PageViewModelBase> _backStack = new();
+    private readonly INavigationService _navigation;
+    private readonly ILibraryPageFactory _libraryPageFactory;
 
-    private AppConfig _config = new();
     private bool _updateBannerDismissed;
-    private LibraryNavigationCallbacks? _navCallbacks;
-    private HomeViewModel? _homeVm;
-    private SearchViewModel? _searchVm;
-    private ArtistsViewModel? _artistsVm;
-    private AlbumsViewModel? _albumsVm;
-    private TracksViewModel? _tracksVm;
-    private PlaylistsViewModel? _playlistsVm;
+    private HomeViewModel? _homeViewModel;
+    private SearchViewModel? _searchViewModel;
+    private ArtistsViewModel? _artistsViewModel;
+    private AlbumsViewModel? _albumsViewModel;
+    private TracksViewModel? _tracksViewModel;
+    private PlaylistsViewModel? _playlistsViewModel;
 
     public MainWindowViewModel(
-        AppConfigStore configStore,
+        IAppConfigService configService,
         IMusicAssistantService service,
-        ArtworkBytesService artworkBytes,
-        ThemeService themeService,
-        DynamicColorService dynamicColor,
-        IUpdateService? updateService = null)
+        IThemeService themeService,
+        IDynamicColorService dynamicColor,
+        IUpdateService updateService,
+        INavigationService navigation,
+        LoginViewModel login,
+        PlaybackBarViewModel playbackBar,
+        SettingsViewModel settings,
+        ILibraryPageFactory libraryPageFactory)
     {
-        _configStore = configStore;
+        ArgumentNullException.ThrowIfNull(configService);
+        ArgumentNullException.ThrowIfNull(service);
+        ArgumentNullException.ThrowIfNull(themeService);
+        ArgumentNullException.ThrowIfNull(dynamicColor);
+        ArgumentNullException.ThrowIfNull(updateService);
+        ArgumentNullException.ThrowIfNull(navigation);
+        ArgumentNullException.ThrowIfNull(login);
+        ArgumentNullException.ThrowIfNull(playbackBar);
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(libraryPageFactory);
+
+        _configService = configService;
         _service = service;
-        _artworkBytes = artworkBytes;
         _themeService = themeService;
         _dynamicColor = dynamicColor;
-        _updateService = updateService ?? NullUpdateService.Instance;
+        _updateService = updateService;
+        _navigation = navigation;
+        _libraryPageFactory = libraryPageFactory;
 
-        PlaybackBar = new PlaybackBarViewModel(
-            service,
-            artworkBytes,
-            dynamicColor,
-            () => DynamicColorEnabled,
-            OnPlayerSelected);
+        Login = login;
+        PlaybackBar = playbackBar;
+        Settings = settings;
 
-        Login = new LoginViewModel(service, OnAuthenticated);
-
-        Settings = new SettingsViewModel(
-            _updateService,
-            onThemeModeChanged: OnThemeModeChangedFromSettings,
-            onDynamicColorChanged: OnDynamicColorChangedFromSettings,
-            onAutoCheckForUpdatesChanged: OnAutoCheckForUpdatesChangedFromSettings,
-            onSignOutRequested: SignOutAsync,
-            onUpdateStateChanged: OnUpdateStateChanged);
+        Login.Authenticated += OnAuthenticated;
+        Settings.SignOutRequested += OnSignOutRequested;
+        Settings.UpdateStateChanged += OnUpdateStateChanged;
+        _navigation.StateChanged += OnNavigationStateChanged;
     }
 
     public LoginViewModel Login { get; }
@@ -82,12 +86,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private bool _canGoBack;
-
-    [ObservableProperty]
-    private AppThemeMode _themeMode = AppThemeMode.System;
-
-    [ObservableProperty]
-    private bool _dynamicColorEnabled = true;
 
     [ObservableProperty]
     private bool _hasAvailableUpdate;
@@ -116,21 +114,19 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         IsInitializing = true;
         try
         {
-            _config = await _configStore.LoadAsync();
-            ThemeMode = _config.ThemeMode;
-            DynamicColorEnabled = _config.DynamicColorEnabled;
-            Settings.SyncFromConfig(_config);
-            _themeService.ApplyTheme(ThemeMode);
-            Login.ServerUrl = _config.ServerUrl ?? string.Empty;
+            var config = await _configService.LoadAsync();
+            Settings.SyncFromConfig(config);
+            _themeService.ApplyTheme(config.ThemeMode);
+            Login.ServerUrl = config.ServerUrl ?? string.Empty;
 
-            if (_config.AutoCheckForUpdates && _updateService.IsSupported)
+            if (config.AutoCheckForUpdates && _updateService.IsSupported)
             {
                 _ = Settings.CheckForUpdatesSilentlyAsync();
             }
 
-            if (!string.IsNullOrWhiteSpace(_config.ServerUrl) && !string.IsNullOrWhiteSpace(_config.AuthToken))
+            if (!string.IsNullOrWhiteSpace(config.ServerUrl) && !string.IsNullOrWhiteSpace(config.AuthToken))
             {
-                var auth = await _service.ConnectWithTokenAsync(_config.ServerUrl, _config.AuthToken);
+                var auth = await _service.ConnectWithTokenAsync(config.ServerUrl, config.AuthToken);
                 if (auth.Success)
                 {
                     await EnterAuthenticatedShellAsync();
@@ -150,66 +146,47 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private void OnAuthenticated(string serverUrl, string token)
     {
-        _config.ServerUrl = serverUrl;
-        _config.AuthToken = token;
-        _ = SaveConfigSafeAsync();
+        _ = _configService.UpdateAsync(c =>
+        {
+            c.ServerUrl = serverUrl;
+            c.AuthToken = token;
+        });
         _ = EnterAuthenticatedShellAsync();
     }
 
     private async Task EnterAuthenticatedShellAsync()
     {
         BuildLibraryViewModels();
-        Settings.UpdateConnectionInfo(_config.ServerUrl, _service.CurrentUserName);
+        Settings.UpdateConnectionInfo(_configService.Current.ServerUrl, _service.CurrentUserName);
         IsAuthenticated = true;
         IsSettingsSelected = false;
-        _backStack.Clear();
-        CanGoBack = false;
         SelectedNavIndex = 0;
         NavigateToIndex(0);
 
-        await PlaybackBar.LoadPlayersAsync(_config.LastSelectedPlayerId);
+        await PlaybackBar.LoadPlayersAsync(_configService.Current.LastSelectedPlayerId);
     }
 
     private void BuildLibraryViewModels()
     {
-        _navCallbacks = new LibraryNavigationCallbacks
-        {
-            OpenArtist = artist => PushDetail(new ArtistDetailViewModel(artist, _service, _navCallbacks!)),
-            OpenAlbum = album => PushDetail(new AlbumDetailViewModel(album, _service, _navCallbacks!)),
-            OpenPlaylist = playlist => PushDetail(new PlaylistDetailViewModel(playlist, _service, _navCallbacks!)),
-            PlayItem = (item, mode) => PlaybackBar.PlayItemAsync(item, mode),
-            ToggleFavorite = async item =>
-            {
-                try
-                {
-                    await _service.ToggleFavoriteAsync(item);
-                }
-                catch (Exception ex)
-                {
-                    PlaybackBar.StatusError = ex.Message;
-                }
-            }
-        };
-
-        _homeVm = new HomeViewModel(_service, _navCallbacks);
-        _searchVm = new SearchViewModel(_service, _navCallbacks);
-        _artistsVm = new ArtistsViewModel(_service, _navCallbacks);
-        _albumsVm = new AlbumsViewModel(_service, _navCallbacks);
-        _tracksVm = new TracksViewModel(_service, _navCallbacks);
-        _playlistsVm = new PlaylistsViewModel(_service, _navCallbacks);
+        _homeViewModel = _libraryPageFactory.CreateHome();
+        _searchViewModel = _libraryPageFactory.CreateSearch();
+        _artistsViewModel = _libraryPageFactory.CreateArtists();
+        _albumsViewModel = _libraryPageFactory.CreateAlbums();
+        _tracksViewModel = _libraryPageFactory.CreateTracks();
+        _playlistsViewModel = _libraryPageFactory.CreatePlaylists();
     }
 
     private void NavigateToIndex(int index)
     {
         PageViewModelBase? target = index switch
         {
-            0 => _homeVm,
-            1 => _searchVm,
-            2 => _artistsVm,
-            3 => _albumsVm,
-            4 => _tracksVm,
-            5 => _playlistsVm,
-            _ => _homeVm
+            0 => _homeViewModel,
+            1 => _searchViewModel,
+            2 => _artistsViewModel,
+            3 => _albumsViewModel,
+            4 => _tracksViewModel,
+            5 => _playlistsViewModel,
+            _ => _homeViewModel
         };
 
         if (target is null)
@@ -218,35 +195,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         IsSettingsSelected = false;
-        _backStack.Clear();
-        CanGoBack = false;
-        CurrentPage = target;
-        _ = target.InitializeAsync();
-    }
-
-    private void PushDetail(PageViewModelBase detailPage)
-    {
-        if (CurrentPage is not null)
-        {
-            _backStack.Push(CurrentPage);
-        }
-
-        CanGoBack = _backStack.Count > 0;
-        CurrentPage = detailPage;
-        _ = detailPage.InitializeAsync();
+        _navigation.NavigateTo(target);
     }
 
     [RelayCommand]
-    private void GoBack()
-    {
-        if (_backStack.Count == 0)
-        {
-            return;
-        }
-
-        CurrentPage = _backStack.Pop();
-        CanGoBack = _backStack.Count > 0;
-    }
+    private void GoBack() => _navigation.GoBack();
 
     [RelayCommand]
     private void OpenSettings()
@@ -256,12 +209,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        _backStack.Clear();
-        CanGoBack = false;
         SelectedNavIndex = -1;
         IsSettingsSelected = true;
         ShowUpdateBanner = false;
-        CurrentPage = Settings;
+        _navigation.NavigateTo(Settings, initialize: false);
     }
 
     [RelayCommand]
@@ -271,27 +222,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ShowUpdateBanner = false;
     }
 
-    private void OnThemeModeChangedFromSettings(AppThemeMode mode)
+    private void OnNavigationStateChanged()
     {
-        ThemeMode = mode;
-        _themeService.ApplyTheme(mode);
-        _config.ThemeMode = mode;
-        _ = SaveConfigSafeAsync();
+        CurrentPage = _navigation.CurrentPage;
+        CanGoBack = _navigation.CanGoBack;
     }
 
-    private async Task OnDynamicColorChangedFromSettings(bool enabled)
-    {
-        DynamicColorEnabled = enabled;
-        _config.DynamicColorEnabled = enabled;
-        _ = SaveConfigSafeAsync();
-        await PlaybackBar.RefreshDynamicColorAsync();
-    }
-
-    private void OnAutoCheckForUpdatesChangedFromSettings(bool enabled)
-    {
-        _config.AutoCheckForUpdates = enabled;
-        _ = SaveConfigSafeAsync();
-    }
+    private void OnSignOutRequested() => _ = SignOutAsync();
 
     private void OnUpdateStateChanged()
     {
@@ -321,45 +258,22 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         await _service.DisconnectAsync();
         _dynamicColor.Clear();
-        _backStack.Clear();
-        CanGoBack = false;
+        _navigation.Clear();
         IsSettingsSelected = false;
-        CurrentPage = null;
         IsAuthenticated = false;
         Settings.UpdateConnectionInfo(null, null);
 
-        _config.AuthToken = null;
-        await SaveConfigSafeAsync();
+        await _configService.UpdateAsync(c => c.AuthToken = null);
 
-        Login.ServerUrl = _config.ServerUrl ?? string.Empty;
+        Login.ServerUrl = _configService.Current.ServerUrl ?? string.Empty;
         Login.ErrorMessage = null;
-    }
-
-    private void OnPlayerSelected(string? playerId)
-    {
-        if (_config.LastSelectedPlayerId == playerId)
-        {
-            return;
-        }
-
-        _config.LastSelectedPlayerId = playerId;
-        _ = SaveConfigSafeAsync();
-    }
-
-    private async Task SaveConfigSafeAsync()
-    {
-        try
-        {
-            await _configStore.SaveAsync(_config);
-        }
-        catch
-        {
-            // Non-fatal; app remains usable.
-        }
     }
 
     public void Dispose()
     {
-        PlaybackBar.Dispose();
+        Login.Authenticated -= OnAuthenticated;
+        Settings.SignOutRequested -= OnSignOutRequested;
+        Settings.UpdateStateChanged -= OnUpdateStateChanged;
+        _navigation.StateChanged -= OnNavigationStateChanged;
     }
 }

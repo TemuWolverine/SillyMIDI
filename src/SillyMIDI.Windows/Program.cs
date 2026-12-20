@@ -1,4 +1,5 @@
 using Avalonia;
+using Microsoft.Extensions.DependencyInjection;
 using SillyMIDI.Platform;
 using SillyMIDI.Windows.Platform;
 using Velopack;
@@ -28,11 +29,12 @@ internal static class Program
 
     public static AppBuilder BuildAvaloniaApp()
     {
-        App.ConfigurePlatformServices(new PlatformServices(
-            PlatformName: "Windows",
-            Paths: new WindowsPlatformPaths(),
-            AudioPlayback: new WindowsAudioPlaybackService(),
-            Updates: new VelopackUpdateService(UpdateConstants.GitHubRepositoryUrl)));
+        App.ConfigureHostServices(services =>
+        {
+            services.AddSingleton<IPlatformPaths>(_ => new WindowsPlatformPaths());
+            services.AddSingleton<IAudioPlaybackService>(_ => new WindowsAudioPlaybackService());
+            services.AddSingleton<IUpdateService>(_ => new VelopackUpdateService(UpdateConstants.GitHubRepositoryUrl));
+        });
 
         return AppBuilder.Configure<App>()
             .UseWin32()

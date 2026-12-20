@@ -10,9 +10,9 @@ namespace SillyMIDI.ViewModels;
 public sealed partial class PlaylistDetailViewModel : PageViewModelBase
 {
     private readonly IMusicAssistantService _service;
-    private readonly LibraryNavigationCallbacks _nav;
+    private readonly INavigationService _nav;
 
-    public PlaylistDetailViewModel(Playlist playlist, IMusicAssistantService service, LibraryNavigationCallbacks nav)
+    public PlaylistDetailViewModel(Playlist playlist, IMusicAssistantService service, INavigationService nav)
     {
         Playlist = playlist;
         _service = service;
@@ -64,39 +64,39 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase
     [RelayCommand]
     private async Task PlayPlaylistAsync()
     {
-        await _nav.PlayItem(Playlist, PlayMode.Replace);
+        await _nav.PlayItemAsync(Playlist, PlayMode.Replace);
     }
 
     [RelayCommand]
     private async Task TogglePlaylistFavoriteAsync()
     {
-        await _nav.ToggleFavorite(Playlist);
+        await _nav.ToggleFavoriteAsync(Playlist);
         IsFavorite = Playlist.Favorite ?? false;
     }
 
     [RelayCommand]
     private async Task PlayTrackAsync(TrackRowViewModel? row)
     {
-        if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Play);
+        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Play);
     }
 
     [RelayCommand]
     private async Task QueueNextAsync(TrackRowViewModel? row)
     {
-        if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Next);
+        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Next);
     }
 
     [RelayCommand]
     private async Task AddToQueueAsync(TrackRowViewModel? row)
     {
-        if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Add);
+        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Add);
     }
 
     [RelayCommand]
     private async Task ToggleTrackFavoriteAsync(TrackRowViewModel? row)
     {
         if (row is null) return;
-        await _nav.ToggleFavorite(row.Item);
+        await _nav.ToggleFavoriteAsync(row.Item);
         row.IsFavorite = row.Item.Favorite ?? false;
     }
 }

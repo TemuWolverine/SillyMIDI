@@ -6,7 +6,7 @@ using SkiaSharp;
 
 namespace SillyMIDI.Services;
 
-public sealed class DynamicColorService
+public sealed class DynamicColorService : IDynamicColorService
 {
     private ResourceDictionary? _activeOverrides;
 

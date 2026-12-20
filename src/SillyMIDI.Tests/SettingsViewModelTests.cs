@@ -1,5 +1,6 @@
 using SillyMIDI.Configuration;
 using SillyMIDI.Platform;
+using SillyMIDI.Services;
 using SillyMIDI.Tests.Fakes;
 using SillyMIDI.ViewModels;
 using Xunit;
@@ -8,28 +9,36 @@ namespace SillyMIDI.Tests;
 
 public sealed class SettingsViewModelTests
 {
+    private static AppConfigService CreateConfigService()
+    {
+        var tempPath = Path.Combine(Path.GetTempPath(), $"sillymidi-test-{Guid.NewGuid()}", "config.json");
+        return new AppConfigService(new AppConfigStore(tempPath));
+    }
+
     [Fact]
-    public void ThemeSelection_InvokesCallback_AndUpdatesFlags()
+    public void ThemeSelection_UpdatesThemeServiceAndConfig_AndUpdatesFlags()
     {
         var updates = new FakeUpdateService();
+        using var configService = CreateConfigService();
+        var themeService = new ThemeService();
         var themeChanges = new List<AppThemeMode>();
-        var vm = new SettingsViewModel(
-            updates,
-            mode => themeChanges.Add(mode),
-            _ => Task.CompletedTask,
-            _ => { },
-            () => Task.CompletedTask);
+        configService.ConfigChanged += c => themeChanges.Add(c.ThemeMode);
+
+        var vm = new SettingsViewModel(updates, configService, themeService);
 
         vm.SelectLightThemeCommand.Execute(null);
         Assert.True(vm.IsLightTheme);
         Assert.False(vm.IsDarkTheme);
         Assert.False(vm.IsSystemTheme);
+        Assert.Equal(AppThemeMode.Light, themeService.CurrentMode);
 
         vm.SelectDarkThemeCommand.Execute(null);
         Assert.True(vm.IsDarkTheme);
+        Assert.Equal(AppThemeMode.Dark, themeService.CurrentMode);
 
         vm.SelectSystemThemeCommand.Execute(null);
         Assert.True(vm.IsSystemTheme);
+        Assert.Equal(AppThemeMode.System, themeService.CurrentMode);
 
         Assert.Equal([AppThemeMode.Light, AppThemeMode.Dark, AppThemeMode.System], themeChanges);
     }
@@ -38,16 +47,12 @@ public sealed class SettingsViewModelTests
     public void SyncFromConfig_DoesNotTriggerPersistenceCallbacks()
     {
         var updates = new FakeUpdateService();
-        var themeCalls = 0;
-        var dynamicCalls = 0;
-        var autoCheckCalls = 0;
+        using var configService = CreateConfigService();
+        var themeService = new ThemeService();
+        var configChanges = 0;
+        configService.ConfigChanged += _ => configChanges++;
 
-        var vm = new SettingsViewModel(
-            updates,
-            _ => themeCalls++,
-            _ => { dynamicCalls++; return Task.CompletedTask; },
-            _ => autoCheckCalls++,
-            () => Task.CompletedTask);
+        var vm = new SettingsViewModel(updates, configService, themeService);
 
         vm.SyncFromConfig(new AppConfig
         {
@@ -59,15 +64,14 @@ public sealed class SettingsViewModelTests
         Assert.Equal(AppThemeMode.Dark, vm.ThemeMode);
         Assert.False(vm.DynamicColorEnabled);
         Assert.False(vm.AutoCheckForUpdates);
-        Assert.Equal(0, themeCalls);
-        Assert.Equal(0, dynamicCalls);
-        Assert.Equal(0, autoCheckCalls);
+        Assert.Equal(0, configChanges);
 
         vm.DynamicColorEnabled = true;
         vm.AutoCheckForUpdates = true;
 
-        Assert.Equal(1, dynamicCalls);
-        Assert.Equal(1, autoCheckCalls);
+        Assert.Equal(2, configChanges);
+        Assert.True(configService.Current.DynamicColorEnabled);
+        Assert.True(configService.Current.AutoCheckForUpdates);
     }
 
     [Fact]
@@ -78,14 +82,11 @@ public sealed class SettingsViewModelTests
             CheckResult = new UpdateCheckResult(UpdateCheckStatus.UpdateAvailable, "2.0.0", "New features!"),
             DownloadResult = new UpdateCheckResult(UpdateCheckStatus.ReadyToRestart, "2.0.0", "New features!")
         };
+        using var configService = CreateConfigService();
+        var themeService = new ThemeService();
         var stateChanges = 0;
-        var vm = new SettingsViewModel(
-            updates,
-            _ => { },
-            _ => Task.CompletedTask,
-            _ => { },
-            () => Task.CompletedTask,
-            onUpdateStateChanged: () => stateChanges++);
+        var vm = new SettingsViewModel(updates, configService, themeService);
+        vm.UpdateStateChanged += () => stateChanges++;
 
         await vm.CheckForUpdatesCommand.ExecuteAsync(null);
         Assert.True(vm.IsUpdateAvailable);
@@ -116,12 +117,9 @@ public sealed class SettingsViewModelTests
             IsSupported = status != UpdateCheckStatus.Unsupported,
             CheckResult = new UpdateCheckResult(status, ErrorMessage: status == UpdateCheckStatus.Error ? "Network failure" : null)
         };
-        var vm = new SettingsViewModel(
-            updates,
-            _ => { },
-            _ => Task.CompletedTask,
-            _ => { },
-            () => Task.CompletedTask);
+        using var configService = CreateConfigService();
+        var themeService = new ThemeService();
+        var vm = new SettingsViewModel(updates, configService, themeService);
 
         await vm.CheckForUpdatesCommand.ExecuteAsync(null);
 
@@ -137,12 +135,9 @@ public sealed class SettingsViewModelTests
         {
             CheckResult = new UpdateCheckResult(UpdateCheckStatus.Error, ErrorMessage: "Offline")
         };
-        var vm = new SettingsViewModel(
-            updates,
-            _ => { },
-            _ => Task.CompletedTask,
-            _ => { },
-            () => Task.CompletedTask);
+        using var configService = CreateConfigService();
+        var themeService = new ThemeService();
+        var vm = new SettingsViewModel(updates, configService, themeService);
 
         await vm.CheckForUpdatesSilentlyAsync();
         Assert.False(vm.HasUpdateError);
