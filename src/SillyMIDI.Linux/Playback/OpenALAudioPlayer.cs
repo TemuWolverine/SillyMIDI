@@ -1,0 +1,604 @@
+using Microsoft.Extensions.Logging;
+using Sendspin.SDK.Audio;
+using Sendspin.SDK.Models;
+using Silk.NET.OpenAL;
+
+namespace SillyMIDI.Linux.Playback;
+
+/// <summary>
+/// OpenAL-based audio player for Linux using Silk.NET.
+/// Provides real-time audio playback with ~100ms buffer latency for synchronized streaming.
+/// </summary>
+public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
+{
+    private const int BufferCount = 4;
+    private const int BufferSizeMs = 25;
+
+    private readonly ILogger<OpenALAudioPlayer>? _logger;
+    private readonly Lock _lock = new();
+
+    private AL? _al;
+    private ALContext? _alc;
+    private nint _device;
+    private nint _context;
+    private uint _source;
+    private uint[] _buffers = [];
+
+    private AudioFormat? _format;
+    private IAudioSampleSource? _sampleSource;
+    private Thread? _playbackThread;
+    private CancellationTokenSource? _playCts;
+
+    private float[] _floatBuffer = [];
+    private byte[] _byteBuffer = [];
+
+    private AudioPlayerState _state = AudioPlayerState.Uninitialized;
+    private float _volume = 1.0f;
+    private bool _isMuted;
+    private bool _isDisposed;
+
+    public OpenALAudioPlayer(ILogger<OpenALAudioPlayer>? logger = null)
+    {
+        _logger = logger;
+    }
+
+    public AudioPlayerState State
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _state;
+            }
+        }
+        private set
+        {
+            lock (_lock)
+            {
+                if (_state == value)
+                {
+                    return;
+                }
+
+                _state = value;
+            }
+
+            StateChanged?.Invoke(this, value);
+        }
+    }
+
+    public AudioFormat? OutputFormat => _format;
+
+    public float Volume
+    {
+        get => _volume;
+        set
+        {
+            _volume = Math.Clamp(value, 0f, 1f);
+            ApplyVolume();
+        }
+    }
+
+    public bool IsMuted
+    {
+        get => _isMuted;
+        set
+        {
+            _isMuted = value;
+            ApplyVolume();
+        }
+    }
+
+    public int OutputLatencyMs => BufferCount * BufferSizeMs;
+
+    public event EventHandler<AudioPlayerState>? StateChanged;
+    public event EventHandler<AudioPlayerError>? ErrorOccurred;
+
+    public unsafe Task InitializeAsync(AudioFormat format, CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        ArgumentNullException.ThrowIfNull(format);
+        ct.ThrowIfCancellationRequested();
+
+        try
+        {
+            _format = format;
+            _al = AL.GetApi();
+            _alc = ALContext.GetApi();
+
+            _device = (nint)_alc.OpenDevice((string?)null);
+            if (_device == 0)
+            {
+                throw new InvalidOperationException("Failed to open default audio device.");
+            }
+
+            _context = (nint)_alc.CreateContext((Device*)_device, null);
+            if (_context == 0)
+            {
+                _alc.CloseDevice((Device*)_device);
+                _device = 0;
+                throw new InvalidOperationException("Failed to create OpenAL context.");
+            }
+
+            _alc.MakeContextCurrent((Context*)_context);
+
+            _source = _al.GenSource();
+            _buffers = new uint[BufferCount];
+            for (var i = 0; i < BufferCount; i++)
+            {
+                _buffers[i] = _al.GenBuffer();
+            }
+
+            ApplyVolume();
+            State = AudioPlayerState.Stopped;
+            _logger?.LogInformation("OpenAL initialized: {Rate}Hz, {Channels}ch", format.SampleRate, format.Channels);
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "OpenAL initialization failed.");
+            RaiseError(AudioPlayerErrorCode.DeviceInitializationFailed, "Init failed", ex);
+            throw;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public void SetSampleSource(IAudioSampleSource source)
+    {
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        ArgumentNullException.ThrowIfNull(source);
+        lock (_lock)
+        {
+            _sampleSource = source;
+        }
+    }
+
+    public void Play()
+    {
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        if (_format is null || _al is null)
+        {
+            return;
+        }
+
+        lock (_lock)
+        {
+            if (_state == AudioPlayerState.Playing)
+            {
+                return;
+            }
+
+            _playCts?.Cancel();
+            _playCts?.Dispose();
+            _playCts = new CancellationTokenSource();
+            var token = _playCts.Token;
+            _playbackThread = new Thread(() => PlaybackLoop(token))
+            {
+                Name = "OpenAL-Playback",
+                IsBackground = true,
+                Priority = ThreadPriority.AboveNormal
+            };
+            _playbackThread.Start();
+            _state = AudioPlayerState.Playing;
+        }
+
+        StateChanged?.Invoke(this, AudioPlayerState.Playing);
+    }
+
+    public void Pause()
+    {
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        Thread? thread;
+        CancellationTokenSource? cts;
+        lock (_lock)
+        {
+            if (_al is null || _state != AudioPlayerState.Playing)
+            {
+                return;
+            }
+
+            cts = _playCts;
+            thread = _playbackThread;
+            _playCts = null;
+            _playbackThread = null;
+        }
+
+        cts?.Cancel();
+        thread?.Join(1000);
+        cts?.Dispose();
+
+        lock (_lock)
+        {
+            _al?.SourcePause(_source);
+            _state = AudioPlayerState.Paused;
+        }
+
+        StateChanged?.Invoke(this, AudioPlayerState.Paused);
+    }
+
+    public void Stop()
+    {
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        if (_al is null)
+        {
+            return;
+        }
+
+        Thread? thread;
+        CancellationTokenSource? cts;
+        lock (_lock)
+        {
+            cts = _playCts;
+            thread = _playbackThread;
+            _playCts = null;
+            _playbackThread = null;
+        }
+
+        cts?.Cancel();
+        thread?.Join(1000);
+        cts?.Dispose();
+
+        lock (_lock)
+        {
+            if (_al is not null)
+            {
+                _al.SourceStop(_source);
+                UnqueueAllBuffers();
+            }
+
+            _state = AudioPlayerState.Stopped;
+        }
+
+        StateChanged?.Invoke(this, AudioPlayerState.Stopped);
+    }
+
+    public unsafe Task SwitchDeviceAsync(string? deviceId, CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        ct.ThrowIfCancellationRequested();
+
+        if (_format is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var wasPlaying = State == AudioPlayerState.Playing;
+        Stop();
+
+        try
+        {
+            lock (_lock)
+            {
+                CleanupOpenAL();
+
+                _al = AL.GetApi();
+                _alc = ALContext.GetApi();
+
+                _device = (nint)_alc.OpenDevice(deviceId);
+                if (_device == 0)
+                {
+                    throw new InvalidOperationException($"Failed to open device: {deviceId ?? "default"}");
+                }
+
+                _context = (nint)_alc.CreateContext((Device*)_device, null);
+                if (_context == 0)
+                {
+                    _alc.CloseDevice((Device*)_device);
+                    _device = 0;
+                    throw new InvalidOperationException($"Failed to create OpenAL context for device: {deviceId ?? "default"}");
+                }
+
+                _alc.MakeContextCurrent((Context*)_context);
+
+                _source = _al.GenSource();
+                _buffers = new uint[BufferCount];
+                for (var i = 0; i < BufferCount; i++)
+                {
+                    _buffers[i] = _al.GenBuffer();
+                }
+
+                ApplyVolume();
+            }
+
+            _logger?.LogInformation("OpenAL switched to device: {Device}", deviceId ?? "default");
+        }
+        catch (Exception ex)
+        {
+            RaiseError(AudioPlayerErrorCode.DeviceNotFound, $"Switch failed: {deviceId}", ex);
+            throw;
+        }
+
+        if (wasPlaying)
+        {
+            Play();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public unsafe IReadOnlyList<AudioDeviceInfo> GetDevices()
+    {
+        var devices = new List<AudioDeviceInfo>();
+        if (_alc is null || _device == 0)
+        {
+            return devices;
+        }
+
+        try
+        {
+            var defaultName = _alc.GetContextProperty((Device*)_device, GetContextString.DeviceSpecifier);
+            if (!string.IsNullOrEmpty(defaultName))
+            {
+                devices.Add(new AudioDeviceInfo { Id = defaultName, Name = defaultName, IsDefault = true });
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning(ex, "Failed to enumerate OpenAL devices.");
+        }
+
+        return devices;
+    }
+
+    public AudioDeviceInfo? GetDefaultDevice()
+    {
+        var devices = GetDevices();
+        return devices.FirstOrDefault(d => d.IsDefault) ?? devices.FirstOrDefault();
+    }
+
+    private void PlaybackLoop(CancellationToken ct)
+    {
+        if (_al is null || _format is null)
+        {
+            return;
+        }
+
+        var samplesPerBuffer = _format.SampleRate * BufferSizeMs / 1000 * _format.Channels;
+        var bytesPerBuffer = samplesPerBuffer * 2;
+
+        _floatBuffer = new float[samplesPerBuffer];
+        _byteBuffer = new byte[bytesPerBuffer];
+
+        try
+        {
+            foreach (var buf in _buffers)
+            {
+                if (ct.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                FillAndQueueBuffer(buf, _floatBuffer, _byteBuffer);
+            }
+
+            _al.SourcePlay(_source);
+
+            var unqueueBuf = new uint[1];
+            while (!ct.IsCancellationRequested)
+            {
+                _al.GetSourceProperty(_source, GetSourceInteger.BuffersProcessed, out var processed);
+
+                while (processed-- > 0 && !ct.IsCancellationRequested)
+                {
+                    _al.SourceUnqueueBuffers(_source, unqueueBuf);
+                    FillAndQueueBuffer(unqueueBuf[0], _floatBuffer, _byteBuffer);
+                }
+
+                _al.GetSourceProperty(_source, GetSourceInteger.SourceState, out var state);
+                if ((SourceState)state == SourceState.Stopped && !ct.IsCancellationRequested)
+                {
+                    _al.GetSourceProperty(_source, GetSourceInteger.BuffersQueued, out var queued);
+                    if (queued > 0)
+                    {
+                        _al.SourcePlay(_source);
+                    }
+                }
+
+                Thread.Sleep(5);
+            }
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            _logger?.LogError(ex, "OpenAL playback error.");
+            RaiseError(AudioPlayerErrorCode.Unknown, "Playback error", ex);
+        }
+    }
+
+    private void FillAndQueueBuffer(uint buffer, float[] floatData, byte[] byteData)
+    {
+        if (_al is null || _format is null)
+        {
+            return;
+        }
+
+        IAudioSampleSource? source;
+        lock (_lock)
+        {
+            source = _sampleSource;
+        }
+
+        var samplesRead = source?.Read(floatData, 0, floatData.Length) ?? 0;
+        if (samplesRead == 0)
+        {
+            Array.Clear(byteData);
+        }
+        else
+        {
+            ConvertFloatToInt16(floatData, byteData, Math.Min(samplesRead, byteData.Length / 2));
+        }
+
+        var alFormat = _format.Channels == 2 ? BufferFormat.Stereo16 : BufferFormat.Mono16;
+        _al.BufferData(buffer, alFormat, byteData, _format.SampleRate);
+        _al.SourceQueueBuffers(_source, [buffer]);
+    }
+
+    private static void ConvertFloatToInt16(float[] source, byte[] dest, int sampleCount)
+    {
+        for (var i = 0; i < sampleCount; i++)
+        {
+            var clamped = Math.Clamp(source[i], -1.0f, 1.0f);
+            var sample = (short)(clamped * 32767.0f);
+            dest[i * 2] = (byte)(sample & 0xFF);
+            dest[i * 2 + 1] = (byte)((sample >> 8) & 0xFF);
+        }
+
+        if (sampleCount * 2 < dest.Length)
+        {
+            Array.Clear(dest, sampleCount * 2, dest.Length - sampleCount * 2);
+        }
+    }
+
+    private void UnqueueAllBuffers()
+    {
+        if (_al is null)
+        {
+            return;
+        }
+
+        _al.GetSourceProperty(_source, GetSourceInteger.BuffersQueued, out var queued);
+        var buf = new uint[1];
+        while (queued-- > 0)
+        {
+            try
+            {
+                _al.SourceUnqueueBuffers(_source, buf);
+            }
+            catch
+            {
+                break;
+            }
+        }
+    }
+
+    private void ApplyVolume()
+    {
+        if (_al is null || _source == 0)
+        {
+            return;
+        }
+
+        // Sendspin.SDK AudioPipeline.SetVolume already applies PerceivedVolumeToAmplitude (^1.5).
+        _al.SetSourceProperty(_source, SourceFloat.Gain, _isMuted ? 0f : _volume);
+    }
+
+    private unsafe void CleanupOpenAL()
+    {
+        if (_al is not null)
+        {
+            foreach (var buf in _buffers)
+            {
+                try
+                {
+                    _al.DeleteBuffer(buf);
+                }
+                catch
+                {
+                    // Best-effort cleanup.
+                }
+            }
+
+            _buffers = [];
+            if (_source != 0)
+            {
+                try
+                {
+                    _al.DeleteSource(_source);
+                }
+                catch
+                {
+                    // Best-effort cleanup.
+                }
+
+                _source = 0;
+            }
+        }
+
+        if (_alc is not null)
+        {
+            if (_context != 0)
+            {
+                try
+                {
+                    _alc.MakeContextCurrent(null);
+                    _alc.DestroyContext((Context*)_context);
+                }
+                catch
+                {
+                    // Best-effort cleanup.
+                }
+
+                _context = 0;
+            }
+
+            if (_device != 0)
+            {
+                try
+                {
+                    _alc.CloseDevice((Device*)_device);
+                }
+                catch
+                {
+                    // Best-effort cleanup.
+                }
+
+                _device = 0;
+            }
+        }
+
+        _al?.Dispose();
+        _alc?.Dispose();
+        _al = null;
+        _alc = null;
+    }
+
+    private void RaiseError(AudioPlayerErrorCode code, string msg, Exception? ex)
+    {
+        if (code is AudioPlayerErrorCode.DeviceInitializationFailed or AudioPlayerErrorCode.DeviceLost or AudioPlayerErrorCode.DeviceNotFound)
+        {
+            lock (_lock)
+            {
+                _state = AudioPlayerState.Error;
+            }
+        }
+
+        ErrorOccurred?.Invoke(this, new AudioPlayerError($"[{code}] {msg}", ex));
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        Thread? thread;
+        CancellationTokenSource? cts;
+        lock (_lock)
+        {
+            if (_isDisposed)
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            _isDisposed = true;
+            cts = _playCts;
+            thread = _playbackThread;
+            _playCts = null;
+            _playbackThread = null;
+        }
+
+        cts?.Cancel();
+        try
+        {
+            thread?.Join(1000);
+        }
+        catch
+        {
+            // Best-effort join.
+        }
+
+        cts?.Dispose();
+
+        lock (_lock)
+        {
+            CleanupOpenAL();
+        }
+
+        return ValueTask.CompletedTask;
+    }
+}

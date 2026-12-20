@@ -810,6 +810,26 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
         }
     }
 
+    public async Task<bool> PairSendspinPlayerAsync(string pairingToken, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(pairingToken))
+        {
+            return false;
+        }
+
+        try
+        {
+            await RequireWs().SendspinPairWebPlayerAsync(pairingToken, cancellationToken).ConfigureAwait(false);
+            _logger.LogInformation("Paired Sendspin local player with Music Assistant.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Automatic Sendspin pairing via Music Assistant failed.");
+            return false;
+        }
+    }
+
     public async Task ToggleFavoriteAsync(MediaItemBase item)
     {
         var ws = RequireWs();

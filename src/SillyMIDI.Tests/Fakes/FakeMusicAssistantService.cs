@@ -254,6 +254,13 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
         return Task.FromResult(WaveformToReturn);
     }
     public Task<IReadOnlyList<Item>> GetPlaylistTracksAsync(string playlistId, string provider) => Task.FromResult<IReadOnlyList<Item>>([]);
+    public bool PairSendspinResult { get; set; } = true;
+    public List<string> PairingTokensSubmitted { get; } = [];
+    public Task<bool> PairSendspinPlayerAsync(string pairingToken, CancellationToken cancellationToken = default)
+    {
+        PairingTokensSubmitted.Add(pairingToken);
+        return Task.FromResult(PairSendspinResult);
+    }
     public Task ToggleFavoriteAsync(MediaItemBase item) { item.Favorite = !item.Favorite; return Task.CompletedTask; }
 
     public void RaisePlayerUpdated(Player player) => PlayerUpdated?.Invoke(player);

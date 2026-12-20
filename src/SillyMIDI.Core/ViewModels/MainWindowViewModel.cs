@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SillyMIDI.Configuration;
 using SillyMIDI.Platform;
+using SillyMIDI.Playback;
 using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
@@ -20,6 +21,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly IUpdateService _updateService;
     private readonly INavigationService _navigation;
     private readonly ILibraryPageFactory _libraryPageFactory;
+    private readonly ISendspinPlaybackService? _sendspin;
     private readonly ILogger<MainWindowViewModel> _logger;
     private readonly bool _ownsNowPlaying;
 
@@ -44,7 +46,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ILibraryPageFactory libraryPageFactory,
         ILogger<MainWindowViewModel>? logger = null,
         IArtworkColorService? artworkColors = null,
-        NowPlayingViewModel? nowPlaying = null)
+        NowPlayingViewModel? nowPlaying = null,
+        ISendspinPlaybackService? sendspin = null)
     {
         ArgumentNullException.ThrowIfNull(configService);
         ArgumentNullException.ThrowIfNull(service);
@@ -64,6 +67,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _updateService = updateService;
         _navigation = navigation;
         _libraryPageFactory = libraryPageFactory;
+        _sendspin = sendspin;
         _logger = logger ?? NullLogger<MainWindowViewModel>.Instance;
 
         Login = login;
@@ -199,6 +203,40 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         NavigateToIndex(0);
 
         await PlaybackBar.LoadPlayersAsync(_configService.Current.LastSelectedPlayerId);
+
+        var serverUrl = _service.CurrentServerUrl ?? _configService.Current.ServerUrl;
+        if (_sendspin is { IsSupported: true } && !string.IsNullOrWhiteSpace(serverUrl))
+        {
+            _ = ConnectSendspinAsync(serverUrl);
+        }
+    }
+
+    private async Task ConnectSendspinAsync(string serverUrl)
+    {
+        if (_sendspin is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _sendspin.ConnectAsync(serverUrl, (token, ct) => _service.PairSendspinPlayerAsync(token, ct));
+            if (_sendspin.IsConnected && PlaybackBar.SelectedPlayer is null)
+            {
+                if (Application.Current is not null && !Dispatcher.UIThread.CheckAccess())
+                {
+                    await Dispatcher.UIThread.InvokeAsync(() => PlaybackBar.LoadPlayersAsync(_sendspin.ClientId));
+                }
+                else
+                {
+                    await PlaybackBar.LoadPlayersAsync(_sendspin.ClientId);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Sendspin auto-connect failed.");
+        }
     }
 
     private void ResetLibraryViewModels()
@@ -300,6 +338,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private async Task SignOutAsync()
     {
         _logger.LogInformation("Signing out of Music Assistant.");
+        if (_sendspin is not null)
+        {
+            await _sendspin.DisconnectAsync();
+        }
         await _service.DisconnectAsync();
         ArtworkColors.Clear();
         _dynamicColor.Clear();

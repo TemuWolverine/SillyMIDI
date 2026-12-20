@@ -1,5 +1,6 @@
 using Avalonia;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using SillyMIDI.Linux.Platform;
 using SillyMIDI.Platform;
 using Velopack;
@@ -31,7 +32,7 @@ internal static class Program
         App.ConfigureHostServices(services =>
         {
             services.AddSingleton<IPlatformPaths>(_ => new LinuxPlatformPaths());
-            services.AddSingleton<IAudioPlaybackService>(_ => new LinuxAudioPlaybackService());
+            services.AddSingleton<IAudioPlaybackService>(sp => new LinuxAudioPlaybackService(sp.GetRequiredService<ILoggerFactory>()));
             services.AddSingleton<IUpdateService>(_ => new VelopackUpdateService(UpdateConstants.GitHubRepositoryUrl));
         });
 

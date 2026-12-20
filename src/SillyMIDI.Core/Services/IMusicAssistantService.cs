@@ -56,5 +56,6 @@ public interface IMusicAssistantService
     Task<Track?> GetTrackAsync(string itemId, string providerInstanceIdOrDomain);
     Task<TrackLyricsResult?> GetTrackLyricsAsync(Track track, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<double>?> GetWaveformAsync(string itemId, string providerInstanceIdOrDomain, CancellationToken cancellationToken = default);
+    Task<bool> PairSendspinPlayerAsync(string pairingToken, CancellationToken cancellationToken = default);
     Task ToggleFavoriteAsync(MediaItemBase item);
 }

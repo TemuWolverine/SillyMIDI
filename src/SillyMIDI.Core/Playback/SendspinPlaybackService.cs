@@ -1,0 +1,590 @@
+using Microsoft.Extensions.Logging;
+using Sendspin.SDK.Audio;
+using Sendspin.SDK.Client;
+using Sendspin.SDK.Connection;
+using Sendspin.SDK.Connection.Noise;
+using Sendspin.SDK.Models;
+using Sendspin.SDK.Synchronization;
+using SillyMIDI.MusicAssistant.Models;
+using SillyMIDI.Platform;
+
+namespace SillyMIDI.Playback;
+
+public sealed class SendspinPlaybackService : ISendspinPlaybackService
+{
+    private const int SendspinPort = 8927;
+    private const int AudioBufferCapacityMs = PlayerBufferCapacity.DefaultDecodedBufferMilliseconds;
+    private static readonly TimeSpan DisposeTimeout = TimeSpan.FromSeconds(2);
+
+    private readonly IAudioPlaybackService _audioPlayback;
+    private readonly IPlatformPaths _platformPaths;
+    private readonly ILoggerFactory _loggerFactory;
+    private readonly ILogger<SendspinPlaybackService> _logger;
+    private readonly Lock _initLock = new();
+    private readonly SemaphoreSlim _connectionGate = new(1, 1);
+
+    private SendspinClientService? _sendspinClient;
+    private AudioPipeline? _audioPipeline;
+    private SendspinIdentity? _identity;
+    private Uri? _connectedEndpoint;
+    private AudioPlayerState _playerState = AudioPlayerState.Uninitialized;
+    private string? _lastError;
+    private bool _initialized;
+    private bool _disposed;
+
+    public SendspinPlaybackService(
+        IAudioPlaybackService audioPlayback,
+        IPlatformPaths platformPaths,
+        ILoggerFactory loggerFactory)
+    {
+        ArgumentNullException.ThrowIfNull(audioPlayback);
+        ArgumentNullException.ThrowIfNull(platformPaths);
+        ArgumentNullException.ThrowIfNull(loggerFactory);
+
+        _audioPlayback = audioPlayback;
+        _platformPaths = platformPaths;
+        _loggerFactory = loggerFactory;
+        _logger = loggerFactory.CreateLogger<SendspinPlaybackService>();
+        ClientName = BuildClientName();
+    }
+
+    public bool IsSupported => _audioPlayback.IsSupported;
+    public string BackendName => _audioPlayback.BackendName;
+    public string ClientName { get; }
+    public string? ClientId => _identity?.PeerId;
+    public bool IsConnected => _sendspinClient?.ConnectionState == ConnectionState.Connected;
+    public ConnectionState ConnectionState => _sendspinClient?.ConnectionState ?? ConnectionState.Disconnected;
+    public SendspinTrustLevel TrustLevel => _sendspinClient?.TrustLevel ?? SendspinTrustLevel.None;
+    public AudioPlayerState PlayerState => _playerState;
+    public string? LastError => _lastError;
+
+    public event Action? StateChanged;
+    public event Action<string>? PairingCompleted;
+
+    private static string BuildClientName()
+    {
+        string? machineName = null;
+        try
+        {
+            machineName = Environment.MachineName;
+        }
+        catch
+        {
+            // Some sandboxed/mobile runtimes may not expose MachineName.
+        }
+
+        return string.IsNullOrWhiteSpace(machineName)
+            ? "SillyMIDI"
+            : $"{machineName.Trim()} (SillyMIDI)";
+    }
+
+    internal static Uri? BuildSendspinEndpointUri(string? serverUrl)
+    {
+        if (string.IsNullOrWhiteSpace(serverUrl))
+        {
+            return null;
+        }
+
+        var trimmed = serverUrl.Trim();
+        string? host = null;
+
+        if (Uri.TryCreate(trimmed, UriKind.Absolute, out var absolute) && !string.IsNullOrWhiteSpace(absolute.Host))
+        {
+            host = absolute.Host;
+        }
+        else if (Uri.TryCreate($"ws://{trimmed}", UriKind.Absolute, out var relative) && !string.IsNullOrWhiteSpace(relative.Host))
+        {
+            host = relative.Host;
+        }
+
+        if (string.IsNullOrWhiteSpace(host))
+        {
+            return null;
+        }
+
+        var builder = new UriBuilder("ws", host, SendspinPort, "/sendspin");
+        return builder.Uri;
+    }
+
+    private void EnsureInitialized()
+    {
+        if (_disposed || !IsSupported || _initialized)
+        {
+            return;
+        }
+
+        lock (_initLock)
+        {
+            if (_disposed || _initialized)
+            {
+                return;
+            }
+
+            try
+            {
+                var sendspinDir = Path.Combine(_platformPaths.GetConfigDirectory(), "sendspin");
+                Directory.CreateDirectory(sendspinDir);
+
+                var identityStore = new FileSendspinIdentityStore(
+                    Path.Combine(sendspinDir, "identity.key"),
+                    _loggerFactory.CreateLogger<FileSendspinIdentityStore>());
+                _identity = SendspinIdentity.FromStore(identityStore);
+
+                var pairingStore = new FilePairingRecordStore(
+                    Path.Combine(sendspinDir, "pairings.json"),
+                    _loggerFactory.CreateLogger<FilePairingRecordStore>());
+
+                var outputDelayStore = new FileOutputDelayStore(
+                    Path.Combine(sendspinDir, "output_delay.txt"));
+
+                var clockSync = new KalmanClockSynchronizer(
+                    _loggerFactory.CreateLogger<KalmanClockSynchronizer>());
+
+                var decoderFactory = new AudioDecoderFactory(_loggerFactory);
+
+                _audioPipeline = new AudioPipeline(
+                    _loggerFactory.CreateLogger<AudioPipeline>(),
+                    decoderFactory,
+                    clockSync,
+                    bufferFactory: (format, sync) =>
+                    {
+                        var buffer = new TimedAudioBuffer(
+                            format,
+                            sync,
+                            AudioBufferCapacityMs,
+                            syncOptions: null,
+                            _loggerFactory.CreateLogger<TimedAudioBuffer>());
+                        buffer.TargetBufferMilliseconds = 250;
+                        return buffer;
+                    },
+                    playerFactory: _audioPlayback.CreatePlayer,
+                    sourceFactory: (buffer, timeFunc) => new SyncCorrectedSampleSource(
+                        buffer,
+                        timeFunc,
+                        logger: _loggerFactory.CreateLogger<SyncCorrectedSampleSource>()),
+                    precisionTimer: null,
+                    waitForConvergence: true,
+                    convergenceTimeoutMs: 5000);
+
+                var capabilities = new ClientCapabilities
+                {
+                    Roles = ["player@v1"],
+                    ClientName = ClientName,
+                    ProductName = "SillyMIDI",
+                    Manufacturer = "TemuWolverine",
+                    SoftwareVersion = typeof(SendspinPlaybackService).Assembly.GetName().Version?.ToString() ?? "1.0.0",
+                    InitialVolume = 100,
+                    InitialMuted = false,
+                    AudioBufferCapacityMs = AudioBufferCapacityMs,
+                    SupportsSetOutputDelay = true,
+                    UnpairedAccessEnabled = false,
+                    AudioFormats = AudioFormatBuilder.BuildFormats(_audioPlayback.Capabilities, preferredCodec: "flac")
+                };
+
+                _sendspinClient = SendspinClientService.CreateForDial(
+                    _loggerFactory,
+                    new SendspinClientOptions
+                    {
+                        Identity = _identity,
+                        PairingRecordStore = pairingStore,
+                        OutputDelayStore = outputDelayStore,
+                        ClockSynchronizer = clockSync,
+                        AudioPipeline = _audioPipeline,
+                        Capabilities = capabilities
+                    });
+
+                _sendspinClient.ConnectionStateChanged += HandleConnectionStateChanged;
+                _sendspinClient.PairingCompleted += HandlePairingCompleted;
+                _sendspinClient.PlayerStateChanged += HandlePlayerStateChanged;
+                _audioPipeline.StateChanged += HandlePipelineStateChanged;
+                _audioPipeline.ErrorOccurred += HandlePipelineError;
+
+                _playerState = AudioPlayerState.Stopped;
+                _lastError = null;
+                _initialized = true;
+                _logger.LogInformation(
+                    "Sendspin playback initialized ({Backend}, ClientId={ClientId}, Name={ClientName}).",
+                    BackendName,
+                    _identity.PeerId,
+                    ClientName);
+            }
+            catch (Exception ex)
+            {
+                _playerState = AudioPlayerState.Error;
+                _lastError = $"Sendspin initialization failed: {ex.Message}";
+                _logger.LogError(ex, "Failed to initialize Sendspin playback service.");
+            }
+        }
+    }
+
+    public string? GetPairingToken()
+    {
+        if (!IsSupported || _disposed)
+        {
+            return null;
+        }
+
+        EnsureInitialized();
+        try
+        {
+            return _sendspinClient?.EnsurePairingPsk();
+        }
+        catch (Exception ex)
+        {
+            _lastError = $"Unable to read pairing token: {ex.Message}";
+            _logger.LogWarning(ex, "Unable to read Sendspin pairing token.");
+            RaiseStateChanged();
+            return null;
+        }
+    }
+
+    public string? RotatePairingToken()
+    {
+        if (!IsSupported || _disposed)
+        {
+            return null;
+        }
+
+        EnsureInitialized();
+        try
+        {
+            var token = _sendspinClient?.RotatePairingPsk();
+            RaiseStateChanged();
+            return token;
+        }
+        catch (Exception ex)
+        {
+            _lastError = $"Unable to rotate pairing token: {ex.Message}";
+            _logger.LogWarning(ex, "Unable to rotate Sendspin pairing token.");
+            RaiseStateChanged();
+            return null;
+        }
+    }
+
+    public bool IsThisDevice(Player? player)
+    {
+        if (player is null)
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrEmpty(ClientId) &&
+            string.Equals(player.PlayerId, ClientId, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return string.Equals(player.DisplayName, ClientName, StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(player.Name, ClientName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public Task ConnectAsync(
+        string serverUrl,
+        Func<string, CancellationToken, Task<bool>>? pairWithServerAsync = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsSupported || _disposed)
+        {
+            return Task.CompletedTask;
+        }
+
+        return Task.Run(async () =>
+        {
+            await _connectionGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                var endpointUri = BuildSendspinEndpointUri(serverUrl);
+                if (endpointUri is null)
+                {
+                    SetError("Invalid Music Assistant server address for Sendspin connection.");
+                    return;
+                }
+
+                EnsureInitialized();
+                if (_sendspinClient is null)
+                {
+                    RaiseStateChanged();
+                    return;
+                }
+
+                if (IsConnected && _connectedEndpoint == endpointUri)
+                {
+                    return;
+                }
+
+                if (IsConnected)
+                {
+                    await DisconnectCoreAsync().ConfigureAwait(false);
+                }
+
+                _lastError = null;
+                RaiseStateChanged();
+
+                try
+                {
+                    await _sendspinClient.ConnectAsync(endpointUri, cancellationToken).ConfigureAwait(false);
+                    CompleteConnection(endpointUri);
+                }
+                catch (SendspinHandshakeException ex) when (ex.Kind is HandshakeFailureKind.PairingRequired or HandshakeFailureKind.PairingStateDiverged)
+                {
+                    _logger.LogWarning(ex, "Sendspin handshake requires pairing ({Kind}).", ex.Kind);
+
+                    if (pairWithServerAsync is not null)
+                    {
+                        try
+                        {
+                            var token = _sendspinClient.EnsurePairingPsk();
+                            var paired = await pairWithServerAsync(token, cancellationToken).ConfigureAwait(false);
+                            if (paired)
+                            {
+                                await _sendspinClient.ConnectAsync(endpointUri, cancellationToken).ConfigureAwait(false);
+                                CompleteConnection(endpointUri);
+                                return;
+                            }
+                        }
+                        catch (SendspinHandshakeException retryEx)
+                        {
+                            _logger.LogError(retryEx, "Sendspin handshake failed after pairing ({Kind}).", retryEx.Kind);
+                            SetError($"Sendspin handshake failed ({retryEx.Kind}): {retryEx.Message}");
+                            return;
+                        }
+                        catch (TimeoutException retryTimeoutEx)
+                        {
+                            _logger.LogWarning(retryTimeoutEx, "Timed out waiting for Sendspin handshake after pairing.");
+                            SetError("Timed out waiting for Sendspin server handshake.");
+                            return;
+                        }
+                        catch (Exception retryEx)
+                        {
+                            _logger.LogError(retryEx, "Error retrying Sendspin connection after pairing.");
+                            SetError($"Sendspin connection failed: {retryEx.Message}");
+                            return;
+                        }
+                    }
+
+                    SetError("Sendspin pairing required. Open Settings to pair or copy the pairing token into Music Assistant.");
+                }
+                catch (SendspinHandshakeException ex) when (ex.Kind == HandshakeFailureKind.LegacyServer)
+                {
+                    _logger.LogError(ex, "Sendspin server does not support encrypted protocol.");
+                    SetError("Sendspin server does not support encrypted protocol (requires aiosendspin 10.0.0+).");
+                }
+                catch (SendspinHandshakeException ex)
+                {
+                    _logger.LogError(ex, "Sendspin handshake failed ({Kind}).", ex.Kind);
+                    SetError($"Sendspin handshake failed ({ex.Kind}): {ex.Message}");
+                }
+                catch (TimeoutException ex)
+                {
+                    _logger.LogWarning(ex, "Timed out waiting for Sendspin server handshake.");
+                    SetError("Timed out waiting for Sendspin server handshake.");
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    _logger.LogDebug("Sendspin connection canceled.");
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error connecting to Sendspin server {Endpoint}.", endpointUri);
+                    SetError($"Sendspin connection failed: {ex.Message}");
+                }
+            }
+            finally
+            {
+                _connectionGate.Release();
+            }
+        }, cancellationToken);
+    }
+
+    public Task DisconnectAsync()
+    {
+        if (!IsSupported || _sendspinClient is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        return Task.Run(async () =>
+        {
+            await _connectionGate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                await DisconnectCoreAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                _connectionGate.Release();
+            }
+        });
+    }
+
+    private async Task DisconnectCoreAsync()
+    {
+        if (_sendspinClient is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _sendspinClient.DisconnectAsync().ConfigureAwait(false);
+            _connectedEndpoint = null;
+            _playerState = AudioPlayerState.Stopped;
+            _logger.LogInformation("Disconnected from Sendspin server.");
+            RaiseStateChanged();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Error disconnecting from Sendspin server.");
+            SetError($"Disconnection failed: {ex.Message}");
+        }
+    }
+
+    private void CompleteConnection(Uri endpointUri)
+    {
+        _connectedEndpoint = endpointUri;
+        _lastError = null;
+        if (_playerState == AudioPlayerState.Error)
+        {
+            _playerState = AudioPlayerState.Stopped;
+        }
+
+        _logger.LogInformation(
+            "Connected to Sendspin server {Endpoint} (Trust={TrustLevel}).",
+            endpointUri,
+            TrustLevel);
+        RaiseStateChanged();
+    }
+
+    private void SetError(string message)
+    {
+        _lastError = message;
+        _playerState = AudioPlayerState.Error;
+        RaiseStateChanged();
+    }
+
+    private void HandleConnectionStateChanged(object? sender, ConnectionStateChangedEventArgs e)
+    {
+        if (e.NewState == ConnectionState.Disconnected)
+        {
+            _connectedEndpoint = null;
+        }
+
+        RaiseStateChanged();
+    }
+
+    private void HandlePairingCompleted(object? sender, string serverId)
+    {
+        _logger.LogInformation("Sendspin pairing completed with server {ServerId}.", serverId);
+        _lastError = null;
+        PairingCompleted?.Invoke(serverId);
+        RaiseStateChanged();
+    }
+
+    private void HandlePlayerStateChanged(object? sender, PlayerState playerState)
+    {
+        _logger.LogDebug(
+            "Sendspin player state updated: Volume={Volume}%, Muted={Muted}.",
+            playerState?.Volume ?? 0,
+            playerState?.Muted ?? false);
+    }
+
+    private void HandlePipelineStateChanged(object? sender, AudioPipelineState state)
+    {
+        var mapped = state switch
+        {
+            AudioPipelineState.Playing => AudioPlayerState.Playing,
+            AudioPipelineState.Error => AudioPlayerState.Error,
+            _ => AudioPlayerState.Stopped
+        };
+
+        if (_playerState != mapped)
+        {
+            _playerState = mapped;
+            RaiseStateChanged();
+        }
+    }
+
+    private void HandlePipelineError(object? sender, AudioPipelineError error)
+    {
+        _lastError = error.Message;
+        _logger.LogWarning(error.Exception, "Sendspin audio pipeline error: {Message}", error.Message);
+        RaiseStateChanged();
+    }
+
+    private void RaiseStateChanged() => StateChanged?.Invoke();
+
+    private void UnsubscribeEvents()
+    {
+        if (_sendspinClient is not null)
+        {
+            _sendspinClient.ConnectionStateChanged -= HandleConnectionStateChanged;
+            _sendspinClient.PairingCompleted -= HandlePairingCompleted;
+            _sendspinClient.PlayerStateChanged -= HandlePlayerStateChanged;
+        }
+
+        if (_audioPipeline is not null)
+        {
+            _audioPipeline.StateChanged -= HandlePipelineStateChanged;
+            _audioPipeline.ErrorOccurred -= HandlePipelineError;
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            DisposeAsync().AsTask().Wait(DisposeTimeout);
+        }
+        catch
+        {
+            // Best-effort cleanup on shutdown.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        UnsubscribeEvents();
+
+        try
+        {
+            if (_sendspinClient is not null)
+            {
+                await _sendspinClient.DisposeAsync().AsTask().WaitAsync(DisposeTimeout).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Ignored error while disposing SendspinClientService.");
+        }
+
+        try
+        {
+            if (_audioPipeline is not null)
+            {
+                await _audioPipeline.DisposeAsync().AsTask().WaitAsync(DisposeTimeout).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Ignored error while disposing AudioPipeline.");
+        }
+
+        _connectionGate.Dispose();
+    }
+}

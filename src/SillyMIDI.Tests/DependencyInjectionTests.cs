@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using SillyMIDI.Logging;
 using SillyMIDI.MusicAssistant.Models;
 using SillyMIDI.Platform;
+using SillyMIDI.Playback;
 using SillyMIDI.Services;
 using SillyMIDI.Tests.Fakes;
 using SillyMIDI.ViewModels;
@@ -39,6 +40,8 @@ public sealed class DependencyInjectionTests
 
         Assert.IsType<DefaultPlatformPaths>(paths);
         Assert.IsType<NullAudioPlaybackService>(audio);
+        var sendspin = provider.GetRequiredService<ISendspinPlaybackService>();
+        Assert.False(sendspin.IsSupported);
         Assert.Same(NullUpdateService.Instance, updates);
         Assert.NotNull(main);
         Assert.NotNull(main.Login);

@@ -7,17 +7,20 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SillyMIDI.Configuration;
 using SillyMIDI.Logging;
 using SillyMIDI.Platform;
+using SillyMIDI.Playback;
 using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
 
-public sealed partial class SettingsViewModel : PageViewModelBase
+public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
 {
     private readonly IUpdateService _updateService;
     private readonly IAppConfigService _configService;
     private readonly IThemeService _themeService;
     private readonly FileLoggerSettings _fileLoggerSettings;
     private readonly ILogFileLauncher _logFileLauncher;
+    private readonly ISendspinPlaybackService? _sendspin;
+    private readonly IMusicAssistantService? _musicAssistantService;
     private readonly ILogger<SettingsViewModel> _logger;
 
     private bool _isSyncing;
@@ -28,7 +31,9 @@ public sealed partial class SettingsViewModel : PageViewModelBase
         IThemeService themeService,
         FileLoggerSettings fileLoggerSettings,
         ILogFileLauncher logFileLauncher,
-        ILogger<SettingsViewModel>? logger = null)
+        ILogger<SettingsViewModel>? logger = null,
+        ISendspinPlaybackService? sendspin = null,
+        IMusicAssistantService? musicAssistantService = null)
     {
         ArgumentNullException.ThrowIfNull(updateService);
         ArgumentNullException.ThrowIfNull(configService);
@@ -41,10 +46,19 @@ public sealed partial class SettingsViewModel : PageViewModelBase
         _themeService = themeService;
         _fileLoggerSettings = fileLoggerSettings;
         _logFileLauncher = logFileLauncher;
+        _sendspin = sendspin;
+        _musicAssistantService = musicAssistantService;
         _logger = logger ?? NullLogger<SettingsViewModel>.Instance;
 
         Title = "Settings";
         _statusSummary = GetInitialStatusSummary();
+
+        if (_sendspin is not null)
+        {
+            _sendspin.StateChanged += OnSendspinStateChanged;
+        }
+
+        RefreshSendspinState();
     }
 
     public event Action? SignOutRequested;
@@ -120,6 +134,33 @@ public sealed partial class SettingsViewModel : PageViewModelBase
 
     [ObservableProperty]
     private string _userNameDisplay = string.Empty;
+
+    [ObservableProperty]
+    private string _sendspinClientId = string.Empty;
+
+    [ObservableProperty]
+    private string _sendspinStatusText = "Unavailable on this platform";
+
+    [ObservableProperty]
+    private string? _sendspinErrorMessage;
+
+    [ObservableProperty]
+    private string _sendspinPairingToken = string.Empty;
+
+    [ObservableProperty]
+    private bool _isPairingSendspin;
+
+    [ObservableProperty]
+    private string? _sendspinActionMessage;
+
+    public bool IsSendspinSupported => _sendspin?.IsSupported ?? false;
+    public string SendspinBackendName => _sendspin?.BackendName ?? "None";
+    public string SendspinClientName => _sendspin?.ClientName ?? string.Empty;
+    public bool HasSendspinClientId => !string.IsNullOrWhiteSpace(SendspinClientId);
+    public bool HasSendspinError => !string.IsNullOrWhiteSpace(SendspinErrorMessage);
+    public bool HasSendspinPairingToken => !string.IsNullOrWhiteSpace(SendspinPairingToken);
+    public bool HasSendspinActionMessage => !string.IsNullOrWhiteSpace(SendspinActionMessage);
+    public bool CanPairSendspin => IsSendspinSupported && !IsPairingSendspin;
 
     public bool HasUserName => !string.IsNullOrWhiteSpace(UserNameDisplay);
     public bool HasLogActionMessage => !string.IsNullOrWhiteSpace(LogActionMessage);
@@ -243,6 +284,129 @@ public sealed partial class SettingsViewModel : PageViewModelBase
     partial void OnUserNameDisplayChanged(string value)
     {
         OnPropertyChanged(nameof(HasUserName));
+    }
+
+    partial void OnSendspinClientIdChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasSendspinClientId));
+    }
+
+    partial void OnSendspinErrorMessageChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasSendspinError));
+    }
+
+    partial void OnSendspinPairingTokenChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasSendspinPairingToken));
+    }
+
+    partial void OnIsPairingSendspinChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanPairSendspin));
+    }
+
+    partial void OnSendspinActionMessageChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasSendspinActionMessage));
+    }
+
+    private void OnSendspinStateChanged()
+    {
+        DispatchToUi(RefreshSendspinState);
+    }
+
+    public void RefreshSendspinState()
+    {
+        if (_sendspin is null || !_sendspin.IsSupported)
+        {
+            SendspinClientId = string.Empty;
+            SendspinStatusText = "Unavailable on this platform";
+            SendspinErrorMessage = null;
+            SendspinPairingToken = string.Empty;
+            return;
+        }
+
+        SendspinClientId = _sendspin.ClientId ?? string.Empty;
+        SendspinStatusText = $"{_sendspin.ConnectionState} ({_sendspin.TrustLevel})";
+        SendspinErrorMessage = _sendspin.LastError;
+
+        var token = _sendspin.GetPairingToken();
+        if (!string.IsNullOrEmpty(token))
+        {
+            SendspinPairingToken = token;
+        }
+
+        if (string.IsNullOrEmpty(SendspinClientId) && !string.IsNullOrEmpty(_sendspin.ClientId))
+        {
+            SendspinClientId = _sendspin.ClientId;
+        }
+    }
+
+    [RelayCommand]
+    private async Task PairSendspinAsync()
+    {
+        if (_sendspin is null || !_sendspin.IsSupported || IsPairingSendspin)
+        {
+            return;
+        }
+
+        var serverUrl = _musicAssistantService?.CurrentServerUrl ?? _configService.Current.ServerUrl;
+        if (string.IsNullOrWhiteSpace(serverUrl))
+        {
+            SendspinActionMessage = "Sign in to a Music Assistant server before pairing.";
+            return;
+        }
+
+        IsPairingSendspin = true;
+        SendspinActionMessage = "Connecting and pairing local player...";
+        try
+        {
+            if (_sendspin.IsConnected)
+            {
+                await _sendspin.DisconnectAsync();
+            }
+
+            await _sendspin.ConnectAsync(
+                serverUrl,
+                _musicAssistantService is not null
+                    ? (token, ct) => _musicAssistantService.PairSendspinPlayerAsync(token, ct)
+                    : null);
+
+            RefreshSendspinState();
+            SendspinActionMessage = _sendspin.IsConnected
+                ? "Local Sendspin player connected and paired."
+                : (_sendspin.LastError ?? "Pairing did not complete.");
+        }
+        catch (Exception ex)
+        {
+            RefreshSendspinState();
+            SendspinActionMessage = $"Pairing failed: {ex.Message}";
+        }
+        finally
+        {
+            IsPairingSendspin = false;
+        }
+    }
+
+    [RelayCommand]
+    private void RotateSendspinToken()
+    {
+        if (_sendspin is null || !_sendspin.IsSupported)
+        {
+            return;
+        }
+
+        var token = _sendspin.RotatePairingToken();
+        if (!string.IsNullOrEmpty(token))
+        {
+            SendspinPairingToken = token;
+            SendspinActionMessage = "Pairing token rotated.";
+        }
+        else
+        {
+            SendspinActionMessage = _sendspin.LastError ?? "Failed to rotate pairing token.";
+        }
     }
 
     public void SyncFromConfig(AppConfig config)
@@ -520,6 +684,14 @@ public sealed partial class SettingsViewModel : PageViewModelBase
         else
         {
             Dispatcher.UIThread.Post(action);
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_sendspin is not null)
+        {
+            _sendspin.StateChanged -= OnSendspinStateChanged;
         }
     }
 }

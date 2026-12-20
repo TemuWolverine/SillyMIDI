@@ -323,6 +323,82 @@
         </Border>
       </StackPanel>
 
+      <!-- Local Player (Sendspin) Section -->
+      <StackPanel Spacing="10">
+        <TextBlock Classes="LabelLarge"
+                   Text="Local player (Sendspin)"
+                   Foreground="{DynamicResource Primary}"
+                   Margin="4,0,0,0" />
+
+        <Border CornerRadius="20"
+                Background="{DynamicResource SurfaceContainer}"
+                Padding="20">
+          <StackPanel Spacing="16">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Classes="TitleSmall" Text="{Binding SendspinClientName}" IsVisible="{Binding IsSendspinSupported}" />
+                <TextBlock Classes="TitleSmall" Text="Local playback unavailable" IsVisible="{Binding !IsSendspinSupported}" />
+                <TextBlock Classes="BodySmall"
+                           Text="{Binding SendspinBackendName, StringFormat='Backend: {0}'}"
+                           Foreground="{DynamicResource OnSurfaceVariant}" />
+                <TextBlock Classes="LabelSmall"
+                           Text="{Binding SendspinStatusText}"
+                           Foreground="{DynamicResource OnSurfaceVariant}" />
+                <TextBlock Classes="LabelSmall"
+                           Text="{Binding SendspinClientId, StringFormat='Client ID: {0}'}"
+                           IsVisible="{Binding HasSendspinClientId}"
+                           Foreground="{DynamicResource OnSurfaceVariant}"
+                           Opacity="0.8" />
+              </StackPanel>
+              <StackPanel Grid.Column="1"
+                          Orientation="Horizontal"
+                          Spacing="8"
+                          VerticalAlignment="Center"
+                          IsVisible="{Binding IsSendspinSupported}">
+                <Button Classes="FilledTonal"
+                        Content="Reconnect &amp; pair"
+                        Command="{Binding PairSendspinCommand}"
+                        IsEnabled="{Binding CanPairSendspin}"
+                        AutomationProperties.Name="Reconnect and pair local player" />
+                <Button Classes="Outlined"
+                        Content="Rotate token"
+                        Command="{Binding RotateSendspinTokenCommand}"
+                        IsEnabled="{Binding CanPairSendspin}"
+                        AutomationProperties.Name="Rotate Sendspin pairing token" />
+              </StackPanel>
+            </Grid>
+
+            <StackPanel Spacing="6" IsVisible="{Binding HasSendspinPairingToken}">
+              <TextBlock Classes="LabelMedium" Text="Pairing token" />
+              <TextBox Text="{Binding SendspinPairingToken}"
+                       IsReadOnly="True"
+                       FontFamily="Consolas,Menlo,monospace"
+                       AutomationProperties.Name="Sendspin pairing token" />
+            </StackPanel>
+
+            <Border IsVisible="{Binding HasSendspinError}"
+                    CornerRadius="12"
+                    Padding="14,10"
+                    Background="{DynamicResource ErrorContainer}">
+              <TextBlock Classes="BodySmall"
+                         Text="{Binding SendspinErrorMessage}"
+                         Foreground="{DynamicResource OnErrorContainer}"
+                         TextWrapping="Wrap" />
+            </Border>
+
+            <Border IsVisible="{Binding HasSendspinActionMessage}"
+                    CornerRadius="12"
+                    Padding="14,10"
+                    Background="{DynamicResource SurfaceContainerHigh}">
+              <TextBlock Classes="BodySmall"
+                         Text="{Binding SendspinActionMessage}"
+                         Foreground="{DynamicResource OnSurfaceVariant}"
+                         TextWrapping="Wrap" />
+            </Border>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
       <!-- Connection Section -->
       <StackPanel Spacing="10">
         <TextBlock Classes="LabelLarge"

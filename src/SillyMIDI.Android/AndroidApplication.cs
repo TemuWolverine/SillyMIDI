@@ -3,6 +3,7 @@ using global::Android.Runtime;
 using Avalonia;
 using Avalonia.Android;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using SillyMIDI.Android.Platform;
 using SillyMIDI.Platform;
 
@@ -21,7 +22,7 @@ public sealed class AndroidApplication : AvaloniaAndroidApplication<App>
         App.ConfigureHostServices(services =>
         {
             services.AddSingleton<IPlatformPaths>(_ => new AndroidPlatformPaths(this));
-            services.AddSingleton<IAudioPlaybackService>(_ => new AndroidAudioPlaybackService(this));
+            services.AddSingleton<IAudioPlaybackService>(sp => new AndroidAudioPlaybackService(this, sp.GetRequiredService<ILoggerFactory>()));
             services.AddSingleton<IUpdateService>(_ => NullUpdateService.Instance);
         });
 

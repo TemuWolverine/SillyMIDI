@@ -1,3 +1,6 @@
+using Sendspin.SDK.Audio;
+using SillyMIDI.Playback;
+
 namespace SillyMIDI.Platform;
 
 /// <summary>
@@ -8,5 +11,7 @@ public interface IAudioPlaybackService : IAsyncDisposable
 {
     string BackendName { get; }
     bool IsSupported { get; }
+    AudioDeviceCapabilities Capabilities { get; }
+    IAudioPlayer CreatePlayer();
     ValueTask InitializeAsync(CancellationToken cancellationToken = default);
 }

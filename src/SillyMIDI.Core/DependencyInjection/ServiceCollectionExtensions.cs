@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using SillyMIDI.Configuration;
 using SillyMIDI.Logging;
 using SillyMIDI.Platform;
+using SillyMIDI.Playback;
 using SillyMIDI.Services;
 using SillyMIDI.ViewModels;
 
@@ -77,6 +78,11 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<IMusicAssistantService>(sp =>
             new MusicAssistantService(sp.GetRequiredService<ILogger<MusicAssistantService>>()));
+        services.AddSingleton<ISendspinPlaybackService>(sp =>
+            new SendspinPlaybackService(
+                sp.GetRequiredService<IAudioPlaybackService>(),
+                sp.GetRequiredService<IPlatformPaths>(),
+                sp.GetRequiredService<ILoggerFactory>()));
         services.AddSingleton<IThemeService>(_ => new ThemeService());
         services.AddSingleton<IArtworkColorService>(_ => new ArtworkColorService());
         services.AddSingleton<IDynamicColorService>(_ => new DynamicColorService());
@@ -110,7 +116,9 @@ public static class ServiceCollectionExtensions
                 sp.GetRequiredService<IThemeService>(),
                 sp.GetRequiredService<FileLoggerSettings>(),
                 sp.GetRequiredService<ILogFileLauncher>(),
-                sp.GetRequiredService<ILogger<SettingsViewModel>>()));
+                sp.GetRequiredService<ILogger<SettingsViewModel>>(),
+                sp.GetRequiredService<ISendspinPlaybackService>(),
+                sp.GetRequiredService<IMusicAssistantService>()));
 
         services.AddSingleton<NowPlayingViewModel>(sp =>
             new NowPlayingViewModel(
@@ -133,7 +141,8 @@ public static class ServiceCollectionExtensions
                 sp.GetRequiredService<ILibraryPageFactory>(),
                 sp.GetRequiredService<ILogger<MainWindowViewModel>>(),
                 sp.GetRequiredService<IArtworkColorService>(),
-                sp.GetRequiredService<NowPlayingViewModel>()));
+                sp.GetRequiredService<NowPlayingViewModel>(),
+                sp.GetRequiredService<ISendspinPlaybackService>()));
 
         // Library page ViewModels (transient so each sign-in starts with fresh pages).
         services.AddTransient<HomeViewModel>(sp =>

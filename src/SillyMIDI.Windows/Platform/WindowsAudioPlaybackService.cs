@@ -1,14 +1,31 @@
+using Microsoft.Extensions.Logging;
+using Sendspin.SDK.Audio;
 using SillyMIDI.Platform;
+using SillyMIDI.Playback;
+using SillyMIDI.Windows.Playback;
 
 namespace SillyMIDI.Windows.Platform;
 
-/// <summary>
-/// Placeholder for a future Windows audio playback backend (e.g., WASAPI, NAudio, or MediaFoundation).
-/// </summary>
 public sealed class WindowsAudioPlaybackService : IAudioPlaybackService
 {
-    public string BackendName => "Windows (Unconfigured)";
-    public bool IsSupported => false;
+    private readonly ILoggerFactory _loggerFactory;
+
+    public WindowsAudioPlaybackService(ILoggerFactory loggerFactory)
+    {
+        _loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
+    }
+
+    public string BackendName => "SoundFlow (MiniAudio)";
+    public bool IsSupported => true;
+
+    public AudioDeviceCapabilities Capabilities { get; } = new()
+    {
+        NativeSampleRate = 48000,
+        NativeBitDepth = 32,
+        Channels = 2
+    };
+
+    public IAudioPlayer CreatePlayer() => new SoundflowPlayer(_loggerFactory);
 
     public ValueTask InitializeAsync(CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
 
