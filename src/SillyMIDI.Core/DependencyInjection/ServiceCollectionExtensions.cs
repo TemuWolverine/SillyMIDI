@@ -73,6 +73,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IMusicAssistantService>(sp =>
             new MusicAssistantService(sp.GetRequiredService<ILogger<MusicAssistantService>>()));
         services.AddSingleton<IThemeService>(_ => new ThemeService());
+        services.AddSingleton<IArtworkColorService>(_ => new ArtworkColorService());
         services.AddSingleton<IDynamicColorService>(_ => new DynamicColorService());
 
         services.AddSingleton<IDetailViewModelFactory>(sp =>
@@ -94,7 +95,8 @@ public static class ServiceCollectionExtensions
                 sp.GetRequiredService<ArtworkBytesService>(),
                 sp.GetRequiredService<IDynamicColorService>(),
                 sp.GetRequiredService<IAppConfigService>(),
-                sp.GetRequiredService<ILogger<PlaybackBarViewModel>>()));
+                sp.GetRequiredService<ILogger<PlaybackBarViewModel>>(),
+                sp.GetRequiredService<IArtworkColorService>()));
 
         services.AddSingleton<SettingsViewModel>(sp =>
             new SettingsViewModel(
@@ -104,6 +106,13 @@ public static class ServiceCollectionExtensions
                 sp.GetRequiredService<FileLoggerSettings>(),
                 sp.GetRequiredService<ILogFileLauncher>(),
                 sp.GetRequiredService<ILogger<SettingsViewModel>>()));
+
+        services.AddSingleton<NowPlayingViewModel>(sp =>
+            new NowPlayingViewModel(
+                sp.GetRequiredService<IMusicAssistantService>(),
+                sp.GetRequiredService<PlaybackBarViewModel>(),
+                sp.GetRequiredService<INavigationService>(),
+                sp.GetRequiredService<ILogger<NowPlayingViewModel>>()));
 
         services.AddSingleton<MainWindowViewModel>(sp =>
             new MainWindowViewModel(
@@ -117,7 +126,9 @@ public static class ServiceCollectionExtensions
                 sp.GetRequiredService<PlaybackBarViewModel>(),
                 sp.GetRequiredService<SettingsViewModel>(),
                 sp.GetRequiredService<ILibraryPageFactory>(),
-                sp.GetRequiredService<ILogger<MainWindowViewModel>>()));
+                sp.GetRequiredService<ILogger<MainWindowViewModel>>(),
+                sp.GetRequiredService<IArtworkColorService>(),
+                sp.GetRequiredService<NowPlayingViewModel>()));
 
         // Library page ViewModels (transient so each sign-in starts with fresh pages).
         services.AddTransient<HomeViewModel>(sp =>

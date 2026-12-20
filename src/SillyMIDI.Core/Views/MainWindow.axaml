@@ -8,6 +8,7 @@
         Height="820"
         MinWidth="900"
         MinHeight="600"
+        WindowStartupLocation="CenterScreen"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="36"
         chrome:WindowDrawnDecorations.TitleBarDecorations="Title, MinimizeButton, MaximizeButton, CloseButton"

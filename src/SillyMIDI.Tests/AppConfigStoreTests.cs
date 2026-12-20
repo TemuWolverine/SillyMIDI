@@ -94,4 +94,58 @@ public sealed class AppConfigStoreTests
             }
         }
     }
+
+    [Fact]
+    public async Task SaveAndLoadSync_RoundTripsWindowPlacement_AndDefaultsToNullWhenOmitted()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"sillymidi-test-{Guid.NewGuid()}");
+        var tempPath = Path.Combine(tempDir, "config.json");
+        try
+        {
+            Directory.CreateDirectory(tempDir);
+            await File.WriteAllTextAsync(tempPath, """{"themeMode":"Dark"}""");
+            var store = new AppConfigStore(tempPath);
+
+            var withoutPlacement = store.LoadSync();
+            Assert.Null(withoutPlacement.WindowPlacement);
+
+            var original = new AppConfig
+            {
+                ThemeMode = AppThemeMode.Dark,
+                WindowPlacement = new WindowPlacementSettings
+                {
+                    X = 140,
+                    Y = 80,
+                    Width = 1440,
+                    Height = 900,
+                    IsMaximized = true
+                }
+            };
+
+            store.SaveSync(original);
+
+            var loadedSync = store.LoadSync();
+            Assert.NotNull(loadedSync.WindowPlacement);
+            Assert.Equal(140, loadedSync.WindowPlacement!.X);
+            Assert.Equal(80, loadedSync.WindowPlacement.Y);
+            Assert.Equal(1440, loadedSync.WindowPlacement.Width);
+            Assert.Equal(900, loadedSync.WindowPlacement.Height);
+            Assert.True(loadedSync.WindowPlacement.IsMaximized);
+
+            var loadedAsync = await store.LoadAsync();
+            Assert.NotNull(loadedAsync.WindowPlacement);
+            Assert.Equal(140, loadedAsync.WindowPlacement!.X);
+            Assert.Equal(80, loadedAsync.WindowPlacement.Y);
+            Assert.Equal(1440, loadedAsync.WindowPlacement.Width);
+            Assert.Equal(900, loadedAsync.WindowPlacement.Height);
+            Assert.True(loadedAsync.WindowPlacement.IsMaximized);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
 }

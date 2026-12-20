@@ -15,6 +15,34 @@ public sealed class AppConfigService : IAppConfigService, IDisposable
 
     public event Action<AppConfig>? ConfigChanged;
 
+    public AppConfig LoadSync()
+    {
+        var loaded = _store.LoadSync();
+        Current = loaded;
+        ConfigChanged?.Invoke(loaded);
+        return loaded;
+    }
+
+    public void UpdateSync(Action<AppConfig> mutate)
+    {
+        ArgumentNullException.ThrowIfNull(mutate);
+        _writeLock.Wait();
+        try
+        {
+            mutate(Current);
+            ConfigChanged?.Invoke(Current);
+            _store.SaveSync(Current);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Non-fatal; app remains usable with the updated in-memory config.
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
     public async Task<AppConfig> LoadAsync(CancellationToken cancellationToken = default)
     {
         var loaded = await _store.LoadAsync(cancellationToken).ConfigureAwait(false);

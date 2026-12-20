@@ -6,6 +6,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using SillyMIDI.Configuration;
 using SillyMIDI.DependencyInjection;
 using SillyMIDI.Platform;
 using SillyMIDI.ViewModels;
@@ -67,7 +68,10 @@ public sealed class App : Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow
+            var configService = _serviceProvider.GetRequiredService<IAppConfigService>();
+            configService.LoadSync();
+
+            desktop.MainWindow = new MainWindow(configService)
             {
                 DataContext = _mainViewModel
             };
