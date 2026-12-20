@@ -14,6 +14,7 @@ internal sealed class GridScrollAttachment
     private readonly ListBox _listBox;
     private ScrollViewer? _scrollViewer;
     private bool _hasTriggeredForCurrentBatch;
+    private double _estimatedItemHeight = DefaultEstimatedItemHeight;
     private int _lastKnownItemCount;
     private bool _checkQueued;
 
@@ -78,6 +79,11 @@ internal sealed class GridScrollAttachment
         {
             _lastKnownItemCount = totalItems;
             _hasTriggeredForCurrentBatch = false;
+        }
+
+        if (e.Container.Bounds.Height > 0)
+        {
+            _estimatedItemHeight = e.Container.Bounds.Height;
         }
 
         if (_scrollViewer is null)
@@ -175,8 +181,7 @@ internal sealed class GridScrollAttachment
             }
         }
 
-        var measuredHeight = _listBox.ContainerFromIndex(0)?.Bounds.Height ?? 0;
-        var estimatedItemHeight = measuredHeight > 0 ? measuredHeight : DefaultEstimatedItemHeight;
+        var estimatedItemHeight = _estimatedItemHeight > 0 ? _estimatedItemHeight : DefaultEstimatedItemHeight;
         var thresholdRows = GridScrollBehavior.GetThresholdRows(_listBox);
 
         if (GridScrollBehavior.ShouldTriggerByScroll(

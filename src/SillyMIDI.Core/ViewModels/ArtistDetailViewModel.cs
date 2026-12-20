@@ -6,6 +6,12 @@ using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
 
+public sealed record ArtistHeroSection(ArtistDetailViewModel ViewModel);
+
+public sealed record ArtistAlbumsSection(ArtistDetailViewModel ViewModel);
+
+public sealed record ArtistTracksHeaderSection;
+
 public sealed partial class ArtistDetailViewModel : PageViewModelBase
 {
     private readonly IMusicAssistantService _service;
@@ -20,6 +26,7 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase
         ImageUrl = ImageUrlHelper.ResolveMediaImageUrl(artist, service.CurrentServerUrl, 512);
         Description = artist.Metadata?.Description;
         HasDescription = !string.IsNullOrWhiteSpace(Description);
+        DisplayItems.ReplaceAll([new ArtistHeroSection(this)]);
     }
 
     public Artist Artist { get; }
@@ -28,6 +35,7 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase
     public bool HasDescription { get; }
     public BulkObservableCollection<MediaCardViewModel> Albums { get; } = [];
     public BulkObservableCollection<TrackRowViewModel> Tracks { get; } = [];
+    public BulkObservableCollection<object> DisplayItems { get; } = [];
 
     public bool HasAlbums => Albums.Count > 0;
     public bool HasTracks => Tracks.Count > 0;
@@ -55,6 +63,21 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase
 
             Albums.ReplaceAll(albumCards);
             Tracks.ReplaceAll(trackRows);
+
+            var displayItems = new List<object>(2 + (trackRows.Count > 0 ? 1 + trackRows.Count : 0))
+            {
+                new ArtistHeroSection(this)
+            };
+            if (albumCards.Count > 0)
+            {
+                displayItems.Add(new ArtistAlbumsSection(this));
+            }
+            if (trackRows.Count > 0)
+            {
+                displayItems.Add(new ArtistTracksHeaderSection());
+                displayItems.AddRange(trackRows);
+            }
+            DisplayItems.ReplaceAll(displayItems);
 
             OnPropertyChanged(nameof(HasAlbums));
             OnPropertyChanged(nameof(HasTracks));

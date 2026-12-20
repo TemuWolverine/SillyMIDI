@@ -86,13 +86,20 @@ public sealed class DynamicColorService : IDynamicColorService
             return;
         }
 
+        var merged = app.Resources.MergedDictionaries;
         if (_activeOverrides is not null)
         {
-            app.Resources.MergedDictionaries.Remove(_activeOverrides);
+            var idx = merged.IndexOf(_activeOverrides);
+            if (idx >= 0)
+            {
+                _activeOverrides = dictionary;
+                merged[idx] = dictionary;
+                return;
+            }
         }
 
         _activeOverrides = dictionary;
-        app.Resources.MergedDictionaries.Add(dictionary);
+        merged.Add(dictionary);
     }
 
     public void Clear()

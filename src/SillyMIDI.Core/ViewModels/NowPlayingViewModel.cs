@@ -504,7 +504,7 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
             HasQualityTags = true;
         }
 
-        var art = ImageUrlHelper.ResolveMediaImageUrl(fullTrack, _service.CurrentServerUrl, 640);
+        var art = ImageUrlHelper.ResolveMediaImageUrl(fullTrack, _service.CurrentServerUrl, 512);
         if (!string.IsNullOrWhiteSpace(art))
         {
             LargeArtworkUrl = art;
@@ -749,9 +749,9 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
 
     private string? ResolveLargeArtworkUrl(QueuedItem? currentItem, CurrentMedia? currentMedia)
     {
-        var url = ImageUrlHelper.ResolveMediaImageUrl(currentItem?.MediaItem, _service.CurrentServerUrl, 640)
-                  ?? ImageUrlHelper.ResolveImage(currentItem?.Image, _service.CurrentServerUrl, 640)
-                  ?? ImageUrlHelper.ResolveCurrentMediaImageUrl(currentMedia, _service.CurrentServerUrl, 640);
+        var url = ImageUrlHelper.ResolveMediaImageUrl(currentItem?.MediaItem, _service.CurrentServerUrl, 512)
+                  ?? ImageUrlHelper.ResolveImage(currentItem?.Image, _service.CurrentServerUrl, 512)
+                  ?? ImageUrlHelper.ResolveCurrentMediaImageUrl(currentMedia, _service.CurrentServerUrl, 512);
         return url ?? _playbackBar.ArtworkUrl;
     }
 

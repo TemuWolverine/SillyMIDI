@@ -5,89 +5,101 @@
              xmlns:theme="using:CCSWE.Avalonia.Material"
              x:Class="SillyMIDI.Views.ArtistDetailView"
              x:DataType="vm:ArtistDetailViewModel">
-  <ScrollViewer Padding="24,12,24,24">
-    <StackPanel Spacing="24">
-      <!-- Hero Banner -->
-      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24">
-        <controls:AsyncArtworkImage Grid.Column="0" Width="168" Height="168" DecodeWidth="320" ArtworkCornerRadius="999" ImageUrl="{Binding ImageUrl}" />
-        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="10">
-          <TextBlock Classes="LabelMedium" Text="ARTIST" Foreground="{DynamicResource Primary}" />
-          <TextBlock Classes="HeadlineLarge" Text="{Binding Title}" TextWrapping="Wrap" />
-          <TextBlock Classes="BodyMedium"
-                     Text="{Binding Description}"
-                     IsVisible="{Binding HasDescription}"
-                     Foreground="{DynamicResource OnSurfaceVariant}"
-                     MaxLines="3"
-                     TextTrimming="CharacterEllipsis"
-                     TextWrapping="Wrap" />
-          <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
-            <Button Classes="Filled" Command="{Binding PlayArtistCommand}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <PathIcon Data="{DynamicResource IconPlay}" Width="18" Height="18" />
-                <TextBlock Text="Play" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-          </StackPanel>
-        </StackPanel>
-      </Grid>
-
-      <StackPanel IsVisible="{Binding IsLoading}" Spacing="10" HorizontalAlignment="Center" Margin="0,32">
-        <theme:CircularProgressIndicator IsIndeterminate="True" Width="32" Height="32" />
-      </StackPanel>
-
-      <Border IsVisible="{Binding HasError}" CornerRadius="16" Padding="16" Background="{DynamicResource ErrorContainer}">
-        <TextBlock Classes="BodyMedium" Text="{Binding ErrorMessage}" Foreground="{DynamicResource OnErrorContainer}" TextWrapping="Wrap" />
-      </Border>
-
-      <!-- Albums -->
-      <StackPanel Spacing="10" IsVisible="{Binding HasAlbums}">
-        <TextBlock Classes="TitleLarge" Text="Albums" />
-        <ItemsControl ItemsSource="{Binding Albums}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:MediaCardViewModel">
-              <Button Classes="MediaCardButton" Width="172" Click="OnAlbumClick">
-                <StackPanel Spacing="8">
-                  <controls:AsyncArtworkImage Width="152" Height="152" DecodeWidth="256" ArtworkCornerRadius="16" ImageUrl="{Binding ImageUrl}" />
-                  <StackPanel Spacing="2">
-                    <TextBlock Classes="TitleSmall" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
-                    <TextBlock Classes="BodySmall" Text="{Binding Subtitle}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
-                  </StackPanel>
-                </StackPanel>
-              </Button>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-
-      <!-- Tracks -->
-      <StackPanel Spacing="10" IsVisible="{Binding HasTracks}">
-        <TextBlock Classes="TitleLarge" Text="Tracks" />
-        <ItemsControl ItemsSource="{Binding Tracks}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:TrackRowViewModel">
-              <Border Classes="TrackRow">
-                <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="12">
-                  <controls:AsyncArtworkImage Grid.Column="0" Width="40" Height="40" DecodeWidth="96" ArtworkCornerRadius="8" ImageUrl="{Binding ImageUrl}" />
-                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                    <TextBlock Classes="BodyLarge" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
-                    <TextBlock Classes="BodySmall" Text="{Binding AlbumName}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
-                  </StackPanel>
-                  <TextBlock Grid.Column="2" Classes="BodySmall" Text="{Binding DurationText}" Foreground="{DynamicResource OnSurfaceVariant}" VerticalAlignment="Center" Margin="8,0" />
-                  <Button Grid.Column="3" Classes="TransportIcon" Click="OnPlayTrackClick" ToolTip.Tip="Play now" AutomationProperties.Name="Play track">
+  <ListBox Classes="VirtualizedList"
+           ItemsSource="{Binding DisplayItems}"
+           Margin="24,12,24,16">
+    <ListBox.ItemsPanel>
+      <ItemsPanelTemplate>
+        <VirtualizingStackPanel />
+      </ItemsPanelTemplate>
+    </ListBox.ItemsPanel>
+    <ListBox.DataTemplates>
+      <DataTemplate DataType="vm:ArtistHeroSection">
+        <StackPanel Spacing="24" Margin="0,0,0,24">
+          <!-- Hero Banner -->
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24">
+            <controls:AsyncArtworkImage Grid.Column="0" Width="168" Height="168" DecodeWidth="320" ArtworkCornerRadius="999" ImageUrl="{Binding ViewModel.ImageUrl}" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="10">
+              <TextBlock Classes="LabelMedium" Text="ARTIST" Foreground="{DynamicResource Primary}" />
+              <TextBlock Classes="HeadlineLarge" Text="{Binding ViewModel.Title}" TextWrapping="Wrap" />
+              <TextBlock Classes="BodyMedium"
+                         Text="{Binding ViewModel.Description}"
+                         IsVisible="{Binding ViewModel.HasDescription}"
+                         Foreground="{DynamicResource OnSurfaceVariant}"
+                         MaxLines="3"
+                         TextTrimming="CharacterEllipsis"
+                         TextWrapping="Wrap" />
+              <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
+                <Button Classes="Filled" Command="{Binding ViewModel.PlayArtistCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
                     <PathIcon Data="{DynamicResource IconPlay}" Width="18" Height="18" />
+                    <TextBlock Text="Play" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+
+          <StackPanel IsVisible="{Binding ViewModel.IsLoading}" Spacing="10" HorizontalAlignment="Center" Margin="0,32">
+            <theme:CircularProgressIndicator IsIndeterminate="True" Width="32" Height="32" />
+          </StackPanel>
+
+          <Border IsVisible="{Binding ViewModel.HasError}" CornerRadius="16" Padding="16" Background="{DynamicResource ErrorContainer}">
+            <TextBlock Classes="BodyMedium" Text="{Binding ViewModel.ErrorMessage}" Foreground="{DynamicResource OnErrorContainer}" TextWrapping="Wrap" />
+          </Border>
+        </StackPanel>
+      </DataTemplate>
+
+      <DataTemplate DataType="vm:ArtistAlbumsSection">
+        <StackPanel Spacing="10" Margin="0,0,0,24">
+          <TextBlock Classes="TitleLarge" Text="Albums" />
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding ViewModel.Albums}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="10" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MediaCardViewModel">
+                  <Button Classes="MediaCardButton" Width="172" Click="OnAlbumClick">
+                    <StackPanel Spacing="8">
+                      <controls:AsyncArtworkImage Width="152" Height="152" DecodeWidth="256" ArtworkCornerRadius="16" ImageUrl="{Binding ImageUrl}" />
+                      <StackPanel Spacing="2">
+                        <TextBlock Classes="TitleSmall" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                        <TextBlock Classes="BodySmall" Text="{Binding Subtitle}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                      </StackPanel>
+                    </StackPanel>
                   </Button>
-                  <Button Grid.Column="4" Classes="TransportIcon" Click="OnAddQueueClick" ToolTip.Tip="Add to queue" AutomationProperties.Name="Add to queue">
-                    <PathIcon Data="{DynamicResource IconQueueAdd}" Width="18" Height="18" />
-                  </Button>
-                </Grid>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-    </StackPanel>
-  </ScrollViewer>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </StackPanel>
+      </DataTemplate>
+
+      <DataTemplate DataType="vm:ArtistTracksHeaderSection">
+        <TextBlock Classes="TitleLarge" Text="Tracks" Margin="0,0,0,10" />
+      </DataTemplate>
+
+      <DataTemplate DataType="vm:TrackRowViewModel">
+        <Border Classes="TrackRow">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="12">
+            <controls:AsyncArtworkImage Grid.Column="0" Width="40" Height="40" DecodeWidth="96" ArtworkCornerRadius="8" ImageUrl="{Binding ImageUrl}" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+              <TextBlock Classes="BodyLarge" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+              <TextBlock Classes="BodySmall" Text="{Binding AlbumName}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+            </StackPanel>
+            <TextBlock Grid.Column="2" Classes="BodySmall" Text="{Binding DurationText}" Foreground="{DynamicResource OnSurfaceVariant}" VerticalAlignment="Center" Margin="8,0" />
+            <Button Grid.Column="3" Classes="TransportIcon" Click="OnPlayTrackClick" ToolTip.Tip="Play now" AutomationProperties.Name="Play track">
+              <PathIcon Data="{DynamicResource IconPlay}" Width="18" Height="18" />
+            </Button>
+            <Button Grid.Column="4" Classes="TransportIcon" Click="OnAddQueueClick" ToolTip.Tip="Add to queue" AutomationProperties.Name="Add to queue">
+              <PathIcon Data="{DynamicResource IconQueueAdd}" Width="18" Height="18" />
+            </Button>
+          </Grid>
+        </Border>
+      </DataTemplate>
+    </ListBox.DataTemplates>
+  </ListBox>
 </UserControl>

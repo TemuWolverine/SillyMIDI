@@ -45,10 +45,41 @@ public static class DominantColorExtractor
 
         try
         {
-            using var skBitmap = SKBitmap.Decode(imageBytes);
-            if (skBitmap is null || skBitmap.Width <= 0 || skBitmap.Height <= 0)
+            using var stream = new SKMemoryStream(imageBytes);
+            using var codec = SKCodec.Create(stream);
+            if (codec is null || codec.Info.Width <= 0 || codec.Info.Height <= 0)
             {
                 return null;
+            }
+
+            var origWidth = codec.Info.Width;
+            var origHeight = codec.Info.Height;
+            var targetMaxDim = Math.Max(64, (int)Math.Ceiling(Math.Sqrt(sampleSize)) * 2);
+            var maxDim = Math.Max(origWidth, origHeight);
+            var decodeDims = maxDim > targetMaxDim
+                ? codec.GetScaledDimensions((float)targetMaxDim / maxDim)
+                : new SKSizeI(origWidth, origHeight);
+
+            if (decodeDims.Width <= 0 || decodeDims.Height <= 0)
+            {
+                decodeDims = new SKSizeI(origWidth, origHeight);
+            }
+
+            var info = new SKImageInfo(decodeDims.Width, decodeDims.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+            using var skBitmap = new SKBitmap(info);
+            var result = codec.GetPixels(info, skBitmap.GetPixels());
+
+            if (result is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))
+            {
+                var fullInfo = new SKImageInfo(origWidth, origHeight, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+                using var fullBitmap = new SKBitmap(fullInfo);
+                var fullResult = codec.GetPixels(fullInfo, fullBitmap.GetPixels());
+                if (fullResult is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))
+                {
+                    return null;
+                }
+
+                return ExtractFromSkBitmap(fullBitmap, sampleSize, minContrastRatio, colorSimilarityThreshold, maxColors);
             }
 
             return ExtractFromSkBitmap(skBitmap, sampleSize, minContrastRatio, colorSimilarityThreshold, maxColors);
@@ -95,7 +126,8 @@ public static class DominantColorExtractor
             return null;
         }
 
-        var colorBuckets = new Dictionary<int, int>();
+        // 3-bit-per-channel quantized color space has exactly 512 buckets.
+        Span<int> bucketCounts = stackalloc int[512];
 
         // Sample every nth pixel to improve performance on large images.
         var sampleStep = Math.Max(1, (int)Math.Sqrt((double)(width * height) / sampleSize));
@@ -105,65 +137,138 @@ public static class DominantColorExtractor
         double totalB = 0;
         var totalCount = 0;
 
-        for (var y = 0; y < height; y += sampleStep)
+        if (bitmap.ColorType is SKColorType.Rgba8888 or SKColorType.Bgra8888)
         {
-            for (var x = 0; x < width; x += sampleStep)
+            ReadOnlySpan<byte> pixelSpan = bitmap.GetPixelSpan();
+            var rowBytes = bitmap.RowBytes;
+            var isBgra = bitmap.ColorType == SKColorType.Bgra8888;
+            var isPremul = bitmap.AlphaType == SKAlphaType.Premul;
+
+            for (var y = 0; y < height; y += sampleStep)
             {
-                var pixel = bitmap.GetPixel(x, y);
-
-                // Skip mostly transparent pixels.
-                if (pixel.Alpha < 128)
+                var rowOffset = y * rowBytes;
+                for (var x = 0; x < width; x += sampleStep)
                 {
-                    continue;
+                    var offset = rowOffset + (x << 2);
+                    var a = pixelSpan[offset + 3];
+                    if (a < 128)
+                    {
+                        continue;
+                    }
+
+                    byte r, g, b;
+                    if (isBgra)
+                    {
+                        b = pixelSpan[offset];
+                        g = pixelSpan[offset + 1];
+                        r = pixelSpan[offset + 2];
+                    }
+                    else
+                    {
+                        r = pixelSpan[offset];
+                        g = pixelSpan[offset + 1];
+                        b = pixelSpan[offset + 2];
+                    }
+
+                    if (isPremul && a < 255)
+                    {
+                        r = (byte)Math.Min(255, (r * 255 + (a >> 1)) / a);
+                        g = (byte)Math.Min(255, (g * 255 + (a >> 1)) / a);
+                        b = (byte)Math.Min(255, (b * 255 + (a >> 1)) / a);
+                    }
+
+                    totalR += r;
+                    totalG += g;
+                    totalB += b;
+                    totalCount++;
+
+                    bucketCounts[QuantizeColor(r, g, b)]++;
                 }
-
-                totalR += pixel.Red;
-                totalG += pixel.Green;
-                totalB += pixel.Blue;
-                totalCount++;
-
-                // Quantize color to reduce color space (3 bits per channel).
-                var quantized = QuantizeColor(pixel.Red, pixel.Green, pixel.Blue);
-
-                if (colorBuckets.TryGetValue(quantized, out var value))
+            }
+        }
+        else
+        {
+            for (var y = 0; y < height; y += sampleStep)
+            {
+                for (var x = 0; x < width; x += sampleStep)
                 {
-                    colorBuckets[quantized] = value + 1;
-                }
-                else
-                {
-                    colorBuckets[quantized] = 1;
+                    var pixel = bitmap.GetPixel(x, y);
+
+                    // Skip mostly transparent pixels.
+                    if (pixel.Alpha < 128)
+                    {
+                        continue;
+                    }
+
+                    totalR += pixel.Red;
+                    totalG += pixel.Green;
+                    totalB += pixel.Blue;
+                    totalCount++;
+
+                    bucketCounts[QuantizeColor(pixel.Red, pixel.Green, pixel.Blue)]++;
                 }
             }
         }
 
-        if (totalCount == 0 || colorBuckets.Count == 0)
+        if (totalCount == 0)
         {
             return null;
         }
 
-        // Merge similar colors (fuzzy logic).
-        colorBuckets = MergeSimilarColors(colorBuckets, colorSimilarityThreshold);
+        var buckets = new List<(int Key, int Count)>();
+        for (var i = 0; i < 512; i++)
+        {
+            var count = bucketCounts[i];
+            if (count > 0)
+            {
+                buckets.Add((i, count));
+            }
+        }
 
-        var sortedColors = colorBuckets
-            .OrderByDescending(x => x.Value)
-            .Select(x => UnquantizeColor(x.Key))
-            .ToList();
+        if (buckets.Count == 0)
+        {
+            return null;
+        }
+
+        buckets.Sort(static (a, b) =>
+        {
+            var cmp = b.Count.CompareTo(a.Count);
+            return cmp != 0 ? cmp : a.Key.CompareTo(b.Key);
+        });
+
+        // Adjacent 3-bit quantized buckets are at least 36 RGB units apart, so merging below 36 is a no-op.
+        if (colorSimilarityThreshold >= 36)
+        {
+            buckets = MergeSimilarColors(buckets, colorSimilarityThreshold);
+        }
+
+        var sortedColors = new List<Color>(buckets.Count);
+        for (var i = 0; i < buckets.Count; i++)
+        {
+            sortedColors.Add(UnquantizeColor(buckets[i].Key));
+        }
 
         var requiredCount = Math.Min(maxColors, sortedColors.Count);
 
         // Prefer colors with sufficient contrast for white text.
-        var topColors = sortedColors
-            .Where(color => HasSufficientContrastWithWhite(color, minContrastRatio))
-            .Take(maxColors)
-            .ToList();
+        var topColors = new List<Color>(requiredCount);
+        for (var i = 0; i < sortedColors.Count && topColors.Count < maxColors; i++)
+        {
+            var color = sortedColors[i];
+            if (HasSufficientContrastWithWhite(color, minContrastRatio))
+            {
+                topColors.Add(color);
+            }
+        }
 
         // If we don't have enough colors with good contrast, darken the original colors.
         if (topColors.Count < requiredCount)
         {
-            topColors = sortedColors
-                .Take(maxColors)
-                .Select(color => DarkenColor(color, DefaultDarkenFactor))
-                .ToList();
+            topColors.Clear();
+            for (var i = 0; i < requiredCount; i++)
+            {
+                topColors.Add(DarkenColor(sortedColors[i], DefaultDarkenFactor));
+            }
         }
 
         var primary = topColors[0];
@@ -249,55 +354,67 @@ public static class DominantColorExtractor
         (byte)(color.G * factor),
         (byte)(color.B * factor));
 
-    private static Dictionary<int, int> MergeSimilarColors(Dictionary<int, int> colorBuckets, int threshold)
+    private static List<(int Key, int Count)> MergeSimilarColors(List<(int Key, int Count)> sortedBuckets, int threshold)
     {
-        var merged = new Dictionary<int, int>(colorBuckets);
-        var toRemove = new HashSet<int>();
+        var count = sortedBuckets.Count;
+        var unquantized = new Color[count];
+        var mergedCounts = new int[count];
+        var removed = new bool[count];
 
-        var sortedByCount = merged.OrderByDescending(x => x.Value).ToList();
-
-        foreach (var kvp in sortedByCount)
+        for (var i = 0; i < count; i++)
         {
-            if (toRemove.Contains(kvp.Key))
+            unquantized[i] = UnquantizeColor(sortedBuckets[i].Key);
+            mergedCounts[i] = sortedBuckets[i].Count;
+        }
+
+        // Matches (int)Math.Sqrt(distSq) <= threshold without taking square roots.
+        var maxDistSq = (long)(threshold + 1) * (threshold + 1) - 1;
+
+        for (var i = 0; i < count; i++)
+        {
+            if (removed[i])
             {
                 continue;
             }
 
-            var mainColor = UnquantizeColor(kvp.Key);
-
-            foreach (var otherKvp in sortedByCount)
+            var mainColor = unquantized[i];
+            for (var j = i + 1; j < count; j++)
             {
-                if (toRemove.Contains(otherKvp.Key) || otherKvp.Key == kvp.Key)
+                if (removed[j])
                 {
                     continue;
                 }
 
-                var otherColor = UnquantizeColor(otherKvp.Key);
-                var distance = CalculateColorDistance(mainColor, otherColor);
+                var otherColor = unquantized[j];
+                var rDiff = mainColor.R - otherColor.R;
+                var gDiff = mainColor.G - otherColor.G;
+                var bDiff = mainColor.B - otherColor.B;
+                var distSq = (long)rDiff * rDiff + (long)gDiff * gDiff + (long)bDiff * bDiff;
 
-                if (distance <= threshold)
+                if (distSq <= maxDistSq)
                 {
-                    merged[kvp.Key] += otherKvp.Value;
-                    toRemove.Add(otherKvp.Key);
+                    mergedCounts[i] += mergedCounts[j];
+                    removed[j] = true;
                 }
             }
         }
 
-        foreach (var key in toRemove)
+        var result = new List<(int Key, int Count)>(count);
+        for (var i = 0; i < count; i++)
         {
-            merged.Remove(key);
+            if (!removed[i])
+            {
+                result.Add((sortedBuckets[i].Key, mergedCounts[i]));
+            }
         }
 
-        return merged;
-    }
+        result.Sort(static (a, b) =>
+        {
+            var cmp = b.Count.CompareTo(a.Count);
+            return cmp != 0 ? cmp : a.Key.CompareTo(b.Key);
+        });
 
-    private static int CalculateColorDistance(Color color1, Color color2)
-    {
-        var rDiff = color1.R - color2.R;
-        var gDiff = color1.G - color2.G;
-        var bDiff = color1.B - color2.B;
-
-        return (int)Math.Sqrt(rDiff * rDiff + gDiff * gDiff + bDiff * bDiff);
+        return result;
     }
 
     private static int QuantizeColor(byte r, byte g, byte b)

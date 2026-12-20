@@ -45,10 +45,12 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IImageByteCache>(sp =>
             new DiskImageByteCache(sp.GetRequiredService<IPlatformPaths>().GetImageCacheDirectory()));
 
+        services.AddSingleton<CoalescingHttpImageTransport>(_ => new CoalescingHttpImageTransport());
+
         services.AddSingleton<IAsyncImageLoader>(sp =>
         {
             var byteCache = sp.GetRequiredService<IImageByteCache>();
-            var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            var transport = sp.GetRequiredService<CoalescingHttpImageTransport>();
 
             return ImageLoaderPipelineBuilder.RamCached(new MemoryImageCacheOptions
                 {
@@ -57,12 +59,15 @@ public static class ServiceCollectionExtensions
                     AbsoluteExpiration = TimeSpan.FromMinutes(20)
                 })
                 .UseByteCache(byteCache)
-                .UseHttpClient(httpClient, disposeHttpClient: true)
+                .UseTransport(transport)
+                .UseDecoder(new CappedBitmapDecoder(maxDecodeWidth: 512))
                 .Build();
         });
 
         services.AddSingleton<ArtworkBytesService>(sp =>
-            new ArtworkBytesService(sp.GetRequiredService<IImageByteCache>()));
+            new ArtworkBytesService(
+                sp.GetRequiredService<IImageByteCache>(),
+                sp.GetRequiredService<CoalescingHttpImageTransport>()));
 
         services.AddSingleton<AppConfigStore>(sp =>
             new AppConfigStore(Path.Combine(sp.GetRequiredService<IPlatformPaths>().GetConfigDirectory(), "config.json")));

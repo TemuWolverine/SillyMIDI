@@ -51,6 +51,11 @@ public partial class AsyncArtworkImage : UserControl
 
         if (change.Property == ImageUrlProperty)
         {
+            if (!string.IsNullOrWhiteSpace(ImageUrl))
+            {
+                ImageLoader.SetSource(ArtworkImage, null);
+            }
+
             ImageLoader.SetSource(ArtworkImage, ImageUrl);
             UpdatePlaceholderVisibility();
         }

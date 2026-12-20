@@ -10,7 +10,17 @@ public sealed partial class ArtworkColorService : ObservableObject, IArtworkColo
     public const double DefaultFuzzinessThreshold = DominantColorExtractor.DefaultColorSimilarityThreshold;
     public const double DefaultMinContrastRatio = DominantColorExtractor.DefaultMinContrastRatio;
 
+    private sealed record SlotBrushes(
+        SolidColorBrush Primary,
+        SolidColorBrush Secondary,
+        SolidColorBrush Tertiary,
+        SolidColorBrush Average);
+
     private ResourceDictionary? _activeResources;
+    private SlotBrushes? _slotABrushes;
+    private SlotBrushes? _slotBBrushes;
+    private ArtworkColorSet _slotABrushSet = ArtworkColorSet.Empty;
+    private ArtworkColorSet _slotBBrushSet = ArtworkColorSet.Empty;
     private double _fuzzinessThreshold = DefaultFuzzinessThreshold;
     private double _minContrastRatio = DefaultMinContrastRatio;
 
@@ -197,6 +207,11 @@ public sealed partial class ArtworkColorService : ObservableObject, IArtworkColo
             _activeResources = null;
         }
 
+        _slotABrushes = null;
+        _slotBBrushes = null;
+        _slotABrushSet = ArtworkColorSet.Empty;
+        _slotBBrushSet = ArtworkColorSet.Empty;
+
         ColorsChanged?.Invoke(ActiveSlot, ArtworkColorSet.Empty);
     }
 
@@ -226,22 +241,47 @@ public sealed partial class ArtworkColorService : ObservableObject, IArtworkColo
             return;
         }
 
+        if (_slotABrushes is null || !_slotABrushSet.HasSameColors(ColorSetA))
+        {
+            _slotABrushes = CreateSlotBrushes(ColorSetA);
+            _slotABrushSet = ColorSetA;
+        }
+
+        if (_slotBBrushes is null || !_slotBBrushSet.HasSameColors(ColorSetB))
+        {
+            _slotBBrushes = CreateSlotBrushes(ColorSetB);
+            _slotBBrushSet = ColorSetB;
+        }
+
         var dict = new ResourceDictionary();
-        WriteSlotResources(dict, "A", ColorSetA);
-        WriteSlotResources(dict, "B", ColorSetB);
+        WriteSlotResources(dict, "A", ColorSetA, _slotABrushes);
+        WriteSlotResources(dict, "B", ColorSetB, _slotBBrushes);
         dict["ArtworkAccentColor"] = AccentColor;
         dict["ArtworkAccentBrush"] = AccentBrush;
 
+        var merged = app.Resources.MergedDictionaries;
         if (_activeResources is not null)
         {
-            app.Resources.MergedDictionaries.Remove(_activeResources);
+            var idx = merged.IndexOf(_activeResources);
+            if (idx >= 0)
+            {
+                _activeResources = dict;
+                merged[idx] = dict;
+                return;
+            }
         }
 
         _activeResources = dict;
-        app.Resources.MergedDictionaries.Add(dict);
+        merged.Add(dict);
     }
 
-    private static void WriteSlotResources(ResourceDictionary dict, string slotKey, ArtworkColorSet set)
+    private static SlotBrushes CreateSlotBrushes(ArtworkColorSet set) => new(
+        new SolidColorBrush(set.Primary),
+        new SolidColorBrush(set.Secondary),
+        new SolidColorBrush(set.Tertiary),
+        new SolidColorBrush(set.Average));
+
+    private static void WriteSlotResources(ResourceDictionary dict, string slotKey, ArtworkColorSet set, SlotBrushes brushes)
     {
         dict[$"ArtworkColor{slotKey}1"] = set.Primary;
         dict[$"ArtworkColor{slotKey}2"] = set.Secondary;
@@ -249,9 +289,9 @@ public sealed partial class ArtworkColorService : ObservableObject, IArtworkColo
         dict[$"ArtworkAverageColor{slotKey}"] = set.Average;
         dict[$"ArtworkAccentColor{slotKey}"] = set.Accent;
 
-        dict[$"ArtworkBrush{slotKey}1"] = new SolidColorBrush(set.Primary);
-        dict[$"ArtworkBrush{slotKey}2"] = new SolidColorBrush(set.Secondary);
-        dict[$"ArtworkBrush{slotKey}3"] = new SolidColorBrush(set.Tertiary);
-        dict[$"ArtworkAverageBrush{slotKey}"] = new SolidColorBrush(set.Average);
+        dict[$"ArtworkBrush{slotKey}1"] = brushes.Primary;
+        dict[$"ArtworkBrush{slotKey}2"] = brushes.Secondary;
+        dict[$"ArtworkBrush{slotKey}3"] = brushes.Tertiary;
+        dict[$"ArtworkAverageBrush{slotKey}"] = brushes.Average;
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using SillyMIDI.Tests.Fakes;
 using SillyMIDI.ViewModels;
 using Xunit;
@@ -7,19 +8,23 @@ namespace SillyMIDI.Tests;
 public sealed class OffUiThreadingTests
 {
     [Fact]
-    public void BulkObservableCollection_ReplaceAllAndAddRange_FireSingleResetNotification()
+    public void BulkObservableCollection_ReplaceAllResets_AndAddRangeEmitsIncrementalAdd()
     {
         var collection = new BulkObservableCollection<int>();
-        var notifications = 0;
-        collection.CollectionChanged += (_, _) => notifications++;
+        var events = new List<NotifyCollectionChangedEventArgs>();
+        collection.CollectionChanged += (_, e) => events.Add(e);
 
         collection.ReplaceAll([1, 2, 3, 4, 5]);
         Assert.Equal(5, collection.Count);
-        Assert.Equal(1, notifications);
+        Assert.Single(events);
+        Assert.Equal(NotifyCollectionChangedAction.Reset, events[0].Action);
 
         collection.AddRange([6, 7, 8]);
         Assert.Equal(8, collection.Count);
-        Assert.Equal(2, notifications);
+        Assert.Equal(2, events.Count);
+        Assert.Equal(NotifyCollectionChangedAction.Add, events[1].Action);
+        Assert.Equal(5, events[1].NewStartingIndex);
+        Assert.Equal([6, 7, 8], events[1].NewItems!.Cast<int>().ToArray());
     }
 
     [Fact]

@@ -6,6 +6,10 @@ namespace SillyMIDI.ViewModels;
 
 public sealed class BulkObservableCollection<T> : ObservableCollection<T>
 {
+    private static readonly PropertyChangedEventArgs CountChangedEventArgs = new(nameof(Count));
+    private static readonly PropertyChangedEventArgs IndexerChangedEventArgs = new("Item[]");
+    private static readonly NotifyCollectionChangedEventArgs ResetChangedEventArgs = new(NotifyCollectionChangedAction.Reset);
+
     public void ReplaceAll(IEnumerable<T> items)
     {
         ArgumentNullException.ThrowIfNull(items);
@@ -30,23 +34,52 @@ public sealed class BulkObservableCollection<T> : ObservableCollection<T>
         ArgumentNullException.ThrowIfNull(items);
         CheckReentrancy();
 
-        var added = false;
-        foreach (var item in items)
+        var startIndex = Items.Count;
+        List<T> addedItems;
+
+        if (items is ICollection<T> collection)
         {
-            Items.Add(item);
-            added = true;
+            if (collection.Count == 0)
+            {
+                return;
+            }
+
+            if (Items is List<T> list)
+            {
+                list.EnsureCapacity(startIndex + collection.Count);
+            }
+
+            addedItems = new List<T>(collection.Count);
+            foreach (var item in collection)
+            {
+                Items.Add(item);
+                addedItems.Add(item);
+            }
+        }
+        else
+        {
+            addedItems = [];
+            foreach (var item in items)
+            {
+                Items.Add(item);
+                addedItems.Add(item);
+            }
+
+            if (addedItems.Count == 0)
+            {
+                return;
+            }
         }
 
-        if (added)
-        {
-            RaiseReset();
-        }
+        OnPropertyChanged(CountChangedEventArgs);
+        OnPropertyChanged(IndexerChangedEventArgs);
+        OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, addedItems, startIndex));
     }
 
     private void RaiseReset()
     {
-        OnPropertyChanged(new PropertyChangedEventArgs("Count"));
-        OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
-        OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+        OnPropertyChanged(CountChangedEventArgs);
+        OnPropertyChanged(IndexerChangedEventArgs);
+        OnCollectionChanged(ResetChangedEventArgs);
     }
 }

@@ -39,7 +39,13 @@ public class WaveformProgressBar : Control
     public static readonly DirectProperty<WaveformProgressBar, bool> IsScrubbingProperty =
         AvaloniaProperty.RegisterDirect<WaveformProgressBar, bool>(nameof(IsScrubbing), o => o.IsScrubbing);
 
+    private static Cursor? _handCursor;
+
     private bool _isScrubbing;
+    private double[]? _cachedNormalizedPeaks;
+    private StreamGeometry? _cachedWaveformGeometry;
+    private Size _cachedGeometrySize;
+    private bool _peaksDirty = true;
 
     public bool IsScrubbing
     {
@@ -121,7 +127,101 @@ public class WaveformProgressBar : Control
 
     public WaveformProgressBar()
     {
-        Cursor = new Cursor(StandardCursorType.Hand);
+        Cursor = _handCursor ??= new Cursor(StandardCursorType.Hand);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == PeaksProperty || change.Property == ResolutionProperty)
+        {
+            _peaksDirty = true;
+            _cachedNormalizedPeaks = null;
+            _cachedWaveformGeometry = null;
+        }
+    }
+
+    internal static double[] ComputeNormalizedPeaks(IReadOnlyList<double> peaks, int resolution)
+    {
+        if (peaks.Count == 0)
+        {
+            return [];
+        }
+
+        var res = Math.Max(0, resolution);
+        var stride = 1 << Math.Min(res, 30);
+        var barCount = (peaks.Count + stride - 1) / stride;
+        var result = new double[barCount];
+
+        for (var bar = 0; bar < barCount; bar++)
+        {
+            var start = bar * stride;
+            var end = Math.Min(start + stride, peaks.Count);
+
+            // Preserve transient peaks when reducing resolution.
+            var peak = 0.0;
+            for (var i = start; i < end; i++)
+            {
+                peak = Math.Max(peak, peaks[i]);
+            }
+
+            peak = Math.Clamp(peak, 0.0, 1.0);
+            // Boost quieter sections visually.
+            result[bar] = Math.Sqrt(peak);
+        }
+
+        return result;
+    }
+
+    private StreamGeometry? EnsureWaveformGeometry(double width, double height)
+    {
+        if (_peaksDirty)
+        {
+            _cachedNormalizedPeaks = Peaks is { Count: > 0 } peaks
+                ? ComputeNormalizedPeaks(peaks, Resolution)
+                : null;
+            _peaksDirty = false;
+            _cachedWaveformGeometry = null;
+        }
+
+        if (_cachedNormalizedPeaks is not { Length: > 0 } normalizedPeaks)
+        {
+            return null;
+        }
+
+        var size = new Size(width, height);
+        if (_cachedWaveformGeometry is not null && _cachedGeometrySize == size)
+        {
+            return _cachedWaveformGeometry;
+        }
+
+        var barCount = normalizedPeaks.Length;
+        var barWidth = width / barCount;
+        var centreY = height / 2.0;
+
+        var geometry = new StreamGeometry();
+        using (var ctx = geometry.Open())
+        {
+            for (var bar = 0; bar < barCount; bar++)
+            {
+                var barHeight = Math.Max(2.0, normalizedPeaks[bar] * height);
+                var x = bar * barWidth;
+                var y = centreY - (barHeight / 2.0);
+                var right = x + barWidth;
+                var bottom = y + barHeight;
+
+                ctx.BeginFigure(new Point(x, y), isFilled: true);
+                ctx.LineTo(new Point(right, y));
+                ctx.LineTo(new Point(right, bottom));
+                ctx.LineTo(new Point(x, bottom));
+                ctx.EndFigure(isClosed: true);
+            }
+        }
+
+        _cachedWaveformGeometry = geometry;
+        _cachedGeometrySize = size;
+        return geometry;
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -222,36 +322,26 @@ public class WaveformProgressBar : Control
             return;
         }
 
-        var resolution = Math.Max(0, Resolution);
-        var stride = 1 << resolution;
-        var barCount = (Peaks.Count + stride - 1) / stride;
-        var barWidth = width / barCount;
-
-        for (var bar = 0; bar < barCount; bar++)
+        var geometry = EnsureWaveformGeometry(width, height);
+        if (geometry is null)
         {
-            var start = bar * stride;
-            var end = Math.Min(start + stride, Peaks.Count);
+            return;
+        }
 
-            // Preserve transient peaks when reducing resolution.
-            var peak = 0.0;
-            for (var i = start; i < end; i++)
+        if (PlayedBrush is not null && progressX > 0)
+        {
+            using (context.PushClip(new Rect(0, 0, progressX, height)))
             {
-                peak = Math.Max(peak, Peaks[i]);
+                context.DrawGeometry(PlayedBrush, null, geometry);
             }
+        }
 
-            peak = Math.Clamp(peak, 0.0, 1.0);
-            // Boost quieter sections visually.
-            peak = Math.Sqrt(peak);
-
-            var barHeight = Math.Max(2.0, peak * height);
-            var x = bar * barWidth;
-            var y = centreY - (barHeight / 2.0);
-
-            var brush = x < progressX ? PlayedBrush : UnplayedBrush;
-            if (brush is null)
-                continue;
-
-            context.FillRectangle(brush, new Rect(x, y, barWidth, barHeight));
+        if (UnplayedBrush is not null && progressX < width)
+        {
+            using (context.PushClip(new Rect(progressX, 0, width - progressX, height)))
+            {
+                context.DrawGeometry(UnplayedBrush, null, geometry);
+            }
         }
     }
 }

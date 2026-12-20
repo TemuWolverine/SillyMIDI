@@ -28,6 +28,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     private string? _lastArtworkUrl;
     private string? _lastWaveformTrackKey;
     private CancellationTokenSource? _waveformCts;
+    private CancellationTokenSource? _artworkColorCts;
     private bool _suppressVolumeSend;
     private bool _suppressProgressSync;
     private bool _isUserSeeking;
@@ -832,6 +833,10 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         _waveformCts?.Cancel();
         _waveformCts?.Dispose();
         _waveformCts = null;
+
+        _artworkColorCts?.Cancel();
+        _artworkColorCts?.Dispose();
+        _artworkColorCts = null;
         _lastWaveformTrackKey = null;
         WaveformPeaks = null;
     }
@@ -993,6 +998,10 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
     private async Task ApplyArtworkDynamicColorAsync(string? url)
     {
+        _artworkColorCts?.Cancel();
+        _artworkColorCts?.Dispose();
+        _artworkColorCts = null;
+
         if (string.IsNullOrWhiteSpace(url))
         {
             _artworkColors.Clear();
@@ -1000,33 +1009,57 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var imageBytes = await _artworkBytes.GetImageBytesAsync(url);
-        if (imageBytes is null || !string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal))
+        var cts = new CancellationTokenSource();
+        var token = cts.Token;
+        _artworkColorCts = cts;
+
+        byte[]? imageBytes;
+        try
+        {
+            imageBytes = await _artworkBytes.GetImageBytesAsync(url, token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (imageBytes is null || token.IsCancellationRequested || !string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal))
         {
             return;
         }
 
         var applyDynamicTheme = _configService.Current.DynamicColorEnabled;
-        var (colorSet, palette) = await Task.Run(() =>
+        (ArtworkColorSet? colorSet, DynamicPalette? palette) extractedPair;
+        try
         {
-            var extracted = _artworkColors.ExtractColors(imageBytes);
-            if (!applyDynamicTheme)
+            extractedPair = await Task.Run(() =>
             {
-                return (extracted, (DynamicPalette?)null);
-            }
+                token.ThrowIfCancellationRequested();
+                var extracted = _artworkColors.ExtractColors(imageBytes);
+                if (!applyDynamicTheme)
+                {
+                    return (extracted, (DynamicPalette?)null);
+                }
 
-            var seed = DynamicColorService.SelectVibrantSeed(extracted);
-            return (extracted, seed is null ? null : DynamicColorService.GeneratePalette(seed.Value));
-        });
-
-        if (!string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal))
+                var seed = DynamicColorService.SelectVibrantSeed(extracted);
+                return (extracted, seed is null ? null : DynamicColorService.GeneratePalette(seed.Value));
+            }, token);
+        }
+        catch (OperationCanceledException)
         {
             return;
         }
 
+        if (token.IsCancellationRequested || !string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var (colorSet, palette) = extractedPair;
+
         void ApplyOnUi()
         {
-            if (!string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal))
+            if (token.IsCancellationRequested || !string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal))
             {
                 return;
             }
@@ -1333,6 +1366,10 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         _waveformCts?.Cancel();
         _waveformCts?.Dispose();
         _waveformCts = null;
+
+        _artworkColorCts?.Cancel();
+        _artworkColorCts?.Dispose();
+        _artworkColorCts = null;
 
         if (_progressTimer is not null)
         {

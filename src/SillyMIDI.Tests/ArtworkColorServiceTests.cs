@@ -191,4 +191,35 @@ public sealed class ArtworkColorServiceTests
         Assert.Equal(Color.FromArgb(0xFF, 0x09, 0x21, 0x27), DominantColorExtractor.FromHex("092127"));
         Assert.Equal(Color.FromArgb(0x80, 0x14, 0x47, 0x53), DominantColorExtractor.FromHex("#80144753"));
     }
+
+    [Fact]
+    public void ExtractDominantColors_LargeImage_UsesScaledDecodeAndPreservesThresholds()
+    {
+        using var bitmap = new SKBitmap(512, 512);
+        using (var canvas = new SKCanvas(bitmap))
+        {
+            using var p1 = new SKPaint { Color = new SKColor(0, 0, 146) };
+            using var p2 = new SKPaint { Color = new SKColor(36, 0, 146) };
+            using var p3 = new SKPaint { Color = new SKColor(0, 109, 0) };
+            canvas.DrawRect(0, 0, 512, 256, p1);
+            canvas.DrawRect(0, 256, 512, 128, p2);
+            canvas.DrawRect(0, 384, 512, 128, p3);
+        }
+
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        var png = data.ToArray();
+
+        var unmerged = ArtworkColorService.ExtractDominantColors(png, fuzzinessThreshold: 1.0);
+        Assert.NotNull(unmerged);
+        Assert.Equal(3, unmerged!.DominantColors.Count);
+        Assert.Equal(Color.FromRgb(0, 0, 146), unmerged.Primary);
+
+        // (0,0,146) and (36,0,146) are 36 units apart -> merge when threshold >= 36.
+        var merged = ArtworkColorService.ExtractDominantColors(png, fuzzinessThreshold: 36.0);
+        Assert.NotNull(merged);
+        Assert.Equal(2, merged!.DominantColors.Count);
+        Assert.Equal(Color.FromRgb(0, 0, 146), merged.Primary);
+        Assert.Equal(Color.FromRgb(0, 109, 0), merged.Secondary);
+    }
 }

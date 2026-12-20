@@ -5,8 +5,9 @@
              xmlns:theme="using:CCSWE.Avalonia.Material"
              x:Class="SillyMIDI.Views.PlaylistDetailView"
              x:DataType="vm:PlaylistDetailViewModel">
-  <ScrollViewer Padding="24,12,24,24">
-    <StackPanel Spacing="24">
+  <Grid RowDefinitions="Auto,*" Margin="24,12,24,16" RowSpacing="16">
+    <!-- Row 0: Hero + Error -->
+    <StackPanel Grid.Row="0" Spacing="12">
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24">
         <controls:AsyncArtworkImage Grid.Column="0" Width="184" Height="184" DecodeWidth="360" ArtworkCornerRadius="20" ImageUrl="{Binding ImageUrl}" />
         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="10">
@@ -34,16 +35,22 @@
         </StackPanel>
       </Grid>
 
-      <StackPanel IsVisible="{Binding IsLoading}" Spacing="10" HorizontalAlignment="Center" Margin="0,32">
-        <theme:CircularProgressIndicator IsIndeterminate="True" Width="32" Height="32" />
-      </StackPanel>
-
       <Border IsVisible="{Binding HasError}" CornerRadius="16" Padding="16" Background="{DynamicResource ErrorContainer}">
         <TextBlock Classes="BodyMedium" Text="{Binding ErrorMessage}" Foreground="{DynamicResource OnErrorContainer}" TextWrapping="Wrap" />
       </Border>
+    </StackPanel>
 
-      <ItemsControl ItemsSource="{Binding Tracks}">
-        <ItemsControl.ItemTemplate>
+    <!-- Row 1: Virtualized Track List + Loading/Empty Overlays -->
+    <Panel Grid.Row="1">
+      <ListBox Classes="VirtualizedList"
+               ItemsSource="{Binding Tracks}"
+               IsVisible="{Binding !IsLoading}">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:TrackRowViewModel">
             <Border Classes="TrackRow">
               <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
@@ -68,8 +75,23 @@
               </Grid>
             </Border>
           </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </StackPanel>
-  </ScrollViewer>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <StackPanel IsVisible="{Binding IsLoading}"
+                  Spacing="10"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center">
+        <theme:CircularProgressIndicator IsIndeterminate="True" Width="32" Height="32" />
+      </StackPanel>
+
+      <StackPanel IsVisible="{Binding IsEmpty}"
+                  Spacing="8"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center">
+        <PathIcon Data="{DynamicResource IconTrack}" Width="40" Height="40" Foreground="{DynamicResource OnSurfaceVariant}" Opacity="0.6" />
+        <TextBlock Classes="TitleMedium" Text="No tracks in this playlist" HorizontalAlignment="Center" />
+      </StackPanel>
+    </Panel>
+  </Grid>
 </UserControl>

@@ -27,28 +27,40 @@
 
     <!-- Row 1: Playlist Card Grid + Loading/Empty Overlays -->
     <Panel Grid.Row="1">
-      <ListBox Classes="VirtualizedList"
-               ItemsSource="{Binding Playlists}"
+      <ListBox x:Name="CardsListBox"
+               Classes="VirtualizedList"
                IsVisible="{Binding !IsLoading}"
-               behaviors:GridScrollBehavior.HasMoreItems="{Binding CanLoadMore}"
-               behaviors:GridScrollBehavior.IsLoading="{Binding IsLoadingMore}"
-               behaviors:GridScrollBehavior.LoadMoreCommand="{Binding LoadMoreCommand}">
+               behaviors:ListScrollBehavior.HasMoreItems="{Binding CanLoadMore}"
+               behaviors:ListScrollBehavior.IsLoading="{Binding IsLoadingMore}"
+               behaviors:ListScrollBehavior.LoadMoreCommand="{Binding LoadMoreCommand}"
+               behaviors:ListScrollBehavior.Threshold="3">
         <ListBox.ItemsPanel>
           <ItemsPanelTemplate>
-            <WrapPanel />
+            <VirtualizingStackPanel />
           </ItemsPanelTemplate>
         </ListBox.ItemsPanel>
         <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="vm:MediaCardViewModel">
-            <Button Classes="MediaCardButton" Width="178" Click="OnPlaylistClick">
-              <StackPanel Spacing="10">
-                <controls:AsyncArtworkImage Width="158" Height="158" DecodeWidth="256" ArtworkCornerRadius="16" ImageUrl="{Binding ImageUrl}" />
-                <StackPanel Spacing="2">
-                  <TextBlock Classes="TitleSmall" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
-                  <TextBlock Classes="BodySmall" Text="{Binding Subtitle}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
-                </StackPanel>
-              </StackPanel>
-            </Button>
+          <DataTemplate x:DataType="controls:CardRow">
+            <ItemsControl ItemsSource="{Binding Items}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MediaCardViewModel">
+                  <Button Classes="MediaCardButton" Width="178" Click="OnPlaylistClick">
+                    <StackPanel Spacing="10">
+                      <controls:AsyncArtworkImage Width="158" Height="158" DecodeWidth="256" ArtworkCornerRadius="16" ImageUrl="{Binding ImageUrl}" />
+                      <StackPanel Spacing="2">
+                        <TextBlock Classes="TitleSmall" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                        <TextBlock Classes="BodySmall" Text="{Binding Subtitle}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>

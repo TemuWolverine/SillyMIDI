@@ -4,21 +4,20 @@ namespace SillyMIDI.Services;
 
 /// <summary>
 /// Provides encoded artwork bytes solely for off-UI dynamic color extraction,
-/// reusing AsyncImageLoader's shared disk cache before falling back to HTTP.
+/// reusing AsyncImageLoader's shared disk cache and coalescing HTTP transport.
 /// </summary>
 public sealed class ArtworkBytesService : IDisposable
 {
     private readonly IImageByteCache? _byteCache;
-    private readonly HttpClient _httpClient;
+    private readonly CoalescingHttpImageTransport? _transport;
+    private HttpClient? _fallbackHttpClient;
+    private readonly Lock _fallbackLock = new();
     private bool _disposed;
 
-    public ArtworkBytesService(IImageByteCache? byteCache = null)
+    public ArtworkBytesService(IImageByteCache? byteCache = null, CoalescingHttpImageTransport? transport = null)
     {
         _byteCache = byteCache;
-        _httpClient = new HttpClient
-        {
-            Timeout = TimeSpan.FromSeconds(15)
-        };
+        _transport = transport;
     }
 
     public Task<byte[]?> GetImageBytesAsync(string? url, CancellationToken cancellationToken = default)
@@ -40,11 +39,24 @@ public sealed class ArtworkBytesService : IDisposable
                 await using var cached = await _byteCache.GetAsync(url, cancellationToken).ConfigureAwait(false);
                 if (cached is not null)
                 {
-                    using var ms = new MemoryStream();
-                    await cached.CopyToAsync(ms, cancellationToken).ConfigureAwait(false);
-                    if (ms.Length > 0)
+                    if (cached.CanSeek && cached.Length is > 0 and <= int.MaxValue)
                     {
-                        return ms.ToArray();
+                        var remaining = (int)(cached.Length - cached.Position);
+                        if (remaining > 0)
+                        {
+                            var buffer = new byte[remaining];
+                            await cached.ReadExactlyAsync(buffer, cancellationToken).ConfigureAwait(false);
+                            return buffer;
+                        }
+                    }
+                    else
+                    {
+                        using var ms = new MemoryStream();
+                        await cached.CopyToAsync(ms, cancellationToken).ConfigureAwait(false);
+                        if (ms.Length > 0)
+                        {
+                            return ms.ToArray();
+                        }
                     }
                 }
             }
@@ -54,12 +66,70 @@ public sealed class ArtworkBytesService : IDisposable
                 return null;
             }
 
-            var bytes = await _httpClient.GetByteArrayAsync(url, cancellationToken).ConfigureAwait(false);
-            return bytes.Length > 0 ? bytes : null;
+            byte[]? bytes;
+            if (_transport is not null)
+            {
+                bytes = await _transport.FetchBytesAsync(url, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                var client = GetOrCreateFallbackHttpClient();
+                if (client is null)
+                {
+                    return null;
+                }
+
+                bytes = await client.GetByteArrayAsync(url, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (bytes is not { Length: > 0 })
+            {
+                return null;
+            }
+
+            if (_byteCache is not null)
+            {
+                try
+                {
+                    using var writeStream = new MemoryStream(bytes, writable: false);
+                    await _byteCache.SetAsync(url, writeStream, cancellationToken).ConfigureAwait(false);
+                }
+                catch
+                {
+                    // Best-effort cache population.
+                }
+            }
+
+            return bytes;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch
         {
             return null;
+        }
+    }
+
+    private HttpClient? GetOrCreateFallbackHttpClient()
+    {
+        if (_fallbackHttpClient is not null)
+        {
+            return _fallbackHttpClient;
+        }
+
+        lock (_fallbackLock)
+        {
+            if (_disposed)
+            {
+                return null;
+            }
+
+            return _fallbackHttpClient ??= new HttpClient
+            {
+                Timeout = TimeSpan.FromSeconds(15)
+            };
         }
     }
 
@@ -71,12 +141,19 @@ public sealed class ArtworkBytesService : IDisposable
 
     public void Dispose()
     {
-        if (_disposed)
+        HttpClient? toDispose;
+        lock (_fallbackLock)
         {
-            return;
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            toDispose = _fallbackHttpClient;
+            _fallbackHttpClient = null;
         }
 
-        _disposed = true;
-        _httpClient.Dispose();
+        toDispose?.Dispose();
     }
 }
