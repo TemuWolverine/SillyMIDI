@@ -1,0 +1,12 @@
+namespace SillyMIDI.Platform;
+
+/// <summary>
+/// Platform-specific audio playback backend abstraction.
+/// Target projects (Windows, Linux, Android) register their native playback implementation here.
+/// </summary>
+public interface IAudioPlaybackService : IAsyncDisposable
+{
+    string BackendName { get; }
+    bool IsSupported { get; }
+    ValueTask InitializeAsync(CancellationToken cancellationToken = default);
+}

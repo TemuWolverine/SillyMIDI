@@ -30,3 +30,4 @@ secrets.*
 # OS files
 Thumbs.db
 .DS_Store
+src/.cr/personal/FavoritesList/List.xml

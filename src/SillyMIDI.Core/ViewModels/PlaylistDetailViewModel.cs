@@ -1,0 +1,102 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SillyMIDI.MusicAssistant;
+using SillyMIDI.MusicAssistant.Models;
+using SillyMIDI.MusicAssistant.Models.Enums;
+using SillyMIDI.Services;
+
+namespace SillyMIDI.ViewModels;
+
+public sealed partial class PlaylistDetailViewModel : PageViewModelBase
+{
+    private readonly IMusicAssistantService _service;
+    private readonly LibraryNavigationCallbacks _nav;
+
+    public PlaylistDetailViewModel(Playlist playlist, IMusicAssistantService service, LibraryNavigationCallbacks nav)
+    {
+        Playlist = playlist;
+        _service = service;
+        _nav = nav;
+        Title = playlist.Name;
+        OwnerText = string.IsNullOrWhiteSpace(playlist.Owner) ? "Playlist" : playlist.Owner;
+        ImageUrl = ImageUrlHelper.ResolveMediaImageUrl(playlist, service.CurrentServerUrl, 512);
+        _isFavorite = playlist.Favorite ?? false;
+    }
+
+    public Playlist Playlist { get; }
+    public string OwnerText { get; }
+    public string? ImageUrl { get; }
+
+    [ObservableProperty]
+    private bool _isFavorite;
+
+    public BulkObservableCollection<TrackRowVm> Tracks { get; } = [];
+
+    public override async Task InitializeAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+        try
+        {
+            var provider = Playlist.GetProviderInstance() ?? "library";
+            var id = Playlist.ItemId ?? string.Empty;
+            var serverUrl = _service.CurrentServerUrl;
+
+            var rows = await Task.Run(async () =>
+            {
+                var tracks = await _service.GetPlaylistTracksAsync(id, provider).ConfigureAwait(false);
+                return tracks.Select((t, i) => new TrackRowVm(t, serverUrl, i + 1)).ToList();
+            });
+
+            Tracks.ReplaceAll(rows);
+            IsEmpty = Tracks.Count == 0;
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Failed to load playlist tracks: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task PlayPlaylistAsync()
+    {
+        await _nav.PlayItem(Playlist, PlayMode.Replace);
+    }
+
+    [RelayCommand]
+    private async Task TogglePlaylistFavoriteAsync()
+    {
+        await _nav.ToggleFavorite(Playlist);
+        IsFavorite = Playlist.Favorite ?? false;
+    }
+
+    [RelayCommand]
+    private async Task PlayTrackAsync(TrackRowVm? row)
+    {
+        if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Play);
+    }
+
+    [RelayCommand]
+    private async Task QueueNextAsync(TrackRowVm? row)
+    {
+        if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Next);
+    }
+
+    [RelayCommand]
+    private async Task AddToQueueAsync(TrackRowVm? row)
+    {
+        if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Add);
+    }
+
+    [RelayCommand]
+    private async Task ToggleTrackFavoriteAsync(TrackRowVm? row)
+    {
+        if (row is null) return;
+        await _nav.ToggleFavorite(row.Item);
+        row.IsFavorite = row.Item.Favorite ?? false;
+    }
+}

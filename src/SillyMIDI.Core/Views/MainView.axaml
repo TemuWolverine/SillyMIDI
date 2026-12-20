@@ -1,0 +1,161 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SillyMIDI.ViewModels"
+             xmlns:views="using:SillyMIDI.Views"
+             xmlns:theme="using:CCSWE.Avalonia.Material"
+             x:Class="SillyMIDI.Views.MainView"
+             x:DataType="vm:MainWindowViewModel"
+             Background="{DynamicResource Background}">
+
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="vm:HomeViewModel">
+      <views:HomeView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:SearchViewModel">
+      <views:SearchView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:ArtistsViewModel">
+      <views:ArtistsView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:ArtistDetailViewModel">
+      <views:ArtistDetailView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:AlbumsViewModel">
+      <views:AlbumsView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:AlbumDetailViewModel">
+      <views:AlbumDetailView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:TracksViewModel">
+      <views:TracksView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:PlaylistsViewModel">
+      <views:PlaylistsView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:PlaylistDetailViewModel">
+      <views:PlaylistDetailView />
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Panel>
+    <!-- Startup connecting splash -->
+    <Grid IsVisible="{Binding IsInitializing}" Background="{DynamicResource Background}">
+      <StackPanel Spacing="14" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <theme:CircularProgressIndicator IsIndeterminate="True" Width="40" Height="40" />
+        <TextBlock Classes="BodyLarge"
+                   Text="Connecting to Music Assistant..."
+                   Foreground="{DynamicResource OnSurfaceVariant}" />
+      </StackPanel>
+    </Grid>
+
+    <!-- Login View when unauthenticated -->
+    <Panel IsVisible="{Binding !IsInitializing}">
+      <Panel IsVisible="{Binding !IsAuthenticated}">
+        <views:LoginView DataContext="{Binding Login}" />
+      </Panel>
+
+      <!-- Main Authenticated Shell -->
+      <Grid RowDefinitions="*,Auto"
+            ColumnDefinitions="80,*"
+            IsVisible="{Binding IsAuthenticated}"
+            Background="{DynamicResource Surface}">
+
+        <!-- Row 0, Col 0: Narrow Left Navigation Rail -->
+        <Border Grid.Row="0"
+                Grid.Column="0"
+                Background="{DynamicResource Surface}">
+          <DockPanel LastChildFill="True">
+            <!-- Bottom utility controls: Theme, Dynamic Color, Sign Out -->
+            <StackPanel DockPanel.Dock="Bottom"
+                        Spacing="6"
+                        Margin="0,8,0,14"
+                        HorizontalAlignment="Center">
+              <Button Classes="RailUtility"
+                      Classes.Active="{Binding DynamicColorEnabled}"
+                      Command="{Binding ToggleDynamicColorCommand}"
+                      ToolTip.Tip="Dynamic color from album art"
+                      AutomationProperties.Name="Toggle dynamic color">
+                <PathIcon Data="{DynamicResource IconPalette}" Width="20" Height="20" />
+              </Button>
+
+              <Button Classes="RailUtility"
+                      Command="{Binding CycleThemeCommand}"
+                      ToolTip.Tip="{Binding ThemeTooltip}"
+                      AutomationProperties.Name="Cycle theme mode">
+                <Panel>
+                  <PathIcon Data="{DynamicResource IconThemeSystem}" Width="20" Height="20" IsVisible="{Binding IsSystemThemeIcon}" />
+                  <PathIcon Data="{DynamicResource IconThemeDark}" Width="20" Height="20" IsVisible="{Binding IsDarkThemeIcon}" />
+                  <PathIcon Data="{DynamicResource IconThemeLight}" Width="20" Height="20" IsVisible="{Binding IsLightThemeIcon}" />
+                </Panel>
+              </Button>
+
+              <Button Classes="RailUtility"
+                      Command="{Binding SignOutCommand}"
+                      ToolTip.Tip="Sign out / switch server"
+                      AutomationProperties.Name="Sign out">
+                <PathIcon Data="{DynamicResource IconLogout}" Width="20" Height="20" />
+              </Button>
+            </StackPanel>
+
+            <!-- Navigation Rail Destinations -->
+            <ListBox Classes="NavigationRail"
+                     SelectedIndex="{Binding SelectedNavIndex, Mode=TwoWay}"
+                     VerticalAlignment="Top"
+                     AutomationProperties.Name="Library navigation">
+              <ListBoxItem Tag="Home" AutomationProperties.Name="Home">
+                <PathIcon Data="{DynamicResource IconHome}" Width="22" Height="22" />
+              </ListBoxItem>
+              <ListBoxItem Tag="Search" AutomationProperties.Name="Search">
+                <PathIcon Data="{DynamicResource IconSearch}" Width="22" Height="22" />
+              </ListBoxItem>
+              <ListBoxItem Tag="Artists" AutomationProperties.Name="Artists">
+                <PathIcon Data="{DynamicResource IconArtist}" Width="22" Height="22" />
+              </ListBoxItem>
+              <ListBoxItem Tag="Albums" AutomationProperties.Name="Albums">
+                <PathIcon Data="{DynamicResource IconAlbum}" Width="22" Height="22" />
+              </ListBoxItem>
+              <ListBoxItem Tag="Tracks" AutomationProperties.Name="Tracks">
+                <PathIcon Data="{DynamicResource IconTrack}" Width="22" Height="22" />
+              </ListBoxItem>
+              <ListBoxItem Tag="Playlists" AutomationProperties.Name="Playlists">
+                <PathIcon Data="{DynamicResource IconPlaylist}" Width="22" Height="22" />
+              </ListBoxItem>
+            </ListBox>
+          </DockPanel>
+        </Border>
+
+        <!-- Row 0, Col 1: Main Content Surface -->
+        <Border Grid.Row="0"
+                Grid.Column="1"
+                Margin="0,8,10,8"
+                CornerRadius="24"
+                ClipToBounds="True"
+                Background="{DynamicResource SurfaceContainerLow}">
+          <DockPanel LastChildFill="True">
+            <!-- Contextual back bar for detail drill-downs -->
+            <Border DockPanel.Dock="Top"
+                    IsVisible="{Binding CanGoBack}"
+                    Padding="16,10,16,4">
+              <Button Classes="Text"
+                      Command="{Binding GoBackCommand}"
+                      HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <PathIcon Data="{DynamicResource IconBack}" Width="18" Height="18" />
+                  <TextBlock Classes="LabelLarge" Text="Back" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </Border>
+
+            <ContentControl Content="{Binding CurrentPage}" />
+          </DockPanel>
+        </Border>
+
+        <!-- Row 1, Spanning Col 0 & 1: Full-width Playback Bar -->
+        <views:PlaybackBarView Grid.Row="1"
+                               Grid.Column="0"
+                               Grid.ColumnSpan="2"
+                               DataContext="{Binding PlaybackBar}" />
+      </Grid>
+    </Panel>
+  </Panel>
+</UserControl>

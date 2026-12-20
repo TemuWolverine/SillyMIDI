@@ -1,0 +1,73 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using SillyMIDI.MusicAssistant.Models;
+using SillyMIDI.Services;
+
+namespace SillyMIDI.ViewModels;
+
+public sealed partial class TrackRowVm : ObservableObject
+{
+    public TrackRowVm(MediaItemBase item, string? serverUrl, int index = 0)
+    {
+        Item = item;
+        Index = index;
+        Title = item.Name;
+        ImageUrl = ImageUrlHelper.ResolveMediaImageUrl(item, serverUrl, 160);
+        _isFavorite = item.Favorite ?? false;
+
+        switch (item)
+        {
+            case Track t:
+                ArtistName = t.Artists is { Count: > 0 }
+                    ? string.Join(", ", t.Artists.Select(a => a.Name))
+                    : string.Empty;
+                AlbumName = t.Album?.Name ?? string.Empty;
+                DurationSeconds = t.Duration;
+                TrackNumber = t.TrackNumber > 0 ? t.TrackNumber : index;
+                break;
+            case Item g:
+                ArtistName = g.Artists is { Count: > 0 }
+                    ? string.Join(", ", g.Artists.Select(a => a.Name))
+                    : string.Empty;
+                AlbumName = g.Album?.Name ?? string.Empty;
+                DurationSeconds = g.Duration ?? 0;
+                TrackNumber = g.TrackNumber is > 0 ? g.TrackNumber.Value : index;
+                break;
+            default:
+                ArtistName = string.Empty;
+                AlbumName = string.Empty;
+                DurationSeconds = 0;
+                TrackNumber = index;
+                break;
+        }
+
+        DurationText = FormatTime(DurationSeconds);
+        TrackNumberText = TrackNumber > 0 ? TrackNumber.ToString() : string.Empty;
+    }
+
+    public MediaItemBase Item { get; }
+    public int Index { get; }
+    public int TrackNumber { get; }
+    public string TrackNumberText { get; }
+    public string Title { get; }
+    public string ArtistName { get; }
+    public string AlbumName { get; }
+    public string? ImageUrl { get; }
+    public double DurationSeconds { get; }
+    public string DurationText { get; }
+
+    [ObservableProperty]
+    private bool _isFavorite;
+
+    public static string FormatTime(double seconds)
+    {
+        if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds <= 0)
+        {
+            return "0:00";
+        }
+
+        var ts = TimeSpan.FromSeconds(seconds);
+        return ts.TotalHours >= 1
+            ? $"{(int)ts.TotalHours}:{ts.Minutes:D2}:{ts.Seconds:D2}"
+            : $"{ts.Minutes}:{ts.Seconds:D2}";
+    }
+}

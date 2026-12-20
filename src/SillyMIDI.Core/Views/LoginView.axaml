@@ -1,0 +1,101 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SillyMIDI.ViewModels"
+             xmlns:theme="using:CCSWE.Avalonia.Material"
+             x:Class="SillyMIDI.Views.LoginView"
+             x:DataType="vm:LoginViewModel">
+  <Grid Background="{DynamicResource Background}">
+    <Border MaxWidth="440"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Margin="24"
+            Padding="36"
+            CornerRadius="28"
+            Background="{DynamicResource SurfaceContainerLow}">
+      <StackPanel Spacing="20">
+        <!-- Brand Header -->
+        <StackPanel Spacing="8" HorizontalAlignment="Center">
+          <Border Width="64"
+                  Height="64"
+                  CornerRadius="20"
+                  Background="{DynamicResource PrimaryContainer}"
+                  HorizontalAlignment="Center">
+            <PathIcon Data="{DynamicResource IconTrack}"
+                      Width="32"
+                      Height="32"
+                      Foreground="{DynamicResource OnPrimaryContainer}" />
+          </Border>
+          <TextBlock Classes="HeadlineMedium"
+                     Text="SillyMIDI"
+                     HorizontalAlignment="Center" />
+          <TextBlock Classes="BodyMedium"
+                     Text="Connect to your Music Assistant server"
+                     Foreground="{DynamicResource OnSurfaceVariant}"
+                     TextAlignment="Center" />
+        </StackPanel>
+
+        <!-- Error Banner -->
+        <Border IsVisible="{Binding HasError}"
+                CornerRadius="14"
+                Padding="14,10"
+                Background="{DynamicResource ErrorContainer}">
+          <TextBlock Classes="BodySmall"
+                     Text="{Binding ErrorMessage}"
+                     Foreground="{DynamicResource OnErrorContainer}"
+                     TextWrapping="Wrap" />
+        </Border>
+
+        <!-- Form Fields with persistent labels -->
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="LabelLarge" Text="Server address" />
+            <TextBox Classes="Outlined"
+                     Text="{Binding ServerUrl}"
+                     PlaceholderText="10.0.1.20:8095"
+                     IsEnabled="{Binding !IsBusy}" />
+          </StackPanel>
+
+          <StackPanel Spacing="6">
+            <TextBlock Classes="LabelLarge" Text="Username" />
+            <TextBox Classes="Outlined"
+                     Text="{Binding Username}"
+                     PlaceholderText="Username"
+                     IsEnabled="{Binding !IsBusy}" />
+          </StackPanel>
+
+          <StackPanel Spacing="6">
+            <TextBlock Classes="LabelLarge" Text="Password" />
+            <TextBox Classes="Outlined"
+                     Text="{Binding Password}"
+                     PasswordChar="•"
+                     PlaceholderText="Password"
+                     IsEnabled="{Binding !IsBusy}" />
+          </StackPanel>
+        </StackPanel>
+
+        <!-- Primary Action -->
+        <Button Classes="Filled"
+                Command="{Binding SignInCommand}"
+                IsEnabled="{Binding !IsBusy}"
+                IsDefault="True"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Center"
+                Height="48">
+          <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <theme:CircularProgressIndicator Width="18"
+                                             Height="18"
+                                             IsIndeterminate="True"
+                                             IsVisible="{Binding IsBusy}" />
+            <TextBlock Text="Sign in" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
+        <TextBlock Classes="BodySmall"
+                   Text="Only your server address and access token are saved locally. Your password is never stored."
+                   Foreground="{DynamicResource OnSurfaceVariant}"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

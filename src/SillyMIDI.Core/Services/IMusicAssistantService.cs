@@ -1,0 +1,53 @@
+using SillyMIDI.MusicAssistant.Models;
+using SillyMIDI.MusicAssistant.Models.Enums;
+
+namespace SillyMIDI.Services;
+
+public sealed record AuthResult(bool Success, string? Token = null, string? ErrorMessage = null);
+
+public sealed record QueueTimeUpdatedEvent(string QueueId, double ElapsedTime);
+
+public interface IMusicAssistantService
+{
+    bool IsConnected { get; }
+    string? CurrentServerUrl { get; }
+    string? CurrentUserName { get; }
+
+    event Action<Player>? PlayerUpdated;
+    event Action<string>? PlayerRemoved;
+    event Action<PlayerQueue>? QueueUpdated;
+    event Action<QueueTimeUpdatedEvent>? QueueTimeUpdated;
+
+    Task<AuthResult> LoginWithCredentialsAsync(string serverUrl, string username, string password, CancellationToken cancellationToken = default);
+    Task<AuthResult> ConnectWithTokenAsync(string serverUrl, string token, CancellationToken cancellationToken = default);
+    Task DisconnectAsync();
+
+    // Players & Queues
+    Task<IReadOnlyList<Player>> GetPlayersAsync();
+    Task<PlayerQueue?> GetActiveQueueAsync(string playerId);
+    Task PlayMediaAsync(string queueId, MediaItemBase item, PlayMode mode = PlayMode.Play, bool radioMode = false);
+    Task PlayPauseAsync(string playerId);
+    Task NextAsync(string playerId);
+    Task PreviousAsync(string playerId);
+    Task SeekAsync(string queueId, int positionSeconds);
+    Task SetVolumeAsync(string playerId, int volumeLevel);
+    Task SetMuteAsync(string playerId, bool muted);
+    Task SetShuffleAsync(string queueId, bool shuffleEnabled);
+    Task SetRepeatAsync(string queueId, RepeatMode repeatMode);
+    Task SetPowerAsync(string playerId, bool powered);
+
+    // Core Music Library
+    Task<IReadOnlyList<Recommendation>> GetRecommendationsAsync();
+    Task<IReadOnlyList<Item>> GetRecentlyPlayedAsync(int limit = 20);
+    Task<Search> SearchAsync(string query, int limit = 25, bool libraryOnly = false);
+    Task<IReadOnlyList<Artist>> GetArtistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false);
+    Task<IReadOnlyList<Album>> GetArtistAlbumsAsync(string artistId, string provider);
+    Task<IReadOnlyList<Item>> GetArtistTracksAsync(string artistId, string provider);
+    Task<IReadOnlyList<Album>> GetAlbumsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name);
+    Task<IReadOnlyList<Item>> GetAlbumTracksAsync(string albumId, string provider);
+    Task<IReadOnlyList<Item>> GetTracksAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name);
+    Task<IReadOnlyList<Playlist>> GetPlaylistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false);
+    Task<IReadOnlyList<Item>> GetPlaylistTracksAsync(string playlistId, string provider);
+    Task<IReadOnlyList<double>?> GetWaveformAsync(string itemId, string providerInstanceIdOrDomain, CancellationToken cancellationToken = default);
+    Task ToggleFavoriteAsync(MediaItemBase item);
+}

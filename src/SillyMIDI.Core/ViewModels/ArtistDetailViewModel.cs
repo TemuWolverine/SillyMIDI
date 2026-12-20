@@ -1,0 +1,105 @@
+using CommunityToolkit.Mvvm.Input;
+using SillyMIDI.MusicAssistant;
+using SillyMIDI.MusicAssistant.Models;
+using SillyMIDI.MusicAssistant.Models.Enums;
+using SillyMIDI.Services;
+
+namespace SillyMIDI.ViewModels;
+
+public sealed partial class ArtistDetailViewModel : PageViewModelBase
+{
+    private readonly IMusicAssistantService _service;
+    private readonly LibraryNavigationCallbacks _nav;
+
+    public ArtistDetailViewModel(Artist artist, IMusicAssistantService service, LibraryNavigationCallbacks nav)
+    {
+        Artist = artist;
+        _service = service;
+        _nav = nav;
+        Title = artist.Name;
+        ImageUrl = ImageUrlHelper.ResolveMediaImageUrl(artist, service.CurrentServerUrl, 512);
+        Description = artist.Metadata?.Description;
+        HasDescription = !string.IsNullOrWhiteSpace(Description);
+    }
+
+    public Artist Artist { get; }
+    public string? ImageUrl { get; }
+    public string? Description { get; }
+    public bool HasDescription { get; }
+    public BulkObservableCollection<MediaCardVm> Albums { get; } = [];
+    public BulkObservableCollection<TrackRowVm> Tracks { get; } = [];
+
+    public bool HasAlbums => Albums.Count > 0;
+    public bool HasTracks => Tracks.Count > 0;
+
+    public override async Task InitializeAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+        try
+        {
+            var provider = Artist.GetProviderInstance() ?? "library";
+            var id = Artist.ItemId ?? string.Empty;
+            var serverUrl = _service.CurrentServerUrl;
+
+            var (albumCards, trackRows) = await Task.Run(async () =>
+            {
+                var albumsTask = _service.GetArtistAlbumsAsync(id, provider);
+                var tracksTask = _service.GetArtistTracksAsync(id, provider);
+                await Task.WhenAll(albumsTask, tracksTask).ConfigureAwait(false);
+
+                var albums = albumsTask.Result.Select(a => new MediaCardVm(a, serverUrl, artworkSize: 256)).ToList();
+                var tracks = tracksTask.Result.Select((t, i) => new TrackRowVm(t, serverUrl, i + 1)).ToList();
+                return (albums, tracks);
+            });
+
+            Albums.ReplaceAll(albumCards);
+            Tracks.ReplaceAll(trackRows);
+
+            OnPropertyChanged(nameof(HasAlbums));
+            OnPropertyChanged(nameof(HasTracks));
+            IsEmpty = Albums.Count == 0 && Tracks.Count == 0;
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Failed to load artist details: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task PlayArtistAsync()
+    {
+        await _nav.PlayItem(Artist, PlayMode.Replace);
+    }
+
+    [RelayCommand]
+    private void OpenAlbum(MediaCardVm? card)
+    {
+        if (card?.Item is Album album)
+        {
+            _nav.OpenAlbum(album);
+        }
+    }
+
+    [RelayCommand]
+    private async Task PlayTrackAsync(TrackRowVm? row)
+    {
+        if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Play);
+    }
+
+    [RelayCommand]
+    private async Task QueueNextAsync(TrackRowVm? row)
+    {
+        if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Next);
+    }
+
+    [RelayCommand]
+    private async Task AddToQueueAsync(TrackRowVm? row)
+    {
+        if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Add);
+    }
+}

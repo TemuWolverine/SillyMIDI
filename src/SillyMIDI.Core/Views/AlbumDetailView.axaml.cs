@@ -1,0 +1,37 @@
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using SillyMIDI.ViewModels;
+
+namespace SillyMIDI.Views;
+
+public partial class AlbumDetailView : UserControl
+{
+    public AlbumDetailView()
+    {
+        InitializeComponent();
+    }
+
+    private void OnPlayTrackClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is AlbumDetailViewModel vm && sender is Button { DataContext: TrackRowVm row })
+        {
+            _ = vm.PlayTrackCommand.ExecuteAsync(row);
+        }
+    }
+
+    private void OnAddQueueClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is AlbumDetailViewModel vm && sender is Button { DataContext: TrackRowVm row })
+        {
+            _ = vm.AddToQueueCommand.ExecuteAsync(row);
+        }
+    }
+
+    private void OnToggleFavoriteClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is AlbumDetailViewModel vm && sender is Button { DataContext: TrackRowVm row })
+        {
+            _ = vm.ToggleTrackFavoriteCommand.ExecuteAsync(row);
+        }
+    }
+}

@@ -1,0 +1,229 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SillyMIDI.ViewModels"
+             xmlns:controls="using:SillyMIDI.Controls"
+             x:Class="SillyMIDI.Views.PlaybackBarView"
+             x:DataType="vm:PlaybackBarViewModel">
+  <Border Background="{DynamicResource SurfaceContainer}"
+          Padding="16,10"
+          MinHeight="84">
+    <Grid ColumnDefinitions="*,1.4*,*" ColumnSpacing="16">
+
+      <!-- Left: Now Playing Info -->
+      <Grid Grid.Column="0" ColumnDefinitions="Auto,*" ColumnSpacing="12" VerticalAlignment="Center">
+        <controls:AsyncArtworkImage Grid.Column="0"
+                                    Width="56"
+                                    Height="56"
+                                    DecodeWidth="128"
+                                    ArtworkCornerRadius="12"
+                                    ImageUrl="{Binding ArtworkUrl}" />
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+          <TextBlock Classes="TitleSmall"
+                     Text="{Binding TrackTitle}"
+                     TextTrimming="CharacterEllipsis"
+                     MaxLines="1" />
+          <TextBlock Classes="BodySmall"
+                     Text="{Binding TrackSubtitle}"
+                     Foreground="{DynamicResource OnSurfaceVariant}"
+                     TextTrimming="CharacterEllipsis"
+                     MaxLines="1" />
+        </StackPanel>
+      </Grid>
+
+      <!-- Center: Transport Controls + Progress Slider -->
+      <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Stretch">
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <Button Classes="TransportIcon"
+                  Classes.Active="{Binding ShuffleEnabled}"
+                  Command="{Binding ToggleShuffleCommand}"
+                  ToolTip.Tip="Shuffle"
+                  AutomationProperties.Name="Toggle shuffle">
+            <PathIcon Data="{DynamicResource IconShuffle}" Width="18" Height="18" />
+          </Button>
+
+          <Button Classes="TransportIcon"
+                  Command="{Binding PreviousCommand}"
+                  ToolTip.Tip="Previous track"
+                  AutomationProperties.Name="Previous track">
+            <PathIcon Data="{DynamicResource IconSkipPrevious}" Width="22" Height="22" />
+          </Button>
+
+          <Button Classes="PlayPauseHero"
+                  Classes.Playing="{Binding IsPlaying}"
+                  Command="{Binding PlayPauseCommand}"
+                  ToolTip.Tip="Play / Pause"
+                  AutomationProperties.Name="Play or pause">
+            <Panel>
+              <PathIcon Data="{DynamicResource IconPlay}"
+                        Width="24"
+                        Height="24"
+                        IsVisible="{Binding !IsPlaying}" />
+              <PathIcon Data="{DynamicResource IconPause}"
+                        Width="24"
+                        Height="24"
+                        IsVisible="{Binding IsPlaying}" />
+            </Panel>
+          </Button>
+
+          <Button Classes="TransportIcon"
+                  Command="{Binding NextCommand}"
+                  ToolTip.Tip="Next track"
+                  AutomationProperties.Name="Next track">
+            <PathIcon Data="{DynamicResource IconSkipNext}" Width="22" Height="22" />
+          </Button>
+
+          <Button Classes="TransportIcon"
+                  Classes.Active="{Binding IsRepeatActive}"
+                  Command="{Binding CycleRepeatCommand}"
+                  ToolTip.Tip="Repeat mode"
+                  AutomationProperties.Name="Cycle repeat mode">
+            <Panel>
+              <PathIcon Data="{DynamicResource IconRepeat}"
+                        Width="18"
+                        Height="18"
+                        IsVisible="{Binding !IsRepeatOne}" />
+              <PathIcon Data="{DynamicResource IconRepeatOne}"
+                        Width="18"
+                        Height="18"
+                        IsVisible="{Binding IsRepeatOne}" />
+            </Panel>
+          </Button>
+        </StackPanel>
+
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+          <TextBlock Grid.Column="0"
+                     Classes="LabelSmall"
+                     Text="{Binding ElapsedText}"
+                     Foreground="{DynamicResource OnSurfaceVariant}"
+                     VerticalAlignment="Center"
+                     MinWidth="34"
+                     TextAlignment="Right" />
+          <controls:WaveformProgressBar x:Name="WaveformSeekBar"
+                                        Grid.Column="1"
+                                        Height="28"
+                                        Resolution="3"
+                                        Peaks="{Binding WaveformPeaks}"
+                                        Progress="{Binding ProgressPercent, Mode=TwoWay}"
+                                        PlayedBrush="{DynamicResource Primary}"
+                                        UnplayedBrush="{DynamicResource SurfaceContainerHighest}"
+                                        PointerPressedCommand="{Binding BeginSeekCommand}"
+                                        SeekCommand="{Binding CommitSeekPercentCommand}"
+                                        VerticalAlignment="Center"
+                                        AutomationProperties.Name="Playback progress" />
+          <TextBlock Grid.Column="2"
+                     Classes="LabelSmall"
+                     Text="{Binding DurationText}"
+                     Foreground="{DynamicResource OnSurfaceVariant}"
+                     VerticalAlignment="Center"
+                     MinWidth="34" />
+        </Grid>
+      </StackPanel>
+
+      <!-- Right: Player Picker & Volume -->
+      <StackPanel Grid.Column="2"
+                  Orientation="Horizontal"
+                  Spacing="10"
+                  HorizontalAlignment="Right"
+                  VerticalAlignment="Center">
+
+        <!-- Network Player Selector Flyout -->
+        <Button x:Name="PlayerPickerButton"
+                Classes="FilledTonal"
+                Padding="12,6"
+                CornerRadius="20"
+                ToolTip.Tip="Select network player"
+                AutomationProperties.Name="Select network player">
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <PathIcon Data="{DynamicResource IconSpeaker}" Width="18" Height="18" />
+            <TextBlock Classes="LabelMedium"
+                       Text="{Binding SelectedPlayerLabel}"
+                       MaxWidth="140"
+                       TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center" />
+          </StackPanel>
+          <Button.Flyout>
+            <Flyout Placement="TopEdgeAlignedRight">
+              <StackPanel Width="290" Spacing="10" Margin="4">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Grid.Column="0"
+                             Classes="TitleSmall"
+                             Text="Network Players"
+                             VerticalAlignment="Center" />
+                  <Button Grid.Column="1"
+                          Classes="TransportIcon"
+                          Command="{Binding RefreshPlayersCommand}"
+                          ToolTip.Tip="Refresh players"
+                          AutomationProperties.Name="Refresh players">
+                    <PathIcon Data="{DynamicResource IconRefresh}" Width="18" Height="18" />
+                  </Button>
+                </Grid>
+
+                <ScrollViewer MaxHeight="320">
+                  <ItemsControl ItemsSource="{Binding Players}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:PlayerItemVm">
+                        <Border CornerRadius="14"
+                                Padding="6,4"
+                                Margin="0,2"
+                                Background="{DynamicResource SurfaceContainerLow}">
+                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <Button Grid.Column="0"
+                                    Classes="Text"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left"
+                                    Click="OnPlayerRowClick">
+                              <StackPanel Spacing="1">
+                                <TextBlock Classes="LabelLarge"
+                                           Text="{Binding DisplayName}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Classes="BodySmall"
+                                           Text="{Binding StateText}"
+                                           Foreground="{DynamicResource OnSurfaceVariant}" />
+                              </StackPanel>
+                            </Button>
+                            <Button Grid.Column="1"
+                                    Classes="TransportIcon"
+                                    Classes.Active="{Binding IsPowered}"
+                                    Click="OnPlayerPowerClick"
+                                    ToolTip.Tip="Toggle power"
+                                    AutomationProperties.Name="Toggle player power">
+                              <PathIcon Data="{DynamicResource IconPower}" Width="18" Height="18" />
+                            </Button>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+
+        <Button Classes="TransportIcon"
+                Classes.Active="{Binding IsMuted}"
+                Command="{Binding ToggleMuteCommand}"
+                ToolTip.Tip="Mute / Unmute"
+                AutomationProperties.Name="Toggle mute">
+          <Panel>
+            <PathIcon Data="{DynamicResource IconVolumeHigh}"
+                      Width="20"
+                      Height="20"
+                      IsVisible="{Binding !IsMuted}" />
+            <PathIcon Data="{DynamicResource IconVolumeMute}"
+                      Width="20"
+                      Height="20"
+                      IsVisible="{Binding IsMuted}" />
+          </Panel>
+        </Button>
+
+        <Slider Width="110"
+                Minimum="0"
+                Maximum="100"
+                Value="{Binding VolumeLevel, Mode=TwoWay}"
+                VerticalAlignment="Center"
+                AutomationProperties.Name="Volume" />
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

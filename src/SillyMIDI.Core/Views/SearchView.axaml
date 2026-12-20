@@ -1,0 +1,165 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SillyMIDI.ViewModels"
+             xmlns:controls="using:SillyMIDI.Controls"
+             xmlns:theme="using:CCSWE.Avalonia.Material"
+             x:Class="SillyMIDI.Views.SearchView"
+             x:DataType="vm:SearchViewModel">
+  <ScrollViewer Padding="24,16,24,24">
+    <StackPanel Spacing="24">
+      <StackPanel Spacing="14">
+        <TextBlock Classes="HeadlineMedium" Text="Search" />
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+          <TextBox Grid.Column="0"
+                   Classes="SearchPill"
+                   Text="{Binding Query}"
+                   PlaceholderText="Search artists, albums, tracks, playlists..." />
+          <CheckBox Grid.Column="1"
+                    Content="Library only"
+                    IsChecked="{Binding LibraryOnly}"
+                    VerticalAlignment="Center" />
+        </Grid>
+      </StackPanel>
+
+      <StackPanel IsVisible="{Binding IsLoading}"
+                  Spacing="10"
+                  HorizontalAlignment="Center"
+                  Margin="0,32">
+        <theme:CircularProgressIndicator IsIndeterminate="True" Width="32" Height="32" />
+        <TextBlock Classes="BodyMedium"
+                   Text="Searching..."
+                   Foreground="{DynamicResource OnSurfaceVariant}" />
+      </StackPanel>
+
+      <Border IsVisible="{Binding HasError}"
+              CornerRadius="16"
+              Padding="16"
+              Background="{DynamicResource ErrorContainer}">
+        <TextBlock Classes="BodyMedium"
+                   Text="{Binding ErrorMessage}"
+                   Foreground="{DynamicResource OnErrorContainer}"
+                   TextWrapping="Wrap" />
+      </Border>
+
+      <StackPanel IsVisible="{Binding IsEmpty}"
+                  Spacing="8"
+                  HorizontalAlignment="Center"
+                  Margin="0,48">
+        <PathIcon Data="{DynamicResource IconSearch}"
+                  Width="40"
+                  Height="40"
+                  Foreground="{DynamicResource OnSurfaceVariant}"
+                  Opacity="0.6" />
+        <TextBlock Classes="TitleMedium" Text="Find music across Music Assistant" HorizontalAlignment="Center" />
+        <TextBlock Classes="BodyMedium"
+                   Text="Type to search artists, albums, tracks, and playlists."
+                   Foreground="{DynamicResource OnSurfaceVariant}" />
+      </StackPanel>
+
+      <!-- Artists -->
+      <StackPanel Spacing="10" IsVisible="{Binding HasArtists}">
+        <TextBlock Classes="TitleLarge" Text="Artists" />
+        <ItemsControl ItemsSource="{Binding Artists}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:MediaCardVm">
+              <Button Classes="MediaCardButton" Width="156" Click="OnCardClick">
+                <StackPanel Spacing="8" HorizontalAlignment="Center">
+                  <controls:AsyncArtworkImage Width="132"
+                                              Height="132"
+                                              DecodeWidth="220"
+                                              ArtworkCornerRadius="{Binding CornerRadius}"
+                                              ImageUrl="{Binding ImageUrl}" />
+                  <TextBlock Classes="TitleSmall"
+                             Text="{Binding Title}"
+                             TextAlignment="Center"
+                             TextTrimming="CharacterEllipsis"
+                             MaxLines="1" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <!-- Albums -->
+      <StackPanel Spacing="10" IsVisible="{Binding HasAlbums}">
+        <TextBlock Classes="TitleLarge" Text="Albums" />
+        <ItemsControl ItemsSource="{Binding Albums}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:MediaCardVm">
+              <Button Classes="MediaCardButton" Width="172" Click="OnCardClick">
+                <StackPanel Spacing="8">
+                  <controls:AsyncArtworkImage Width="152"
+                                              Height="152"
+                                              DecodeWidth="256"
+                                              ArtworkCornerRadius="{Binding CornerRadius}"
+                                              ImageUrl="{Binding ImageUrl}" />
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="TitleSmall" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                    <TextBlock Classes="BodySmall" Text="{Binding Subtitle}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                  </StackPanel>
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <!-- Tracks -->
+      <StackPanel Spacing="10" IsVisible="{Binding HasTracks}">
+        <TextBlock Classes="TitleLarge" Text="Tracks" />
+        <ItemsControl ItemsSource="{Binding Tracks}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:TrackRowVm">
+              <Border Classes="TrackRow">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="12">
+                  <controls:AsyncArtworkImage Grid.Column="0" Width="44" Height="44" DecodeWidth="96" ArtworkCornerRadius="10" ImageUrl="{Binding ImageUrl}" />
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Classes="BodyLarge" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                    <TextBlock Classes="BodySmall" Text="{Binding ArtistName}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Classes="BodySmall" Text="{Binding DurationText}" Foreground="{DynamicResource OnSurfaceVariant}" VerticalAlignment="Center" Margin="8,0" />
+                  <Button Grid.Column="3" Classes="TransportIcon" Click="OnPlayTrackClick" ToolTip.Tip="Play now" AutomationProperties.Name="Play track">
+                    <PathIcon Data="{DynamicResource IconPlay}" Width="18" Height="18" />
+                  </Button>
+                  <Button Grid.Column="4" Classes="TransportIcon" Click="OnAddQueueClick" ToolTip.Tip="Add to queue" AutomationProperties.Name="Add to queue">
+                    <PathIcon Data="{DynamicResource IconQueueAdd}" Width="18" Height="18" />
+                  </Button>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <!-- Playlists -->
+      <StackPanel Spacing="10" IsVisible="{Binding HasPlaylists}">
+        <TextBlock Classes="TitleLarge" Text="Playlists" />
+        <ItemsControl ItemsSource="{Binding Playlists}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:MediaCardVm">
+              <Button Classes="MediaCardButton" Width="172" Click="OnCardClick">
+                <StackPanel Spacing="8">
+                  <controls:AsyncArtworkImage Width="152" Height="152" DecodeWidth="256" ArtworkCornerRadius="{Binding CornerRadius}" ImageUrl="{Binding ImageUrl}" />
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="TitleSmall" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                    <TextBlock Classes="BodySmall" Text="{Binding Subtitle}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                  </StackPanel>
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

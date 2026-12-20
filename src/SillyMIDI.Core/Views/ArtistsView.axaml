@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SillyMIDI.ViewModels"
+             xmlns:controls="using:SillyMIDI.Controls"
+             xmlns:theme="using:CCSWE.Avalonia.Material"
+             x:Class="SillyMIDI.Views.ArtistsView"
+             x:DataType="vm:ArtistsViewModel">
+  <ScrollViewer Padding="24,16,24,24">
+    <StackPanel Spacing="20">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+        <TextBlock Grid.Column="0" Classes="HeadlineMedium" Text="Artists" VerticalAlignment="Center" />
+        <CheckBox Grid.Column="1" Content="Favorites" IsChecked="{Binding FavoritesOnly}" VerticalAlignment="Center" />
+        <Button Grid.Column="2" Classes="Icon" Command="{Binding ReloadCommand}" ToolTip.Tip="Refresh" AutomationProperties.Name="Refresh artists">
+          <PathIcon Data="{DynamicResource IconRefresh}" Width="20" Height="20" />
+        </Button>
+      </Grid>
+
+      <StackPanel IsVisible="{Binding IsLoading}" Spacing="10" HorizontalAlignment="Center" Margin="0,48">
+        <theme:CircularProgressIndicator IsIndeterminate="True" Width="36" Height="36" />
+        <TextBlock Classes="BodyMedium" Text="Loading artists..." Foreground="{DynamicResource OnSurfaceVariant}" />
+      </StackPanel>
+
+      <Border IsVisible="{Binding HasError}" CornerRadius="16" Padding="18" Background="{DynamicResource ErrorContainer}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <TextBlock Grid.Column="0" Classes="BodyMedium" Text="{Binding ErrorMessage}" Foreground="{DynamicResource OnErrorContainer}" VerticalAlignment="Center" TextWrapping="Wrap" />
+          <Button Grid.Column="1" Classes="FilledTonal" Content="Retry" Command="{Binding ReloadCommand}" />
+        </Grid>
+      </Border>
+
+      <StackPanel IsVisible="{Binding IsEmpty}" Spacing="8" HorizontalAlignment="Center" Margin="0,48">
+        <PathIcon Data="{DynamicResource IconArtist}" Width="40" Height="40" Foreground="{DynamicResource OnSurfaceVariant}" Opacity="0.6" />
+        <TextBlock Classes="TitleMedium" Text="No artists found" HorizontalAlignment="Center" />
+      </StackPanel>
+
+      <ItemsControl ItemsSource="{Binding Artists}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:MediaCardVm">
+            <Button Classes="MediaCardButton" Width="168" Click="OnArtistClick">
+              <StackPanel Spacing="10" HorizontalAlignment="Center">
+                <controls:AsyncArtworkImage Width="144" Height="144" DecodeWidth="240" ArtworkCornerRadius="999" ImageUrl="{Binding ImageUrl}" />
+                <TextBlock Classes="TitleSmall" Text="{Binding Title}" TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1" />
+              </StackPanel>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <Button Classes="FilledTonal"
+              Content="Load more"
+              Command="{Binding LoadMoreCommand}"
+              IsVisible="{Binding CanLoadMore}"
+              IsEnabled="{Binding !IsLoadingMore}"
+              HorizontalAlignment="Center" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -1,0 +1,32 @@
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using SillyMIDI.ViewModels;
+
+namespace SillyMIDI.Views;
+
+public partial class PlaybackBarView : UserControl
+{
+    public PlaybackBarView()
+    {
+        InitializeComponent();
+    }
+
+    private void OnPlayerRowClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is PlaybackBarViewModel vm &&
+            sender is Button { DataContext: PlayerItemVm player })
+        {
+            _ = vm.SelectPlayerCommand.ExecuteAsync(player);
+            PlayerPickerButton.Flyout?.Hide();
+        }
+    }
+
+    private void OnPlayerPowerClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is PlaybackBarViewModel vm &&
+            sender is Button { DataContext: PlayerItemVm player })
+        {
+            _ = vm.TogglePlayerPowerCommand.ExecuteAsync(player);
+        }
+    }
+}

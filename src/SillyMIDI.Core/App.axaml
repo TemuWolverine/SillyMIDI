@@ -1,0 +1,10 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:theme="using:CCSWE.Avalonia.Material"
+             x:Class="SillyMIDI.App"
+             RequestedThemeVariant="Default">
+  <Application.Styles>
+    <theme:MaterialTheme />
+    <StyleInclude Source="avares://SillyMIDI.Core/Styles/Material3Expressive.axaml" />
+  </Application.Styles>
+</Application>
