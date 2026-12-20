@@ -20,7 +20,13 @@ public sealed class DynamicColorService : IDynamicColorService
             return;
         }
 
-        var seed = ExtractSeedColor(imageBytes);
+        var colorSet = ArtworkColorService.ExtractDominantColors(imageBytes);
+        ApplyFromColorSet(colorSet);
+    }
+
+    public void ApplyFromColorSet(ArtworkColorSet? colorSet)
+    {
+        var seed = SelectVibrantSeed(colorSet);
         if (seed is null)
         {
             Clear();
@@ -28,6 +34,30 @@ public sealed class DynamicColorService : IDynamicColorService
         }
 
         ApplySeedColor(seed.Value);
+    }
+
+    public static Color? SelectVibrantSeed(ArtworkColorSet? colorSet)
+    {
+        if (colorSet is null || colorSet.IsEmpty)
+        {
+            return null;
+        }
+
+        foreach (var color in colorSet.DominantColors)
+        {
+            if (IsVibrantEnough(color))
+            {
+                return color;
+            }
+        }
+
+        return IsVibrantEnough(colorSet.Average) ? colorSet.Average : null;
+    }
+
+    private static bool IsVibrantEnough(Color color)
+    {
+        RgbToHsl(color.R, color.G, color.B, out _, out var s, out var l);
+        return l is >= 0.14 and <= 0.86 && s >= 0.16;
     }
 
     public void ApplySeedColor(Color seed)

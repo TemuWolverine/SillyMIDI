@@ -1,0 +1,398 @@
+using System.Globalization;
+using Avalonia.Media;
+using SkiaSharp;
+
+namespace SillyMIDI.Services;
+
+public static class DominantColorExtractor
+{
+    public const int DefaultSampleSize = 256;
+    public const double DefaultMinContrastRatio = 4.5;
+    public const int DefaultColorSimilarityThreshold = 1;
+    public const double DefaultDarkenFactor = 0.6;
+
+    public static ArtworkColorSet? ExtractFromImageBytes(
+        byte[]? imageBytes,
+        int sampleSize = DefaultSampleSize,
+        double minContrastRatio = DefaultMinContrastRatio,
+        int colorSimilarityThreshold = DefaultColorSimilarityThreshold,
+        int maxColors = 3)
+    {
+        if (sampleSize <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(sampleSize), "Sample size must be greater than zero.");
+        }
+
+        if (double.IsNaN(minContrastRatio) || minContrastRatio < 1.0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(minContrastRatio), "Minimum contrast ratio must be at least 1.0.");
+        }
+
+        if (colorSimilarityThreshold < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(colorSimilarityThreshold), "Color similarity threshold must be non-negative.");
+        }
+
+        if (imageBytes is null || imageBytes.Length == 0)
+        {
+            return null;
+        }
+
+        if (maxColors <= 0)
+        {
+            return ArtworkColorSet.Empty;
+        }
+
+        try
+        {
+            using var skBitmap = SKBitmap.Decode(imageBytes);
+            if (skBitmap is null || skBitmap.Width <= 0 || skBitmap.Height <= 0)
+            {
+                return null;
+            }
+
+            return ExtractFromSkBitmap(skBitmap, sampleSize, minContrastRatio, colorSimilarityThreshold, maxColors);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static ArtworkColorSet? ExtractFromSkBitmap(
+        SKBitmap bitmap,
+        int sampleSize = DefaultSampleSize,
+        double minContrastRatio = DefaultMinContrastRatio,
+        int colorSimilarityThreshold = DefaultColorSimilarityThreshold,
+        int maxColors = 3)
+    {
+        ArgumentNullException.ThrowIfNull(bitmap);
+
+        if (sampleSize <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(sampleSize), "Sample size must be greater than zero.");
+        }
+
+        if (double.IsNaN(minContrastRatio) || minContrastRatio < 1.0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(minContrastRatio), "Minimum contrast ratio must be at least 1.0.");
+        }
+
+        if (colorSimilarityThreshold < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(colorSimilarityThreshold), "Color similarity threshold must be non-negative.");
+        }
+
+        if (maxColors <= 0)
+        {
+            return ArtworkColorSet.Empty;
+        }
+
+        var width = bitmap.Width;
+        var height = bitmap.Height;
+        if (width <= 0 || height <= 0)
+        {
+            return null;
+        }
+
+        var colorBuckets = new Dictionary<int, int>();
+
+        // Sample every nth pixel to improve performance on large images.
+        var sampleStep = Math.Max(1, (int)Math.Sqrt((double)(width * height) / sampleSize));
+
+        double totalR = 0;
+        double totalG = 0;
+        double totalB = 0;
+        var totalCount = 0;
+
+        for (var y = 0; y < height; y += sampleStep)
+        {
+            for (var x = 0; x < width; x += sampleStep)
+            {
+                var pixel = bitmap.GetPixel(x, y);
+
+                // Skip mostly transparent pixels.
+                if (pixel.Alpha < 128)
+                {
+                    continue;
+                }
+
+                totalR += pixel.Red;
+                totalG += pixel.Green;
+                totalB += pixel.Blue;
+                totalCount++;
+
+                // Quantize color to reduce color space (3 bits per channel).
+                var quantized = QuantizeColor(pixel.Red, pixel.Green, pixel.Blue);
+
+                if (colorBuckets.TryGetValue(quantized, out var value))
+                {
+                    colorBuckets[quantized] = value + 1;
+                }
+                else
+                {
+                    colorBuckets[quantized] = 1;
+                }
+            }
+        }
+
+        if (totalCount == 0 || colorBuckets.Count == 0)
+        {
+            return null;
+        }
+
+        // Merge similar colors (fuzzy logic).
+        colorBuckets = MergeSimilarColors(colorBuckets, colorSimilarityThreshold);
+
+        var sortedColors = colorBuckets
+            .OrderByDescending(x => x.Value)
+            .Select(x => UnquantizeColor(x.Key))
+            .ToList();
+
+        var requiredCount = Math.Min(maxColors, sortedColors.Count);
+
+        // Prefer colors with sufficient contrast for white text.
+        var topColors = sortedColors
+            .Where(color => HasSufficientContrastWithWhite(color, minContrastRatio))
+            .Take(maxColors)
+            .ToList();
+
+        // If we don't have enough colors with good contrast, darken the original colors.
+        if (topColors.Count < requiredCount)
+        {
+            topColors = sortedColors
+                .Take(maxColors)
+                .Select(color => DarkenColor(color, DefaultDarkenFactor))
+                .ToList();
+        }
+
+        var primary = topColors[0];
+        var secondary = topColors.Count > 1 ? topColors[1] : primary;
+        var tertiary = topColors.Count > 2 ? topColors[2] : secondary;
+        var average = Color.FromRgb(
+            (byte)Math.Clamp(Math.Round(totalR / totalCount), 0, 255),
+            (byte)Math.Clamp(Math.Round(totalG / totalCount), 0, 255),
+            (byte)Math.Clamp(Math.Round(totalB / totalCount), 0, 255));
+        var accent = GetTriadColor(tertiary);
+
+        return new ArtworkColorSet(primary, secondary, tertiary, average, topColors, accent);
+    }
+
+    public static Color FromHex(string hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex))
+        {
+            throw new ArgumentException("Hex string cannot be null or empty.", nameof(hex));
+        }
+
+        hex = hex.StartsWith('#') ? hex[1..] : hex;
+
+        if (hex.Length != 6 && hex.Length != 8)
+        {
+            throw new ArgumentException("Hex string must be 6 or 8 characters long (RRGGBB or AARRGGBB).", nameof(hex));
+        }
+
+        if (!uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var value))
+        {
+            throw new ArgumentException("Invalid hex color format.", nameof(hex));
+        }
+
+        if (hex.Length == 6)
+        {
+            var r = (byte)((value >> 16) & 0xFF);
+            var g = (byte)((value >> 8) & 0xFF);
+            var b = (byte)(value & 0xFF);
+            return Color.FromArgb(255, r, g, b);
+        }
+        else
+        {
+            var a = (byte)((value >> 24) & 0xFF);
+            var r = (byte)((value >> 16) & 0xFF);
+            var g = (byte)((value >> 8) & 0xFF);
+            var b = (byte)(value & 0xFF);
+            return Color.FromArgb(a, r, g, b);
+        }
+    }
+
+    public static Color GetTriadColor(Color baseColor)
+    {
+        RgbToHsv(baseColor, out var h, out var s, out var v);
+        h = (h + 120.0) % 360.0;
+        return HsvToRgb(h, s, v, baseColor.A);
+    }
+
+    public static double GetRelativeLuminance(Color color)
+    {
+        var r = color.R / 255.0;
+        var g = color.G / 255.0;
+        var b = color.B / 255.0;
+
+        r = r <= 0.03928 ? r / 12.92 : Math.Pow((r + 0.055) / 1.055, 2.4);
+        g = g <= 0.03928 ? g / 12.92 : Math.Pow((g + 0.055) / 1.055, 2.4);
+        b = b <= 0.03928 ? b / 12.92 : Math.Pow((b + 0.055) / 1.055, 2.4);
+
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+
+    public static bool HasSufficientContrastWithWhite(Color color, double minContrastRatio = DefaultMinContrastRatio)
+    {
+        var colorLuminance = GetRelativeLuminance(color);
+        const double whiteLuminance = 1.0;
+
+        var contrastRatio = (whiteLuminance + 0.05) / (colorLuminance + 0.05);
+        return contrastRatio >= minContrastRatio;
+    }
+
+    public static Color DarkenColor(Color color, double factor = DefaultDarkenFactor) => new(
+        color.A,
+        (byte)(color.R * factor),
+        (byte)(color.G * factor),
+        (byte)(color.B * factor));
+
+    private static Dictionary<int, int> MergeSimilarColors(Dictionary<int, int> colorBuckets, int threshold)
+    {
+        var merged = new Dictionary<int, int>(colorBuckets);
+        var toRemove = new HashSet<int>();
+
+        var sortedByCount = merged.OrderByDescending(x => x.Value).ToList();
+
+        foreach (var kvp in sortedByCount)
+        {
+            if (toRemove.Contains(kvp.Key))
+            {
+                continue;
+            }
+
+            var mainColor = UnquantizeColor(kvp.Key);
+
+            foreach (var otherKvp in sortedByCount)
+            {
+                if (toRemove.Contains(otherKvp.Key) || otherKvp.Key == kvp.Key)
+                {
+                    continue;
+                }
+
+                var otherColor = UnquantizeColor(otherKvp.Key);
+                var distance = CalculateColorDistance(mainColor, otherColor);
+
+                if (distance <= threshold)
+                {
+                    merged[kvp.Key] += otherKvp.Value;
+                    toRemove.Add(otherKvp.Key);
+                }
+            }
+        }
+
+        foreach (var key in toRemove)
+        {
+            merged.Remove(key);
+        }
+
+        return merged;
+    }
+
+    private static int CalculateColorDistance(Color color1, Color color2)
+    {
+        var rDiff = color1.R - color2.R;
+        var gDiff = color1.G - color2.G;
+        var bDiff = color1.B - color2.B;
+
+        return (int)Math.Sqrt(rDiff * rDiff + gDiff * gDiff + bDiff * bDiff);
+    }
+
+    private static int QuantizeColor(byte r, byte g, byte b)
+    {
+        var qr = (r >> 5) & 0x07;
+        var qg = (g >> 5) & 0x07;
+        var qb = (b >> 5) & 0x07;
+        return (qr << 6) | (qg << 3) | qb;
+    }
+
+    private static Color UnquantizeColor(int quantized)
+    {
+        var qr = (quantized >> 6) & 0x07;
+        var qg = (quantized >> 3) & 0x07;
+        var qb = quantized & 0x07;
+
+        var r = (byte)((qr << 5) | (qr << 2) | (qr >> 1));
+        var g = (byte)((qg << 5) | (qg << 2) | (qg >> 1));
+        var b = (byte)((qb << 5) | (qb << 2) | (qb >> 1));
+
+        return new Color(255, r, g, b);
+    }
+
+    private static void RgbToHsv(Color color, out double h, out double s, out double v)
+    {
+        var r = color.R / 255.0;
+        var g = color.G / 255.0;
+        var b = color.B / 255.0;
+
+        var max = Math.Max(r, Math.Max(g, b));
+        var min = Math.Min(r, Math.Min(g, b));
+        v = max;
+
+        var delta = max - min;
+        s = max == 0 ? 0 : delta / max;
+
+        if (delta == 0)
+        {
+            h = 0;
+        }
+        else if (max == r)
+        {
+            h = 60.0 * (((g - b) / delta) % 6.0);
+        }
+        else if (max == g)
+        {
+            h = 60.0 * (((b - r) / delta) + 2.0);
+        }
+        else
+        {
+            h = 60.0 * (((r - g) / delta) + 4.0);
+        }
+
+        if (h < 0)
+        {
+            h += 360.0;
+        }
+    }
+
+    private static Color HsvToRgb(double h, double s, double v, byte alpha)
+    {
+        var c = v * s;
+        var x = c * (1.0 - Math.Abs((h / 60.0) % 2.0 - 1.0));
+        var m = v - c;
+
+        double r1, g1, b1;
+        if (h < 60.0)
+        {
+            r1 = c; g1 = x; b1 = 0;
+        }
+        else if (h < 120.0)
+        {
+            r1 = x; g1 = c; b1 = 0;
+        }
+        else if (h < 180.0)
+        {
+            r1 = 0; g1 = c; b1 = x;
+        }
+        else if (h < 240.0)
+        {
+            r1 = 0; g1 = x; b1 = c;
+        }
+        else if (h < 300.0)
+        {
+            r1 = x; g1 = 0; b1 = c;
+        }
+        else
+        {
+            r1 = c; g1 = 0; b1 = x;
+        }
+
+        var r = (byte)Math.Clamp(Math.Round((r1 + m) * 255.0), 0, 255);
+        var g = (byte)Math.Clamp(Math.Round((g1 + m) * 255.0), 0, 255);
+        var b = (byte)Math.Clamp(Math.Round((b1 + m) * 255.0), 0, 255);
+
+        return Color.FromArgb(alpha, r, g, b);
+    }
+}
