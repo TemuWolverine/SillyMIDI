@@ -12,6 +12,7 @@ public interface IMusicAssistantService
     event Action<Player>? PlayerUpdated;
     event Action<string>? PlayerRemoved;
     event Action<PlayerQueue>? QueueUpdated;
+    event Action<string>? QueueItemsUpdated;
     event Action<QueueTimeUpdatedEvent>? QueueTimeUpdated;
 
     Task<AuthResult> LoginWithCredentialsAsync(string serverUrl, string username, string password, CancellationToken cancellationToken = default);
@@ -21,6 +22,8 @@ public interface IMusicAssistantService
     // Players & Queues
     Task<IReadOnlyList<Player>> GetPlayersAsync();
     Task<PlayerQueue?> GetActiveQueueAsync(string playerId);
+    Task<IReadOnlyList<QueuedItem>> GetQueueItemsAsync(string queueId, int limit = 200, int offset = 0);
+    Task PlayQueueItemAsync(string queueId, string indexOrItemId);
     Task PlayMediaAsync(string queueId, MediaItemBase item, PlayMode mode = PlayMode.Play, bool radioMode = false);
     Task PlayPauseAsync(string playerId);
     Task NextAsync(string playerId);
@@ -48,6 +51,8 @@ public interface IMusicAssistantService
     Task<IReadOnlyList<Item>> GetTracksAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name);
     Task<IReadOnlyList<Playlist>> GetPlaylistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false);
     Task<IReadOnlyList<Item>> GetPlaylistTracksAsync(string playlistId, string provider);
+    Task<Track?> GetTrackAsync(string itemId, string providerInstanceIdOrDomain);
+    Task<TrackLyricsResult?> GetTrackLyricsAsync(Track track, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<double>?> GetWaveformAsync(string itemId, string providerInstanceIdOrDomain, CancellationToken cancellationToken = default);
     Task ToggleFavoriteAsync(MediaItemBase item);
 }

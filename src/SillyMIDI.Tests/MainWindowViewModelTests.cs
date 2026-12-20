@@ -1,3 +1,4 @@
+using Avalonia.Media;
 using SillyMIDI.Configuration;
 using SillyMIDI.Logging;
 using SillyMIDI.Platform;
@@ -133,6 +134,65 @@ public sealed class MainWindowViewModelTests
                 vm.SelectedNavIndex = 2;
                 Assert.False(vm.IsSettingsSelected);
                 Assert.IsType<ArtistsViewModel>(vm.CurrentPage);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ShowArtworkGradient_TracksArtworkColorsAndDynamicColorSetting()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"sillymidi-test-{Guid.NewGuid()}");
+        var tempPath = Path.Combine(tempDir, "config.json");
+        try
+        {
+            var updates = new FakeUpdateService();
+            var (vm, cfg, art, pb) = CreateShell(tempPath, updates);
+            using (vm)
+            using (cfg)
+            using (art)
+            using (pb)
+            {
+                Assert.False(vm.ShowArtworkGradient);
+
+                var setA = new ArtworkColorSet(
+                    Color.FromRgb(200, 40, 60),
+                    Color.FromRgb(120, 30, 80),
+                    Color.FromRgb(40, 20, 60),
+                    Color.FromRgb(120, 30, 66),
+                    [Color.FromRgb(200, 40, 60), Color.FromRgb(120, 30, 80), Color.FromRgb(40, 20, 60)]);
+
+                var setB = new ArtworkColorSet(
+                    Color.FromRgb(20, 140, 200),
+                    Color.FromRgb(15, 90, 150),
+                    Color.FromRgb(10, 45, 90),
+                    Color.FromRgb(15, 92, 147),
+                    [Color.FromRgb(20, 140, 200), Color.FromRgb(15, 90, 150), Color.FromRgb(10, 45, 90)]);
+
+                vm.ArtworkColors.ApplyColorSet(setA);
+                Assert.True(vm.ShowArtworkGradient);
+                Assert.True(vm.ArtworkColors.IsSlotAActive);
+                Assert.False(vm.ArtworkColors.IsSlotBActive);
+
+                vm.ArtworkColors.ApplyColorSet(setB);
+                Assert.True(vm.ShowArtworkGradient);
+                Assert.True(vm.ArtworkColors.IsSlotBActive);
+                Assert.False(vm.ArtworkColors.IsSlotAActive);
+
+                await cfg.UpdateAsync(c => c.DynamicColorEnabled = false);
+                Assert.False(vm.ShowArtworkGradient);
+
+                await cfg.UpdateAsync(c => c.DynamicColorEnabled = true);
+                Assert.True(vm.ShowArtworkGradient);
+
+                vm.ArtworkColors.Clear();
+                Assert.False(vm.ShowArtworkGradient);
             }
         }
         finally

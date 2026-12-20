@@ -22,6 +22,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="SillyMIDI.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\SillyMIDI.MusicAssistant\src\SillyMIDI.MusicAssistant\SillyMIDI.MusicAssistant.csproj" />
   </ItemGroup>
 

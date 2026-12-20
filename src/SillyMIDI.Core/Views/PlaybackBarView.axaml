@@ -9,26 +9,34 @@
           MinHeight="84">
     <Grid ColumnDefinitions="*,1.4*,*" ColumnSpacing="16">
 
-      <!-- Left: Now Playing Info -->
-      <Grid Grid.Column="0" ColumnDefinitions="Auto,*" ColumnSpacing="12" VerticalAlignment="Center">
-        <controls:AsyncArtworkImage Grid.Column="0"
-                                    Width="56"
-                                    Height="56"
-                                    DecodeWidth="128"
-                                    ArtworkCornerRadius="12"
-                                    ImageUrl="{Binding ArtworkUrl}" />
-        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-          <TextBlock Classes="TitleSmall"
-                     Text="{Binding TrackTitle}"
-                     TextTrimming="CharacterEllipsis"
-                     MaxLines="1" />
-          <TextBlock Classes="BodySmall"
-                     Text="{Binding TrackSubtitle}"
-                     Foreground="{DynamicResource OnSurfaceVariant}"
-                     TextTrimming="CharacterEllipsis"
-                     MaxLines="1" />
-        </StackPanel>
-      </Grid>
+      <!-- Left: Now Playing Info (click to open Now Playing page) -->
+      <Button Grid.Column="0"
+              Classes="NowPlayingTrigger"
+              Command="{Binding OpenNowPlayingCommand}"
+              HorizontalAlignment="Stretch"
+              VerticalAlignment="Center"
+              ToolTip.Tip="Open Now Playing"
+              AutomationProperties.Name="Open Now Playing">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" VerticalAlignment="Center">
+          <controls:AsyncArtworkImage Grid.Column="0"
+                                      Width="56"
+                                      Height="56"
+                                      DecodeWidth="128"
+                                      ArtworkCornerRadius="12"
+                                      ImageUrl="{Binding ArtworkUrl}" />
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+            <TextBlock Classes="TitleSmall"
+                       Text="{Binding TrackTitle}"
+                       TextTrimming="CharacterEllipsis"
+                       MaxLines="1" />
+            <TextBlock Classes="BodySmall"
+                       Text="{Binding TrackSubtitle}"
+                       Foreground="{DynamicResource OnSurfaceVariant}"
+                       TextTrimming="CharacterEllipsis"
+                       MaxLines="1" />
+          </StackPanel>
+        </Grid>
+      </Button>
 
       <!-- Center: Transport Controls + Progress Slider -->
       <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Stretch">

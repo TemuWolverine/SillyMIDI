@@ -1,3 +1,6 @@
+using System.ComponentModel;
+using Avalonia;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -18,6 +21,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly INavigationService _navigation;
     private readonly ILibraryPageFactory _libraryPageFactory;
     private readonly ILogger<MainWindowViewModel> _logger;
+    private readonly bool _ownsNowPlaying;
 
     private bool _updateBannerDismissed;
     private HomeViewModel? _homeViewModel;
@@ -39,7 +43,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         SettingsViewModel settings,
         ILibraryPageFactory libraryPageFactory,
         ILogger<MainWindowViewModel>? logger = null,
-        IArtworkColorService? artworkColors = null)
+        IArtworkColorService? artworkColors = null,
+        NowPlayingViewModel? nowPlaying = null)
     {
         ArgumentNullException.ThrowIfNull(configService);
         ArgumentNullException.ThrowIfNull(service);
@@ -65,16 +70,31 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         PlaybackBar = playbackBar;
         Settings = settings;
         ArtworkColors = artworkColors ?? playbackBar.ArtworkColors;
+        if (nowPlaying is not null)
+        {
+            NowPlaying = nowPlaying;
+            _ownsNowPlaying = false;
+        }
+        else
+        {
+            NowPlaying = new NowPlayingViewModel(service, playbackBar, navigation);
+            _ownsNowPlaying = true;
+        }
 
         Login.Authenticated += OnAuthenticated;
         Settings.SignOutRequested += OnSignOutRequested;
         Settings.UpdateStateChanged += OnUpdateStateChanged;
+        PlaybackBar.NowPlayingRequested += OnNowPlayingRequested;
         _navigation.StateChanged += OnNavigationStateChanged;
+        ArtworkColors.PropertyChanged += OnArtworkColorsPropertyChanged;
+        _configService.ConfigChanged += OnConfigChanged;
+        UpdateShowArtworkGradient();
     }
 
     public LoginViewModel Login { get; }
     public PlaybackBarViewModel PlaybackBar { get; }
     public SettingsViewModel Settings { get; }
+    public NowPlayingViewModel NowPlaying { get; }
     public IArtworkColorService ArtworkColors { get; }
 
     [ObservableProperty]
@@ -107,6 +127,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _updateBannerText = string.Empty;
 
+    [ObservableProperty]
+    private bool _showArtworkGradient;
+
     partial void OnSelectedNavIndexChanged(int value)
     {
         if (!IsAuthenticated || value < 0)
@@ -125,6 +148,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             var config = await _configService.LoadAsync();
             Settings.SyncFromConfig(config);
             _themeService.ApplyTheme(config.ThemeMode);
+            UpdateShowArtworkGradient();
             Login.ServerUrl = config.ServerUrl ?? string.Empty;
             _logger.LogInformation("Loaded app configuration (theme: {ThemeMode}, autoUpdate: {AutoUpdate}, fileLogging: {LoggingEnabled}, logLevel: {LogLevel}).",
                 config.ThemeMode, config.AutoCheckForUpdates, config.LoggingEnabled, config.FileLogLevel);
@@ -233,6 +257,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ShowUpdateBanner = false;
     }
 
+    private void OnNowPlayingRequested()
+    {
+        if (!IsAuthenticated || _navigation.CurrentPage == NowPlaying)
+        {
+            return;
+        }
+
+        SelectedNavIndex = -1;
+        IsSettingsSelected = false;
+        _navigation.Push(NowPlaying);
+    }
+
     private void OnNavigationStateChanged()
     {
         CurrentPage = _navigation.CurrentPage;
@@ -282,11 +318,44 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Login.ErrorMessage = null;
     }
 
+    private void OnArtworkColorsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(IArtworkColorService.HasColors))
+        {
+            UpdateShowArtworkGradient();
+        }
+    }
+
+    private void OnConfigChanged(AppConfig config)
+    {
+        UpdateShowArtworkGradient();
+    }
+
+    private void UpdateShowArtworkGradient()
+    {
+        var shouldShow = ArtworkColors.HasColors && _configService.Current.DynamicColorEnabled;
+        if (Application.Current is not null && !Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() =>
+                ShowArtworkGradient = ArtworkColors.HasColors && _configService.Current.DynamicColorEnabled);
+            return;
+        }
+
+        ShowArtworkGradient = shouldShow;
+    }
+
     public void Dispose()
     {
         Login.Authenticated -= OnAuthenticated;
         Settings.SignOutRequested -= OnSignOutRequested;
         Settings.UpdateStateChanged -= OnUpdateStateChanged;
+        PlaybackBar.NowPlayingRequested -= OnNowPlayingRequested;
         _navigation.StateChanged -= OnNavigationStateChanged;
+        ArtworkColors.PropertyChanged -= OnArtworkColorsPropertyChanged;
+        _configService.ConfigChanged -= OnConfigChanged;
+        if (_ownsNowPlaying)
+        {
+            NowPlaying.Dispose();
+        }
     }
 }

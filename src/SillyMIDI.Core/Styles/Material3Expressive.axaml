@@ -2,7 +2,17 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <Styles.Resources>
-    <!-- Crisp Material Symbols (Outlined, 24x24 viewBox) for music & navigation -->
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <x:Double x:Key="ArtworkBackdropActiveOpacity">0.85</x:Double>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+          <x:Double x:Key="ArtworkBackdropActiveOpacity">0.20</x:Double>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+
+      <!-- Crisp Material Symbols (Outlined, 24x24 viewBox) for music & navigation -->
     <StreamGeometry x:Key="IconHome">M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z</StreamGeometry>
     <StreamGeometry x:Key="IconSearch">M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z</StreamGeometry>
     <StreamGeometry x:Key="IconArtist">M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z</StreamGeometry>
@@ -34,7 +44,9 @@
     <StreamGeometry x:Key="IconRefresh">M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z</StreamGeometry>
     <StreamGeometry x:Key="IconSettings">M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.04 7.04 0 0 0-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z</StreamGeometry>
     <StreamGeometry x:Key="IconUpdate">M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14zm-1-6h-3V8h-2v5H8l4 4 4-4z</StreamGeometry>
-    <StreamGeometry x:Key="IconCheckCircle">M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z</StreamGeometry>
+      <StreamGeometry x:Key="IconCheckCircle">M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z</StreamGeometry>
+      <StreamGeometry x:Key="IconLyrics">M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-4 11h-2.5v2.5c0 1.38-1.12 2.5-2.5 2.5S8.5 16.88 8.5 15.5 9.62 13 11 13c.57 0 1.08.19 1.5.51V7h4v2h-2.5v4z</StreamGeometry>
+      <StreamGeometry x:Key="IconQueueList">M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z</StreamGeometry>
 
     <!-- Expressive shape tokens -->
     <CornerRadius x:Key="M3EShellRadius">24</CornerRadius>
@@ -42,7 +54,8 @@
     <CornerRadius x:Key="M3EArtworkRadius">14</CornerRadius>
     <CornerRadius x:Key="M3EPillRadius">999</CornerRadius>
     <CornerRadius x:Key="M3EPlaySquircle">14</CornerRadius>
-    <CornerRadius x:Key="M3EPlayPill">24</CornerRadius>
+      <CornerRadius x:Key="M3EPlayPill">24</CornerRadius>
+    </ResourceDictionary>
   </Styles.Resources>
 
   <!-- Expressive Play/Pause button: pill when paused, morphs to squircle when playing -->
@@ -166,6 +179,66 @@
   <Style Selector="Button.ThemeSegment.Selected:pointerover">
     <Setter Property="Background" Value="{DynamicResource PrimaryContainer}" />
     <Setter Property="Foreground" Value="{DynamicResource OnPrimaryContainer}" />
+  </Style>
+
+  <!-- Subtle click trigger around Now Playing track info in PlaybackBar -->
+  <Style Selector="Button.NowPlayingTrigger">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="6" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.NowPlayingTrigger:pointerover">
+    <Setter Property="Background" Value="{DynamicResource SurfaceContainerHigh}" />
+  </Style>
+  <Style Selector="Button.NowPlayingTrigger:pressed">
+    <Setter Property="Background" Value="{DynamicResource SurfaceContainerHighest}" />
+  </Style>
+
+  <!-- Synced / plain lyric row -->
+  <Style Selector="Border.LyricLineRow">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="14,8" />
+    <Setter Property="Opacity" Value="0.68" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.2" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Border.LyricLineRow.Past">
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
+  <Style Selector="Border.LyricLineRow.Active">
+    <Setter Property="Background" Value="{DynamicResource PrimaryContainer}" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Border.LyricLineRow.Active TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource OnPrimaryContainer}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <!-- Queue row highlight -->
+  <Style Selector="Border.QueueTrackRow">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="10,6" />
+  </Style>
+  <Style Selector="Border.QueueTrackRow:pointerover">
+    <Setter Property="Background" Value="{DynamicResource SurfaceContainerHigh}" />
+  </Style>
+  <Style Selector="Border.QueueTrackRow.Current">
+    <Setter Property="Background" Value="{DynamicResource PrimaryContainer}" />
+  </Style>
+  <Style Selector="Border.QueueTrackRow.Current TextBlock.QueueTitle">
+    <Setter Property="Foreground" Value="{DynamicResource OnPrimaryContainer}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.QueueTrackRow.Played">
+    <Setter Property="Opacity" Value="0.62" />
   </Style>
 
   <!-- Virtualized flat container ListBox (no selection chrome, full width rows) -->

@@ -1,0 +1,878 @@
+using System.ComponentModel;
+using Avalonia;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using SillyMIDI.MusicAssistant.Models;
+using SillyMIDI.Services;
+
+namespace SillyMIDI.ViewModels;
+
+public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
+{
+    private readonly IMusicAssistantService _service;
+    private readonly PlaybackBarViewModel _playbackBar;
+    private readonly INavigationService _nav;
+    private readonly ILogger<NowPlayingViewModel> _logger;
+
+    private IReadOnlyList<LyricLine> _parsedLines = [];
+    private Artist? _currentArtist;
+    private Album? _currentAlbum;
+    private Track? _currentFullTrack;
+    private string? _lastTrackKey;
+    private string? _lastQueueId;
+    private string? _loadedLyricsTrackKey;
+    private bool _isDisposed;
+    private int _queueLoadVersion;
+    private CancellationTokenSource? _trackFetchCts;
+    private CancellationTokenSource? _lyricsCts;
+
+    public NowPlayingViewModel(
+        IMusicAssistantService service,
+        PlaybackBarViewModel playbackBar,
+        INavigationService nav,
+        ILogger<NowPlayingViewModel>? logger = null)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        ArgumentNullException.ThrowIfNull(playbackBar);
+        ArgumentNullException.ThrowIfNull(nav);
+
+        _service = service;
+        _playbackBar = playbackBar;
+        _nav = nav;
+        _logger = logger ?? NullLogger<NowPlayingViewModel>.Instance;
+        Title = "Now Playing";
+
+        _playbackBar.PropertyChanged += OnPlaybackBarPropertyChanged;
+        _service.QueueItemsUpdated += OnQueueItemsUpdated;
+    }
+
+    public BulkObservableCollection<string> Genres { get; } = [];
+    public BulkObservableCollection<string> QualityTags { get; } = [];
+    public BulkObservableCollection<QueueTrackItemViewModel> QueueItems { get; } = [];
+    public BulkObservableCollection<LyricLineViewModel> LyricLines { get; } = [];
+
+    public event Action<int>? ActiveLyricIndexChanged;
+
+    [ObservableProperty]
+    private string _trackTitle = "Nothing playing";
+
+    [ObservableProperty]
+    private string _artistName = string.Empty;
+
+    [ObservableProperty]
+    private string _albumName = string.Empty;
+
+    [ObservableProperty]
+    private string _yearText = string.Empty;
+
+    [ObservableProperty]
+    private string _albumAndYearText = string.Empty;
+
+    [ObservableProperty]
+    private string? _largeArtworkUrl;
+
+    [ObservableProperty]
+    private bool _hasCurrentTrack;
+
+    [ObservableProperty]
+    private bool _hasArtist;
+
+    [ObservableProperty]
+    private bool _hasAlbumOrYear;
+
+    [ObservableProperty]
+    private bool _hasGenres;
+
+    [ObservableProperty]
+    private bool _hasQualityTags;
+
+    [ObservableProperty]
+    private bool _canOpenArtist;
+
+    [ObservableProperty]
+    private bool _canOpenAlbum;
+
+    [ObservableProperty]
+    private bool _showLyrics;
+
+    public bool ShowQueue => !ShowLyrics;
+
+    [ObservableProperty]
+    private bool _isLoadingQueue;
+
+    [ObservableProperty]
+    private bool _hasQueueItems;
+
+    [ObservableProperty]
+    private string _queueSummaryText = string.Empty;
+
+    [ObservableProperty]
+    private bool _isLoadingLyrics;
+
+    [ObservableProperty]
+    private bool _hasLyrics;
+
+    [ObservableProperty]
+    private bool _isSyncedLyrics;
+
+    [ObservableProperty]
+    private string _lyricsBadgeText = string.Empty;
+
+    [ObservableProperty]
+    private string _lyricsStatusMessage = "Select a playing track to view lyrics.";
+
+    [ObservableProperty]
+    private int _activeLyricIndex = -1;
+
+    partial void OnShowLyricsChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowQueue));
+        if (value)
+        {
+            EnsureLyricsLoaded();
+            UpdateActiveLyricHighlight(_playbackBar.ElapsedSeconds);
+        }
+    }
+
+    public override async Task InitializeAsync()
+    {
+        SyncFromPlaybackBar(forceReloadTrack: false);
+        await RefreshQueueAsync();
+        if (ShowLyrics)
+        {
+            EnsureLyricsLoaded();
+        }
+    }
+
+    [RelayCommand]
+    private void SelectQueueTab() => ShowLyrics = false;
+
+    [RelayCommand]
+    private void SelectLyricsTab() => ShowLyrics = true;
+
+    [RelayCommand]
+    private void OpenArtist()
+    {
+        if (_currentArtist is { ItemId.Length: > 0, Provider.Length: > 0 } artist)
+        {
+            _nav.OpenArtist(artist);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenAlbum()
+    {
+        if (_currentAlbum is { ItemId.Length: > 0, Provider.Length: > 0 } album)
+        {
+            _nav.OpenAlbum(album);
+        }
+    }
+
+    [RelayCommand]
+    private async Task RefreshQueueAsync()
+    {
+        var queueId = _playbackBar.ActiveQueueId;
+        var version = Interlocked.Increment(ref _queueLoadVersion);
+
+        if (string.IsNullOrWhiteSpace(queueId))
+        {
+            QueueItems.Clear();
+            HasQueueItems = false;
+            QueueSummaryText = string.Empty;
+            _lastQueueId = null;
+            return;
+        }
+
+        _lastQueueId = queueId;
+        IsLoadingQueue = true;
+        try
+        {
+            var serverUrl = _service.CurrentServerUrl;
+            var items = await _service.GetQueueItemsAsync(queueId);
+
+            if (_isDisposed || version != Volatile.Read(ref _queueLoadVersion))
+            {
+                return;
+            }
+
+            var vms = new List<QueueTrackItemViewModel>(items.Count);
+            for (var i = 0; i < items.Count; i++)
+            {
+                vms.Add(new QueueTrackItemViewModel(items[i], i, serverUrl));
+            }
+
+            DispatchToUi(() =>
+            {
+                if (_isDisposed || version != Volatile.Read(ref _queueLoadVersion))
+                {
+                    return;
+                }
+
+                QueueItems.ReplaceAll(vms);
+                HasQueueItems = QueueItems.Count > 0;
+                QueueSummaryText = QueueItems.Count == 1 ? "1 track in queue" : $"{QueueItems.Count} tracks in queue";
+                UpdateQueueHighlight();
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Failed to load queue items for {QueueId}.", queueId);
+            DispatchToUi(() =>
+            {
+                if (_isDisposed || version != Volatile.Read(ref _queueLoadVersion))
+                {
+                    return;
+                }
+
+                QueueItems.Clear();
+                HasQueueItems = false;
+                QueueSummaryText = "Could not load queue";
+            });
+        }
+        finally
+        {
+            DispatchToUi(() =>
+            {
+                if (!_isDisposed && version == Volatile.Read(ref _queueLoadVersion))
+                {
+                    IsLoadingQueue = false;
+                }
+            });
+        }
+    }
+
+    [RelayCommand]
+    private async Task PlayQueueItemAsync(QueueTrackItemViewModel? item)
+    {
+        var queueId = _playbackBar.ActiveQueueId;
+        if (item is null || string.IsNullOrWhiteSpace(queueId))
+        {
+            return;
+        }
+
+        var target = !string.IsNullOrWhiteSpace(item.QueueItemId)
+            ? item.QueueItemId
+            : item.QueueIndex.ToString();
+
+        try
+        {
+            await _service.PlayQueueItemAsync(queueId, target);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Failed to play queue item {Target} on queue {QueueId}.", target, queueId);
+            _playbackBar.StatusError = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task SeekToLyricAsync(LyricLineViewModel? line)
+    {
+        var queueId = _playbackBar.ActiveQueueId;
+        if (line?.Timestamp is not { } timestamp || string.IsNullOrWhiteSpace(queueId))
+        {
+            return;
+        }
+
+        try
+        {
+            var seconds = (int)Math.Max(0, Math.Floor(timestamp.TotalSeconds));
+            await _service.SeekAsync(queueId, seconds);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Failed to seek to lyric timestamp {Timestamp}.", timestamp);
+        }
+    }
+
+    private void OnPlaybackBarPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(PlaybackBarViewModel.ElapsedSeconds):
+                if (IsSyncedLyrics && _parsedLines.Count > 0)
+                {
+                    UpdateActiveLyricHighlight(_playbackBar.ElapsedSeconds);
+                }
+                break;
+
+            case nameof(PlaybackBarViewModel.ActiveQueue):
+                SyncFromPlaybackBar(forceReloadTrack: false);
+                UpdateQueueHighlight();
+                if (!string.Equals(_lastQueueId, _playbackBar.ActiveQueueId, StringComparison.Ordinal))
+                {
+                    _ = RefreshQueueAsync();
+                }
+                break;
+
+            case nameof(PlaybackBarViewModel.SelectedPlayer):
+            case nameof(PlaybackBarViewModel.TrackTitle):
+            case nameof(PlaybackBarViewModel.TrackSubtitle):
+            case nameof(PlaybackBarViewModel.ArtworkUrl):
+                SyncFromPlaybackBar(forceReloadTrack: false);
+                break;
+        }
+    }
+
+    private void OnQueueItemsUpdated(string queueId)
+    {
+        if (string.Equals(queueId, _playbackBar.ActiveQueueId, StringComparison.Ordinal))
+        {
+            _ = RefreshQueueAsync();
+        }
+    }
+
+    private void SyncFromPlaybackBar(bool forceReloadTrack)
+    {
+        var currentItem = _playbackBar.ActiveQueue?.CurrentItem;
+        var currentMedia = _playbackBar.SelectedPlayer?.Model.CurrentMedia;
+
+        if (currentItem is null && currentMedia is null)
+        {
+            ClearCurrentTrackState();
+            return;
+        }
+
+        var trackKey = BuildTrackKey(currentItem, currentMedia);
+        var isNewTrack = forceReloadTrack || !string.Equals(_lastTrackKey, trackKey, StringComparison.Ordinal);
+
+        if (!isNewTrack)
+        {
+            // Keep large artwork fresh if URL arrived later.
+            var refreshedArt = ResolveLargeArtworkUrl(currentItem, currentMedia);
+            if (!string.IsNullOrWhiteSpace(refreshedArt))
+            {
+                LargeArtworkUrl = refreshedArt;
+            }
+            return;
+        }
+
+        _lastTrackKey = trackKey;
+        _currentFullTrack = null;
+        _loadedLyricsTrackKey = null;
+        ClearLyricsState("Loading lyrics...");
+
+        ApplyImmediateTrackInfo(currentItem, currentMedia);
+        _ = LoadTrackDetailsAsync(currentItem, trackKey);
+    }
+
+    private void ApplyImmediateTrackInfo(QueuedItem? currentItem, CurrentMedia? currentMedia)
+    {
+        var mi = currentItem?.MediaItem;
+
+        TrackTitle = !string.IsNullOrWhiteSpace(mi?.Name)
+            ? mi.Name
+            : (!string.IsNullOrWhiteSpace(currentItem?.Name)
+                ? currentItem.Name
+                : (!string.IsNullOrWhiteSpace(currentMedia?.Title) ? currentMedia.Title : "Unknown track"));
+
+        _currentArtist = mi?.Artists?.FirstOrDefault();
+        _currentAlbum = mi?.Album;
+
+        ArtistName = mi?.Artists is { Count: > 0 }
+            ? string.Join(", ", mi.Artists.Select(a => a.Name).Where(n => !string.IsNullOrWhiteSpace(n)))
+            : (currentMedia?.Artist ?? string.Empty);
+
+        AlbumName = mi?.Album?.Name ?? currentMedia?.Album ?? string.Empty;
+        YearText = TrackMetadataFormatter.ExtractYearText(null, mi) ?? string.Empty;
+        UpdateCompositeTrackFlags();
+
+        Genres.ReplaceAll(TrackMetadataFormatter.ExtractGenres(null, mi));
+        HasGenres = Genres.Count > 0;
+
+        QualityTags.ReplaceAll(TrackMetadataFormatter.BuildQualityTags(currentItem, null));
+        HasQualityTags = QualityTags.Count > 0;
+
+        LargeArtworkUrl = ResolveLargeArtworkUrl(currentItem, currentMedia);
+        HasCurrentTrack = true;
+
+        var inlineLyrics = ExtractLyricsFromMetadata(mi?.Metadata);
+        if (inlineLyrics is { HasSyncedLyrics: true })
+        {
+            _loadedLyricsTrackKey = _lastTrackKey;
+            ApplyLyricsResult(inlineLyrics);
+        }
+        else if (inlineLyrics is { HasPlainLyrics: true } && ShowLyrics)
+        {
+            ApplyLyricsResult(inlineLyrics);
+        }
+    }
+
+    private async Task LoadTrackDetailsAsync(QueuedItem? currentItem, string trackKey)
+    {
+        _trackFetchCts?.Cancel();
+        _trackFetchCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        var token = cts.Token;
+        _trackFetchCts = cts;
+
+        var candidates = BuildTrackCandidates(currentItem);
+        Track? fetched = null;
+
+        foreach (var (itemId, provider) in candidates)
+        {
+            if (token.IsCancellationRequested || _isDisposed)
+            {
+                return;
+            }
+
+            try
+            {
+                fetched = await _service.GetTrackAsync(itemId, provider);
+                if (fetched is not null)
+                {
+                    break;
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "Track details fetch failed for {Provider}::{ItemId}.", provider, itemId);
+            }
+        }
+
+        if (token.IsCancellationRequested || _isDisposed || !string.Equals(_lastTrackKey, trackKey, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        DispatchToUi(() =>
+        {
+            if (token.IsCancellationRequested || _isDisposed || !string.Equals(_lastTrackKey, trackKey, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            if (fetched is not null)
+            {
+                _currentFullTrack = fetched;
+                ApplyFullTrackDetails(currentItem, fetched);
+            }
+
+            if (ShowLyrics)
+            {
+                EnsureLyricsLoaded();
+            }
+        });
+    }
+
+    private void ApplyFullTrackDetails(QueuedItem? currentItem, Track fullTrack)
+    {
+        var mi = currentItem?.MediaItem;
+
+        if (!string.IsNullOrWhiteSpace(fullTrack.Name))
+        {
+            TrackTitle = fullTrack.Name;
+        }
+
+        if (fullTrack.Artists is { Count: > 0 })
+        {
+            _currentArtist = fullTrack.Artists[0];
+            ArtistName = string.Join(", ", fullTrack.Artists.Select(a => a.Name).Where(n => !string.IsNullOrWhiteSpace(n)));
+        }
+
+        if (fullTrack.Album is not null)
+        {
+            _currentAlbum = fullTrack.Album;
+            if (!string.IsNullOrWhiteSpace(fullTrack.Album.Name))
+            {
+                AlbumName = fullTrack.Album.Name;
+            }
+        }
+
+        var year = TrackMetadataFormatter.ExtractYearText(fullTrack, mi);
+        if (!string.IsNullOrWhiteSpace(year))
+        {
+            YearText = year;
+        }
+
+        UpdateCompositeTrackFlags();
+
+        var genres = TrackMetadataFormatter.ExtractGenres(fullTrack, mi);
+        if (genres.Count > 0)
+        {
+            Genres.ReplaceAll(genres);
+            HasGenres = true;
+        }
+
+        var qualityTags = TrackMetadataFormatter.BuildQualityTags(currentItem, fullTrack);
+        if (qualityTags.Count > 0)
+        {
+            QualityTags.ReplaceAll(qualityTags);
+            HasQualityTags = true;
+        }
+
+        var art = ImageUrlHelper.ResolveMediaImageUrl(fullTrack, _service.CurrentServerUrl, 640);
+        if (!string.IsNullOrWhiteSpace(art))
+        {
+            LargeArtworkUrl = art;
+        }
+    }
+
+    private void EnsureLyricsLoaded()
+    {
+        var trackKey = _lastTrackKey;
+        if (string.IsNullOrWhiteSpace(trackKey))
+        {
+            ClearLyricsState("Select a playing track to view lyrics.");
+            return;
+        }
+
+        if (string.Equals(_loadedLyricsTrackKey, trackKey, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var currentItem = _playbackBar.ActiveQueue?.CurrentItem;
+        var metadataResult = ExtractLyricsFromMetadata(_currentFullTrack?.Metadata)
+                             ?? ExtractLyricsFromMetadata(currentItem?.MediaItem?.Metadata);
+
+        if (metadataResult is { HasSyncedLyrics: true })
+        {
+            _loadedLyricsTrackKey = trackKey;
+            ApplyLyricsResult(metadataResult);
+            return;
+        }
+
+        var trackForLookup = _currentFullTrack ?? BuildFallbackTrack(currentItem?.MediaItem);
+        if (trackForLookup is null)
+        {
+            if (metadataResult is { HasPlainLyrics: true })
+            {
+                _loadedLyricsTrackKey = trackKey;
+                ApplyLyricsResult(metadataResult);
+            }
+            else
+            {
+                _loadedLyricsTrackKey = trackKey;
+                ClearLyricsState("No lyrics available for this track.");
+            }
+            return;
+        }
+
+        _ = FetchLyricsFromApiAsync(trackForLookup, metadataResult, trackKey);
+    }
+
+    private async Task FetchLyricsFromApiAsync(Track track, TrackLyricsResult? fallbackMetadataLyrics, string trackKey)
+    {
+        _lyricsCts?.Cancel();
+        _lyricsCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        var token = cts.Token;
+        _lyricsCts = cts;
+
+        IsLoadingLyrics = true;
+        LyricsStatusMessage = "Loading lyrics...";
+
+        TrackLyricsResult? apiResult = null;
+        try
+        {
+            apiResult = await _service.GetTrackLyricsAsync(track, token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Lyrics lookup failed for track {ItemId}.", track.ItemId);
+        }
+
+        if (token.IsCancellationRequested || _isDisposed || !string.Equals(_lastTrackKey, trackKey, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var resolved = apiResult switch
+        {
+            { HasSyncedLyrics: true } => apiResult,
+            { HasPlainLyrics: true } when fallbackMetadataLyrics is not { HasSyncedLyrics: true } => apiResult,
+            _ => fallbackMetadataLyrics ?? apiResult
+        };
+
+        DispatchToUi(() =>
+        {
+            if (token.IsCancellationRequested || _isDisposed || !string.Equals(_lastTrackKey, trackKey, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _loadedLyricsTrackKey = trackKey;
+            IsLoadingLyrics = false;
+
+            if (resolved is { HasAnyLyrics: true })
+            {
+                ApplyLyricsResult(resolved);
+            }
+            else
+            {
+                ClearLyricsState("No lyrics available for this track.");
+            }
+        });
+    }
+
+    private void ApplyLyricsResult(TrackLyricsResult result)
+    {
+        IReadOnlyList<LyricLine> parsed = [];
+        var synced = false;
+
+        if (result.HasSyncedLyrics)
+        {
+            parsed = LrcParser.ParseLrc(result.SyncedLrcLyrics);
+            synced = parsed.Count > 0;
+        }
+
+        if (parsed.Count == 0 && result.HasPlainLyrics)
+        {
+            parsed = LrcParser.ParsePlainLyrics(result.PlainLyrics);
+            synced = false;
+        }
+
+        _parsedLines = parsed;
+        if (parsed.Count == 0)
+        {
+            ClearLyricsState("No lyrics available for this track.");
+            return;
+        }
+
+        var lineVms = new List<LyricLineViewModel>(parsed.Count);
+        foreach (var line in parsed)
+        {
+            lineVms.Add(new LyricLineViewModel(line.Timestamp, line.Text));
+        }
+
+        LyricLines.ReplaceAll(lineVms);
+        HasLyrics = true;
+        IsSyncedLyrics = synced;
+        LyricsBadgeText = synced ? "Synced" : "Unsynced";
+        LyricsStatusMessage = string.Empty;
+        ActiveLyricIndex = -1;
+
+        if (synced)
+        {
+            UpdateActiveLyricHighlight(_playbackBar.ElapsedSeconds);
+        }
+    }
+
+    private void UpdateActiveLyricHighlight(double elapsedSeconds)
+    {
+        if (!IsSyncedLyrics || _parsedLines.Count == 0 || LyricLines.Count != _parsedLines.Count)
+        {
+            return;
+        }
+
+        var nextIndex = LrcParser.FindActiveLineIndex(_parsedLines, TimeSpan.FromSeconds(Math.Max(0, elapsedSeconds)));
+        if (nextIndex == ActiveLyricIndex)
+        {
+            return;
+        }
+
+        for (var i = 0; i < LyricLines.Count; i++)
+        {
+            LyricLines[i].IsActive = i == nextIndex;
+            LyricLines[i].IsPast = nextIndex >= 0 && i < nextIndex;
+        }
+
+        ActiveLyricIndex = nextIndex;
+        ActiveLyricIndexChanged?.Invoke(nextIndex);
+    }
+
+    private void UpdateQueueHighlight()
+    {
+        var activeQueue = _playbackBar.ActiveQueue;
+        var currentItemId = activeQueue?.CurrentItem?.QueueItemId;
+        var currentIndex = activeQueue?.CurrentIndex;
+
+        for (var i = 0; i < QueueItems.Count; i++)
+        {
+            var row = QueueItems[i];
+            var isCurrent = !string.IsNullOrEmpty(currentItemId)
+                ? string.Equals(row.QueueItemId, currentItemId, StringComparison.Ordinal)
+                : currentIndex.HasValue && row.QueueIndex == currentIndex.Value;
+
+            row.IsCurrent = isCurrent;
+            row.IsPlayed = currentIndex.HasValue && row.QueueIndex < currentIndex.Value && !isCurrent;
+        }
+    }
+
+    private void UpdateCompositeTrackFlags()
+    {
+        HasArtist = !string.IsNullOrWhiteSpace(ArtistName);
+        var parts = new[] { AlbumName, YearText }.Where(s => !string.IsNullOrWhiteSpace(s));
+        AlbumAndYearText = string.Join(" · ", parts);
+        HasAlbumOrYear = !string.IsNullOrWhiteSpace(AlbumAndYearText);
+        CanOpenArtist = _currentArtist is { ItemId.Length: > 0, Provider.Length: > 0 };
+        CanOpenAlbum = _currentAlbum is { ItemId.Length: > 0, Provider.Length: > 0 };
+    }
+
+    private void ClearCurrentTrackState()
+    {
+        _trackFetchCts?.Cancel();
+        _lyricsCts?.Cancel();
+        _lastTrackKey = null;
+        _loadedLyricsTrackKey = null;
+        _currentArtist = null;
+        _currentAlbum = null;
+        _currentFullTrack = null;
+
+        TrackTitle = "Nothing playing";
+        ArtistName = string.Empty;
+        AlbumName = string.Empty;
+        YearText = string.Empty;
+        AlbumAndYearText = string.Empty;
+        LargeArtworkUrl = null;
+        HasCurrentTrack = false;
+        HasArtist = false;
+        HasAlbumOrYear = false;
+        CanOpenArtist = false;
+        CanOpenAlbum = false;
+        Genres.Clear();
+        HasGenres = false;
+        QualityTags.Clear();
+        HasQualityTags = false;
+        ClearLyricsState("Select a playing track to view lyrics.");
+    }
+
+    private void ClearLyricsState(string statusMessage)
+    {
+        _parsedLines = [];
+        LyricLines.Clear();
+        HasLyrics = false;
+        IsSyncedLyrics = false;
+        IsLoadingLyrics = false;
+        LyricsBadgeText = string.Empty;
+        LyricsStatusMessage = statusMessage;
+        ActiveLyricIndex = -1;
+    }
+
+    private string? ResolveLargeArtworkUrl(QueuedItem? currentItem, CurrentMedia? currentMedia)
+    {
+        var url = ImageUrlHelper.ResolveMediaImageUrl(currentItem?.MediaItem, _service.CurrentServerUrl, 640)
+                  ?? ImageUrlHelper.ResolveImage(currentItem?.Image, _service.CurrentServerUrl, 640)
+                  ?? ImageUrlHelper.ResolveCurrentMediaImageUrl(currentMedia, _service.CurrentServerUrl, 640);
+        return url ?? _playbackBar.ArtworkUrl;
+    }
+
+    private static string BuildTrackKey(QueuedItem? currentItem, CurrentMedia? currentMedia)
+    {
+        if (!string.IsNullOrWhiteSpace(currentItem?.QueueItemId))
+        {
+            return $"qi::{currentItem.QueueItemId}";
+        }
+
+        if (currentItem?.MediaItem is { ItemId.Length: > 0 } mi)
+        {
+            return $"mi::{mi.Provider}::{mi.ItemId}";
+        }
+
+        return $"cm::{currentMedia?.Uri ?? currentMedia?.Title ?? string.Empty}::{currentMedia?.Artist ?? string.Empty}";
+    }
+
+    private static List<(string ItemId, string Provider)> BuildTrackCandidates(QueuedItem? currentItem)
+    {
+        var candidates = new List<(string ItemId, string Provider)>();
+        if (currentItem is null)
+        {
+            return candidates;
+        }
+
+        void Add(string? itemId, string? provider)
+        {
+            if (string.IsNullOrWhiteSpace(itemId) || string.IsNullOrWhiteSpace(provider))
+            {
+                return;
+            }
+
+            var pair = (itemId.Trim(), provider.Trim());
+            if (!candidates.Contains(pair))
+            {
+                candidates.Add(pair);
+            }
+        }
+
+        Add(currentItem.MediaItem?.ItemId, currentItem.MediaItem?.Provider);
+
+        var firstMapping = currentItem.MediaItem?.ProviderMappings?.FirstOrDefault();
+        if (firstMapping is not null)
+        {
+            Add(firstMapping.ItemId, firstMapping.ProviderInstance);
+            Add(firstMapping.ItemId, firstMapping.ProviderDomain);
+        }
+
+        Add(currentItem.StreamDetails?.ItemId, currentItem.StreamDetails?.Provider);
+        return candidates;
+    }
+
+    private static TrackLyricsResult? ExtractLyricsFromMetadata(Metadata? metadata)
+    {
+        if (metadata is null)
+        {
+            return null;
+        }
+
+        var result = new TrackLyricsResult(metadata.Lyrics, metadata.LrcLyrics);
+        return result.HasAnyLyrics ? result : null;
+    }
+
+    private static Track? BuildFallbackTrack(MediaItem? mediaItem)
+    {
+        if (mediaItem is null)
+        {
+            return null;
+        }
+
+        return new Track
+        {
+            ItemId = mediaItem.ItemId,
+            Provider = mediaItem.Provider,
+            Name = mediaItem.Name,
+            Version = mediaItem.Version,
+            Uri = mediaItem.Uri,
+            ExternalIds = mediaItem.ExternalIds,
+            IsPlayable = mediaItem.IsPlayable,
+            MediaType = mediaItem.MediaType,
+            ProviderMappings = mediaItem.ProviderMappings,
+            Metadata = mediaItem.Metadata,
+            Favorite = mediaItem.Favorite,
+            Year = mediaItem.Year,
+            Image = mediaItem.Image,
+            Artists = mediaItem.Artists,
+            Album = mediaItem.Album,
+            Duration = mediaItem.Duration is > 0 ? (int)Math.Round(mediaItem.Duration.Value) : 0,
+            DiscNumber = mediaItem.DiscNumber ?? 0,
+            TrackNumber = mediaItem.TrackNumber ?? 0
+        };
+    }
+
+    private static void DispatchToUi(Action action)
+    {
+        if (Application.Current is null || Dispatcher.UIThread.CheckAccess())
+        {
+            action();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(action);
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        _isDisposed = true;
+        _playbackBar.PropertyChanged -= OnPlaybackBarPropertyChanged;
+        _service.QueueItemsUpdated -= OnQueueItemsUpdated;
+        _trackFetchCts?.Cancel();
+        _trackFetchCts?.Dispose();
+        _trackFetchCts = null;
+        _lyricsCts?.Cancel();
+        _lyricsCts?.Dispose();
+        _lyricsCts = null;
+    }
+}

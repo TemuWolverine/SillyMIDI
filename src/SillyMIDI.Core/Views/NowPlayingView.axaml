@@ -1,0 +1,326 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SillyMIDI.ViewModels"
+             xmlns:controls="using:SillyMIDI.Controls"
+             xmlns:theme="using:CCSWE.Avalonia.Material"
+             x:Class="SillyMIDI.Views.NowPlayingView"
+             x:DataType="vm:NowPlayingViewModel">
+  <Grid ColumnDefinitions="*,1.15*"
+        ColumnSpacing="28"
+        Margin="24,8,24,20">
+
+    <!-- Left Column: Large Artwork & Track Details -->
+    <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="18" MaxWidth="440" HorizontalAlignment="Center" Margin="0,4,0,12">
+        <controls:AsyncArtworkImage Width="300"
+                                    Height="300"
+                                    DecodeWidth="640"
+                                    ArtworkCornerRadius="24"
+                                    HorizontalAlignment="Center"
+                                    ImageUrl="{Binding LargeArtworkUrl}" />
+
+        <StackPanel Spacing="6" HorizontalAlignment="Center">
+          <TextBlock Classes="HeadlineMedium"
+                     Text="{Binding TrackTitle}"
+                     TextWrapping="Wrap"
+                     MaxLines="2"
+                     TextAlignment="Center"
+                     TextTrimming="CharacterEllipsis" />
+
+          <!-- Artist (clickable when navigable) -->
+          <Panel IsVisible="{Binding HasArtist}" HorizontalAlignment="Center">
+            <Button Classes="Text"
+                    Padding="8,2"
+                    IsVisible="{Binding CanOpenArtist}"
+                    Command="{Binding OpenArtistCommand}"
+                    HorizontalAlignment="Center">
+              <TextBlock Classes="TitleMedium"
+                         Text="{Binding ArtistName}"
+                         Foreground="{DynamicResource Primary}"
+                         TextTrimming="CharacterEllipsis"
+                         MaxLines="1" />
+            </Button>
+            <TextBlock Classes="TitleMedium"
+                       IsVisible="{Binding !CanOpenArtist}"
+                       Text="{Binding ArtistName}"
+                       Foreground="{DynamicResource OnSurface}"
+                       TextAlignment="Center"
+                       TextTrimming="CharacterEllipsis"
+                       MaxLines="1" />
+          </Panel>
+
+          <!-- Album & Year (clickable when navigable) -->
+          <Panel IsVisible="{Binding HasAlbumOrYear}" HorizontalAlignment="Center">
+            <Button Classes="Text"
+                    Padding="8,2"
+                    IsVisible="{Binding CanOpenAlbum}"
+                    Command="{Binding OpenAlbumCommand}"
+                    HorizontalAlignment="Center">
+              <TextBlock Classes="BodyLarge"
+                         Text="{Binding AlbumAndYearText}"
+                         Foreground="{DynamicResource OnSurfaceVariant}"
+                         TextTrimming="CharacterEllipsis"
+                         MaxLines="1" />
+            </Button>
+            <TextBlock Classes="BodyLarge"
+                       IsVisible="{Binding !CanOpenAlbum}"
+                       Text="{Binding AlbumAndYearText}"
+                       Foreground="{DynamicResource OnSurfaceVariant}"
+                       TextAlignment="Center"
+                       TextTrimming="CharacterEllipsis"
+                       MaxLines="1" />
+          </Panel>
+        </StackPanel>
+
+        <!-- Genres -->
+        <ItemsControl ItemsSource="{Binding Genres}"
+                      IsVisible="{Binding HasGenres}"
+                      HorizontalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel HorizontalAlignment="Center" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <Border CornerRadius="999"
+                      Padding="12,5"
+                      Margin="3"
+                      Background="{DynamicResource SecondaryContainer}">
+                <TextBlock Classes="LabelMedium"
+                           Text="{Binding}"
+                           Foreground="{DynamicResource OnSecondaryContainer}" />
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Audio Quality Tags -->
+        <ItemsControl ItemsSource="{Binding QualityTags}"
+                      IsVisible="{Binding HasQualityTags}"
+                      HorizontalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel HorizontalAlignment="Center" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <Border CornerRadius="999"
+                      Padding="10,4"
+                      Margin="3"
+                      Background="{DynamicResource SurfaceContainerHighest}">
+                <TextBlock Classes="LabelSmall"
+                           Text="{Binding}"
+                           Foreground="{DynamicResource OnSurfaceVariant}" />
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- Right Column: Queue / Synced Lyrics Panel -->
+    <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="12">
+      <!-- Segmented Mode Switcher + Contextual Action/Badge -->
+      <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+        <Border Grid.Column="0"
+                CornerRadius="20"
+                Padding="4"
+                Background="{DynamicResource SurfaceContainer}">
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <Button Classes="ThemeSegment"
+                    Classes.Selected="{Binding ShowQueue}"
+                    Command="{Binding SelectQueueTabCommand}"
+                    Padding="16,8"
+                    MinHeight="36">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{DynamicResource IconQueueList}" Width="16" Height="16" />
+                <TextBlock Classes="LabelLarge" Text="Queue" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Classes="ThemeSegment"
+                    Classes.Selected="{Binding ShowLyrics}"
+                    Command="{Binding SelectLyricsTabCommand}"
+                    Padding="16,8"
+                    MinHeight="36">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{DynamicResource IconLyrics}" Width="16" Height="16" />
+                <TextBlock Classes="LabelLarge" Text="Lyrics" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Border>
+
+        <TextBlock Grid.Column="1"
+                   Classes="BodySmall"
+                   Text="{Binding QueueSummaryText}"
+                   Foreground="{DynamicResource OnSurfaceVariant}"
+                   IsVisible="{Binding ShowQueue}"
+                   VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" />
+
+        <Button Grid.Column="2"
+                Classes="TransportIcon"
+                IsVisible="{Binding ShowQueue}"
+                Command="{Binding RefreshQueueCommand}"
+                ToolTip.Tip="Refresh queue"
+                AutomationProperties.Name="Refresh queue">
+          <PathIcon Data="{DynamicResource IconRefresh}" Width="18" Height="18" />
+        </Button>
+
+        <Panel Grid.Column="2"
+               VerticalAlignment="Center"
+               IsVisible="{Binding ShowLyrics}">
+          <Border CornerRadius="999"
+                  Padding="10,4"
+                  Background="{DynamicResource PrimaryContainer}"
+                  IsVisible="{Binding HasLyrics}">
+            <TextBlock Classes="LabelSmall"
+                       Text="{Binding LyricsBadgeText}"
+                       Foreground="{DynamicResource OnPrimaryContainer}" />
+          </Border>
+        </Panel>
+      </Grid>
+
+      <!-- Content Surface Card -->
+      <Border Grid.Row="1"
+              CornerRadius="20"
+              Padding="10"
+              ClipToBounds="True"
+              Background="{DynamicResource SurfaceContainer}">
+        <Panel>
+          <!-- Queue Tab -->
+          <Panel IsVisible="{Binding ShowQueue}">
+            <ListBox Classes="VirtualizedList"
+                     ItemsSource="{Binding QueueItems}"
+                     IsVisible="{Binding !IsLoadingQueue}">
+              <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+              </ListBox.ItemsPanel>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:QueueTrackItemViewModel">
+                  <Button Background="Transparent"
+                          BorderThickness="0"
+                          Padding="0"
+                          Margin="0,1"
+                          HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Stretch"
+                          Click="OnQueueItemClick">
+                    <Border Classes="QueueTrackRow"
+                            Classes.Current="{Binding IsCurrent}"
+                            Classes.Played="{Binding IsPlayed}">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                        <controls:AsyncArtworkImage Grid.Column="0"
+                                                    Width="42"
+                                                    Height="42"
+                                                    DecodeWidth="96"
+                                                    ArtworkCornerRadius="10"
+                                                    ImageUrl="{Binding ImageUrl}" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                          <TextBlock Classes="BodyLarge QueueTitle"
+                                     Text="{Binding Title}"
+                                     TextTrimming="CharacterEllipsis"
+                                     MaxLines="1" />
+                          <TextBlock Classes="BodySmall"
+                                     Text="{Binding Subtitle}"
+                                     Foreground="{DynamicResource OnSurfaceVariant}"
+                                     TextTrimming="CharacterEllipsis"
+                                     MaxLines="1" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="2"
+                                   Classes="BodySmall"
+                                   Text="{Binding DurationText}"
+                                   Foreground="{DynamicResource OnSurfaceVariant}"
+                                   VerticalAlignment="Center"
+                                   Margin="6,0" />
+                      </Grid>
+                    </Border>
+                  </Button>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+
+            <StackPanel IsVisible="{Binding IsLoadingQueue}"
+                        Spacing="10"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+              <theme:CircularProgressIndicator IsIndeterminate="True" Width="32" Height="32" />
+              <TextBlock Classes="BodyMedium" Text="Loading queue..." Foreground="{DynamicResource OnSurfaceVariant}" />
+            </StackPanel>
+
+            <StackPanel Spacing="8"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        IsVisible="{Binding !IsLoadingQueue}">
+              <StackPanel IsVisible="{Binding !HasQueueItems}" Spacing="8" HorizontalAlignment="Center">
+                <PathIcon Data="{DynamicResource IconQueueList}" Width="36" Height="36" Foreground="{DynamicResource OnSurfaceVariant}" Opacity="0.6" />
+                <TextBlock Classes="TitleMedium" Text="Queue is empty" HorizontalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariant}" />
+              </StackPanel>
+            </StackPanel>
+          </Panel>
+
+          <!-- Lyrics Tab -->
+          <Panel IsVisible="{Binding ShowLyrics}">
+            <ListBox x:Name="LyricsListBox"
+                     Classes="VirtualizedList"
+                     ItemsSource="{Binding LyricLines}"
+                     IsVisible="{Binding HasLyrics}">
+              <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+              </ListBox.ItemsPanel>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:LyricLineViewModel">
+                  <Button Background="Transparent"
+                          BorderThickness="0"
+                          Padding="0"
+                          Margin="0,2"
+                          HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Stretch"
+                          IsEnabled="{Binding IsSynced}"
+                          Click="OnLyricLineClick">
+                    <Border Classes="LyricLineRow"
+                            Classes.Active="{Binding IsActive}"
+                            Classes.Past="{Binding IsPast}">
+                      <TextBlock Classes="TitleMedium"
+                                 Text="{Binding Text}"
+                                 TextWrapping="Wrap"
+                                 MinHeight="18" />
+                    </Border>
+                  </Button>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+
+            <StackPanel IsVisible="{Binding IsLoadingLyrics}"
+                        Spacing="10"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+              <theme:CircularProgressIndicator IsIndeterminate="True" Width="32" Height="32" />
+              <TextBlock Classes="BodyMedium" Text="Loading lyrics..." Foreground="{DynamicResource OnSurfaceVariant}" />
+            </StackPanel>
+
+            <StackPanel Spacing="8"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        IsVisible="{Binding !IsLoadingLyrics}">
+              <StackPanel IsVisible="{Binding !HasLyrics}" Spacing="8" HorizontalAlignment="Center">
+                <PathIcon Data="{DynamicResource IconLyrics}" Width="36" Height="36" Foreground="{DynamicResource OnSurfaceVariant}" Opacity="0.6" />
+                <TextBlock Classes="BodyLarge"
+                           Text="{Binding LyricsStatusMessage}"
+                           Foreground="{DynamicResource OnSurfaceVariant}"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           MaxWidth="320" />
+              </StackPanel>
+            </StackPanel>
+          </Panel>
+        </Panel>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

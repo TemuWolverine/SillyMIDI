@@ -15,6 +15,7 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
     public event Action<Player>? PlayerUpdated;
     public event Action<string>? PlayerRemoved;
     public event Action<PlayerQueue>? QueueUpdated;
+    public event Action<string>? QueueItemsUpdated;
     public event Action<QueueTimeUpdatedEvent>? QueueTimeUpdated;
 
     public Task<AuthResult> LoginWithCredentialsAsync(string serverUrl, string username, string password, CancellationToken cancellationToken = default)
@@ -38,6 +39,16 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
     public PlayerQueue ActiveQueueToReturn { get; set; } = new PlayerQueue { QueueId = "q1", ShuffleEnabled = false, RepeatMode = RepeatMode.Off };
     public Task<PlayerQueue?> GetActiveQueueAsync(string playerId)
         => Task.FromResult<PlayerQueue?>(ActiveQueueToReturn);
+
+    public IReadOnlyList<QueuedItem> QueueItemsToReturn { get; set; } = [];
+    public List<(string QueueId, string IndexOrItemId)> PlayedQueueItems { get; } = [];
+    public Task<IReadOnlyList<QueuedItem>> GetQueueItemsAsync(string queueId, int limit = 200, int offset = 0)
+        => Task.FromResult<IReadOnlyList<QueuedItem>>(QueueItemsToReturn.Skip(offset).Take(limit).ToList());
+    public Task PlayQueueItemAsync(string queueId, string indexOrItemId)
+    {
+        PlayedQueueItems.Add((queueId, indexOrItemId));
+        return Task.CompletedTask;
+    }
 
     public Task PlayMediaAsync(string queueId, MediaItemBase item, PlayMode mode = PlayMode.Play, bool radioMode = false) => Task.CompletedTask;
     public Task PlayPauseAsync(string playerId) { PlayPauseCalled = true; return Task.CompletedTask; }
@@ -90,8 +101,10 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
     public Task SetShuffleAsync(string queueId, bool shuffleEnabled) => Task.CompletedTask;
     public Task SetRepeatAsync(string queueId, RepeatMode repeatMode) { LastRepeatMode = repeatMode; return Task.CompletedTask; }
     public Task SetPowerAsync(string playerId, bool powered) => Task.CompletedTask;
-    public Task<IReadOnlyList<Recommendation>> GetRecommendationsAsync() => Task.FromResult<IReadOnlyList<Recommendation>>([]);
-    public Task<IReadOnlyList<Item>> GetRecentlyPlayedAsync(int limit = 20) => Task.FromResult<IReadOnlyList<Item>>([]);
+    public IReadOnlyList<Recommendation> RecommendationsToReturn { get; set; } = [];
+    public Task<IReadOnlyList<Recommendation>> GetRecommendationsAsync() => Task.FromResult(RecommendationsToReturn);
+    public IReadOnlyList<Item> RecentlyPlayedToReturn { get; set; } = [];
+    public Task<IReadOnlyList<Item>> GetRecentlyPlayedAsync(int limit = 20) => Task.FromResult<IReadOnlyList<Item>>(RecentlyPlayedToReturn.Take(limit).ToList());
     public Task<Search> SearchAsync(string query, int limit = 25, bool libraryOnly = false) => Task.FromResult(new Search());
     public Task<IReadOnlyList<Artist>> GetArtistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false) => Task.FromResult<IReadOnlyList<Artist>>([]);
     public Task<IReadOnlyList<Album>> GetArtistAlbumsAsync(string artistId, string provider) => Task.FromResult<IReadOnlyList<Album>>([]);
@@ -110,7 +123,21 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
         ];
         return Task.FromResult(items);
     }
-    public Task<IReadOnlyList<Playlist>> GetPlaylistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false) => Task.FromResult<IReadOnlyList<Playlist>>([]);
+    public Func<int, int, bool, IReadOnlyList<Playlist>>? PlaylistsProvider { get; set; }
+    public Task<IReadOnlyList<Playlist>> GetPlaylistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false)
+        => Task.FromResult(PlaylistsProvider is not null ? PlaylistsProvider(limit, offset, favoriteOnly) : []);
+    public Track? TrackToReturn { get; set; }
+    public Task<Track?> GetTrackAsync(string itemId, string providerInstanceIdOrDomain)
+        => Task.FromResult(TrackToReturn);
+
+    public TrackLyricsResult? TrackLyricsToReturn { get; set; }
+    public int GetTrackLyricsCallCount { get; private set; }
+    public Task<TrackLyricsResult?> GetTrackLyricsAsync(Track track, CancellationToken cancellationToken = default)
+    {
+        GetTrackLyricsCallCount++;
+        return Task.FromResult(TrackLyricsToReturn);
+    }
+
     public IReadOnlyList<double>? WaveformToReturn { get; set; }
     public Func<string, string, int, IReadOnlyList<double>?>? WaveformProvider { get; set; }
     public List<(string ItemId, string Provider)> WaveformCalls { get; } = [];
@@ -129,5 +156,6 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
 
     public void RaisePlayerUpdated(Player player) => PlayerUpdated?.Invoke(player);
     public void RaiseQueueUpdated(PlayerQueue queue) => QueueUpdated?.Invoke(queue);
-    public void Suppress() { PlayerUpdated?.ToString(); PlayerRemoved?.ToString(); QueueUpdated?.ToString(); QueueTimeUpdated?.ToString(); }
+    public void RaiseQueueItemsUpdated(string queueId) => QueueItemsUpdated?.Invoke(queueId);
+    public void Suppress() { PlayerUpdated?.ToString(); PlayerRemoved?.ToString(); QueueUpdated?.ToString(); QueueItemsUpdated?.ToString(); QueueTimeUpdated?.ToString(); }
 }

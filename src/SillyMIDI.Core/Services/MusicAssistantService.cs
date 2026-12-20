@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -31,6 +32,7 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
     public event Action<Player>? PlayerUpdated;
     public event Action<string>? PlayerRemoved;
     public event Action<PlayerQueue>? QueueUpdated;
+    public event Action<string>? QueueItemsUpdated;
     public event Action<QueueTimeUpdatedEvent>? QueueTimeUpdated;
 
     private static Task<T> RunOffUiAsync<T>(Func<Task<T>> work, CancellationToken cancellationToken = default)
@@ -203,6 +205,14 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
 
                 case PlayerQueueEventResponse queueEvent when queueEvent.Data is not null:
                     DispatchToUi(() => QueueUpdated?.Invoke(queueEvent.Data));
+                    if (queueEvent.EventName == EventType.QueueItemsUpdated)
+                    {
+                        var queueId = queueEvent.Data.QueueId ?? queueEvent.ObjectId;
+                        if (!string.IsNullOrEmpty(queueId))
+                        {
+                            DispatchToUi(() => QueueItemsUpdated?.Invoke(queueId));
+                        }
+                    }
                     break;
 
                 case PlayerQueueTimeUpdatedEventResponse timeEvent when !string.IsNullOrEmpty(timeEvent.ObjectId):
@@ -247,6 +257,16 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
             var response = await RequireWs().PlayerQueuesGetActiveQueueAsync(playerId).ConfigureAwait(false);
             return response.Result;
         });
+
+    public Task<IReadOnlyList<QueuedItem>> GetQueueItemsAsync(string queueId, int limit = 200, int offset = 0)
+        => RunOffUiAsync<IReadOnlyList<QueuedItem>>(async () =>
+        {
+            var response = await RequireWs().PlayerQueuesItemsAsync(queueId, limit: limit, offset: offset).ConfigureAwait(false);
+            return response.Result ?? [];
+        });
+
+    public Task PlayQueueItemAsync(string queueId, string indexOrItemId)
+        => RunOffUiAsync(() => RequireWs().PlayerQueuesPlayIndexAsync(queueId, indexOrItemId));
 
     public Task PlayMediaAsync(string queueId, MediaItemBase item, PlayMode mode = PlayMode.Play, bool radioMode = false)
         => RunOffUiAsync(async () =>
@@ -427,6 +447,91 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
             var response = await RequireWs().MusicPlaylistsPlaylistTracksAsync(playlistId, provider).ConfigureAwait(false);
             return response.Result ?? [];
         });
+
+    public Task<Track?> GetTrackAsync(string itemId, string providerInstanceIdOrDomain)
+        => RunOffUiAsync<Track?>(async () =>
+        {
+            try
+            {
+                var response = await RequireWs().MusicTracksGetAsync(
+                    itemId,
+                    providerInstanceIdOrDomain,
+                    allowUpdateMetadata: true).ConfigureAwait(false);
+                return response.Result;
+            }
+            catch (MusicAssistantException ex)
+            {
+                _logger.LogDebug(ex, "Could not fetch full track details for {Provider}::{ItemId}.", providerInstanceIdOrDomain, itemId);
+                return null;
+            }
+        });
+
+    public Task<TrackLyricsResult?> GetTrackLyricsAsync(Track track, CancellationToken cancellationToken = default)
+        => RunOffUiAsync<TrackLyricsResult?>(async () =>
+        {
+            ArgumentNullException.ThrowIfNull(track);
+            try
+            {
+                var response = await RequireWs().MetadataGetTrackLyricsAsync(track, cancellationToken: cancellationToken).ConfigureAwait(false);
+                return ParseLyricsJsonElement(response.Result);
+            }
+            catch (MusicAssistantException ex)
+            {
+                _logger.LogDebug(ex, "Could not fetch lyrics for track {ItemId}.", track.ItemId);
+                return null;
+            }
+        }, cancellationToken);
+
+    internal static TrackLyricsResult? ParseLyricsJsonElement(JsonElement element)
+    {
+        if (element.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+        {
+            return null;
+        }
+
+        string? plain = null;
+        string? lrc = null;
+
+        if (element.ValueKind == JsonValueKind.Array)
+        {
+            if (element.GetArrayLength() > 0 && element[0].ValueKind == JsonValueKind.String)
+            {
+                plain = element[0].GetString();
+            }
+
+            if (element.GetArrayLength() > 1 && element[1].ValueKind == JsonValueKind.String)
+            {
+                lrc = element[1].GetString();
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Object)
+        {
+            if (element.TryGetProperty("lyrics", out var plainProp) && plainProp.ValueKind == JsonValueKind.String)
+            {
+                plain = plainProp.GetString();
+            }
+
+            if (element.TryGetProperty("lrc_lyrics", out var lrcProp) && lrcProp.ValueKind == JsonValueKind.String)
+            {
+                lrc = lrcProp.GetString();
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.String)
+        {
+            var value = element.GetString();
+            if (LrcParser.HasTimestamps(value))
+            {
+                lrc = value;
+            }
+            else
+            {
+                plain = value;
+            }
+        }
+
+        var result = new TrackLyricsResult(plain, lrc);
+        return result.HasAnyLyrics ? result : null;
+    }
 
     public Task<IReadOnlyList<double>?> GetWaveformAsync(
         string itemId,

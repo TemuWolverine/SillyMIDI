@@ -62,6 +62,11 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         _configService.ConfigChanged += OnConfigChanged;
     }
 
+    public event Action? NowPlayingRequested;
+
+    [RelayCommand]
+    private void OpenNowPlaying() => NowPlayingRequested?.Invoke();
+
     public IArtworkColorService ArtworkColors => _artworkColors;
 
     public TimeSpan WaveformRetryDelay { get; set; } = DefaultWaveformRetryDelay;
