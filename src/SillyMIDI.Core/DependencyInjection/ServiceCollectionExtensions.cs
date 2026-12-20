@@ -3,7 +3,9 @@ using AsyncImageLoader.Core.Caching;
 using AsyncImageLoader.Core.Pipeline;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using SillyMIDI.Configuration;
+using SillyMIDI.Logging;
 using SillyMIDI.Platform;
 using SillyMIDI.Services;
 using SillyMIDI.ViewModels;
@@ -20,6 +22,24 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IPlatformPaths>(_ => new DefaultPlatformPaths());
         services.TryAddSingleton<IAudioPlaybackService>(_ => new NullAudioPlaybackService());
         services.TryAddSingleton<IUpdateService>(_ => NullUpdateService.Instance);
+
+        // Logging (factory-level Trace allows dynamic runtime filtering via FileLoggerSettings).
+        services.AddSingleton<FileLoggerSettings>(sp =>
+            new FileLoggerSettings(Path.Combine(sp.GetRequiredService<IPlatformPaths>().GetLogDirectory(), "sillymidi.log")));
+
+        services.AddSingleton<ILogFileLauncher>(_ => new LogFileLauncher());
+
+        services.AddLogging(builder =>
+        {
+            builder.ClearProviders();
+            builder.SetMinimumLevel(LogLevel.Trace);
+        });
+
+        services.AddSingleton<ILoggerProvider>(sp =>
+            new FileLoggerProvider(sp.GetRequiredService<FileLoggerSettings>()));
+
+        services.AddSingleton<ILogger>(sp =>
+            sp.GetRequiredService<ILoggerFactory>().CreateLogger("SillyMIDI"));
 
         // Infrastructure singletons (explicit lambdas for NativeAOT safety).
         services.AddSingleton<IImageByteCache>(sp =>
@@ -50,7 +70,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IAppConfigService>(sp =>
             new AppConfigService(sp.GetRequiredService<AppConfigStore>()));
 
-        services.AddSingleton<IMusicAssistantService>(_ => new MusicAssistantService());
+        services.AddSingleton<IMusicAssistantService>(sp =>
+            new MusicAssistantService(sp.GetRequiredService<ILogger<MusicAssistantService>>()));
         services.AddSingleton<IThemeService>(_ => new ThemeService());
         services.AddSingleton<IDynamicColorService>(_ => new DynamicColorService());
 
@@ -72,13 +93,17 @@ public static class ServiceCollectionExtensions
                 sp.GetRequiredService<IMusicAssistantService>(),
                 sp.GetRequiredService<ArtworkBytesService>(),
                 sp.GetRequiredService<IDynamicColorService>(),
-                sp.GetRequiredService<IAppConfigService>()));
+                sp.GetRequiredService<IAppConfigService>(),
+                sp.GetRequiredService<ILogger<PlaybackBarViewModel>>()));
 
         services.AddSingleton<SettingsViewModel>(sp =>
             new SettingsViewModel(
                 sp.GetRequiredService<IUpdateService>(),
                 sp.GetRequiredService<IAppConfigService>(),
-                sp.GetRequiredService<IThemeService>()));
+                sp.GetRequiredService<IThemeService>(),
+                sp.GetRequiredService<FileLoggerSettings>(),
+                sp.GetRequiredService<ILogFileLauncher>(),
+                sp.GetRequiredService<ILogger<SettingsViewModel>>()));
 
         services.AddSingleton<MainWindowViewModel>(sp =>
             new MainWindowViewModel(
@@ -91,7 +116,8 @@ public static class ServiceCollectionExtensions
                 sp.GetRequiredService<LoginViewModel>(),
                 sp.GetRequiredService<PlaybackBarViewModel>(),
                 sp.GetRequiredService<SettingsViewModel>(),
-                sp.GetRequiredService<ILibraryPageFactory>()));
+                sp.GetRequiredService<ILibraryPageFactory>(),
+                sp.GetRequiredService<ILogger<MainWindowViewModel>>()));
 
         // Library page ViewModels (transient so each sign-in starts with fresh pages).
         services.AddTransient<HomeViewModel>(sp =>

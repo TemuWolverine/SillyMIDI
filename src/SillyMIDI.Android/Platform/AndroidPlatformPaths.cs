@@ -18,4 +18,7 @@ public sealed class AndroidPlatformPaths : IPlatformPaths
 
     public string GetImageCacheDirectory() =>
         Path.Combine(_context.CacheDir?.AbsolutePath ?? GetConfigDirectory(), "Images");
+
+    public string GetLogDirectory() =>
+        Path.Combine(GetConfigDirectory(), "Logs");
 }

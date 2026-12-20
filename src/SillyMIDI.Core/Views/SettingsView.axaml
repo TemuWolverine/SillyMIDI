@@ -240,6 +240,89 @@
         </Border>
       </StackPanel>
 
+      <!-- Logging Section -->
+      <StackPanel Spacing="10">
+        <TextBlock Classes="LabelLarge"
+                   Text="Logging"
+                   Foreground="{DynamicResource Primary}"
+                   Margin="4,0,0,0" />
+
+        <Border CornerRadius="20"
+                Background="{DynamicResource SurfaceContainer}"
+                Padding="20">
+          <StackPanel Spacing="18">
+            <!-- Enable logging toggle -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Classes="TitleSmall" Text="Enable file logging" />
+                <TextBlock Classes="BodySmall"
+                           Text="Write diagnostic events to a local log file for troubleshooting."
+                           Foreground="{DynamicResource OnSurfaceVariant}"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1"
+                            IsChecked="{Binding LoggingEnabled, Mode=TwoWay}"
+                            OnContent=""
+                            OffContent=""
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="Enable file logging" />
+            </Grid>
+
+            <theme:Divider />
+
+            <!-- Log level picker -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Classes="TitleSmall" Text="Log level" />
+                <TextBlock Classes="BodySmall"
+                           Text="Minimum severity written to the log file."
+                           Foreground="{DynamicResource OnSurfaceVariant}"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+              <ComboBox Grid.Column="1"
+                        ItemsSource="{Binding AvailableLogLevels}"
+                        SelectedItem="{Binding FileLogLevel, Mode=TwoWay}"
+                        IsEnabled="{Binding LoggingEnabled}"
+                        MinWidth="160"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="File log level" />
+            </Grid>
+
+            <theme:Divider />
+
+            <!-- Log file path & reveal action -->
+            <StackPanel Spacing="12">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                  <TextBlock Classes="TitleSmall" Text="Log file" />
+                  <TextBlock Classes="BodySmall"
+                             Text="{Binding LogFilePath}"
+                             Foreground="{DynamicResource OnSurfaceVariant}"
+                             TextWrapping="Wrap" />
+                </StackPanel>
+                <Button Grid.Column="1"
+                        Classes="FilledTonal"
+                        Content="Show log file"
+                        Command="{Binding ShowLogFileCommand}"
+                        IsEnabled="{Binding CanShowLogFile}"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="Show log file" />
+              </Grid>
+
+              <Border IsVisible="{Binding HasLogActionMessage}"
+                      CornerRadius="12"
+                      Padding="14,10"
+                      Background="{DynamicResource SurfaceContainerHigh}">
+                <TextBlock Classes="BodySmall"
+                           Text="{Binding LogActionMessage}"
+                           Foreground="{DynamicResource OnSurfaceVariant}"
+                           TextWrapping="Wrap" />
+              </Border>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
       <!-- Connection Section -->
       <StackPanel Spacing="10">
         <TextBlock Classes="LabelLarge"

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
 
 namespace SillyMIDI.Configuration;
 
@@ -8,6 +9,7 @@ namespace SillyMIDI.Configuration;
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(AppConfig))]
 [JsonSerializable(typeof(AppThemeMode))]
+[JsonSerializable(typeof(LogLevel))]
 public sealed partial class AppJsonContext : JsonSerializerContext
 {
 }

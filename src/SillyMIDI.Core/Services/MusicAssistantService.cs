@@ -1,4 +1,6 @@
 using Avalonia.Threading;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using SillyMIDI.MusicAssistant;
 using SillyMIDI.MusicAssistant.Events;
 using SillyMIDI.MusicAssistant.Helpers;
@@ -10,11 +12,17 @@ namespace SillyMIDI.Services;
 
 public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
 {
+    private readonly ILogger<MusicAssistantService> _logger;
     private MusicAssistantClient? _client;
     private IDisposable? _eventSubscription;
     private string? _currentServerUrl;
     private string? _currentUserName;
     private bool _isConnected;
+
+    public MusicAssistantService(ILogger<MusicAssistantService>? logger = null)
+    {
+        _logger = logger ?? NullLogger<MusicAssistantService>.Instance;
+    }
 
     public bool IsConnected => _isConnected && _client is not null;
     public string? CurrentServerUrl => _currentServerUrl;
@@ -58,6 +66,7 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
                 var authResult = await client.WithRpc().LoginRestAsync(username.Trim(), password, cancellationToken: cancellationToken).ConfigureAwait(false);
                 if (authResult is null || !authResult.Success || string.IsNullOrWhiteSpace(authResult.Token))
                 {
+                    _logger.LogWarning("REST login rejected for server {ServerUrl}.", normalized);
                     return new AuthResult(false, ErrorMessage: "Invalid username or password.");
                 }
 
@@ -69,6 +78,7 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
                 var connected = await client.WithWs().ConnectAsync(cancellationToken).ConfigureAwait(false);
                 if (!connected)
                 {
+                    _logger.LogWarning("WebSocket connection failed after login to {ServerUrl}.", normalized);
                     return new AuthResult(false, ErrorMessage: "Signed in, but could not establish WebSocket connection.");
                 }
 
@@ -77,11 +87,13 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
                 _currentUserName = authResult.User?.DisplayName ?? authResult.User?.Username ?? username.Trim();
                 _isConnected = true;
                 SubscribeEvents(client);
+                _logger.LogInformation("Signed in to Music Assistant server {ServerUrl} as {UserName}.", normalized, _currentUserName);
 
                 return new AuthResult(true, Token: token);
             }
             catch (Exception ex)
             {
+                _logger.LogError(ex, "Login failed for server {ServerUrl}.", normalized);
                 return new AuthResult(false, ErrorMessage: $"Connection failed: {ex.Message}");
             }
         }, cancellationToken);
@@ -112,6 +124,7 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
                 var connected = await client.WithWs().ConnectAsync(cancellationToken).ConfigureAwait(false);
                 if (!connected)
                 {
+                    _logger.LogWarning("Token reconnect WebSocket failed for {ServerUrl}.", normalized);
                     await client.WithWs().DisconnectAsync().ConfigureAwait(false);
                     return new AuthResult(false, ErrorMessage: "Saved token is invalid or server is unreachable.");
                 }
@@ -119,6 +132,7 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
                 var me = await client.WithWs().AuthMeAsync(cancellationToken).ConfigureAwait(false);
                 if (me?.Result is null)
                 {
+                    _logger.LogWarning("Saved session expired for {ServerUrl}.", normalized);
                     await client.WithWs().DisconnectAsync().ConfigureAwait(false);
                     return new AuthResult(false, ErrorMessage: "Saved session expired. Please sign in again.");
                 }
@@ -128,11 +142,13 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
                 _currentUserName = me.Result.DisplayName ?? me.Result.Username;
                 _isConnected = true;
                 SubscribeEvents(client);
+                _logger.LogInformation("Reconnected to Music Assistant server {ServerUrl} as {UserName}.", normalized, _currentUserName);
 
                 return new AuthResult(true, Token: token);
             }
             catch (Exception ex)
             {
+                _logger.LogError(ex, "Token reconnect failed for server {ServerUrl}.", normalized);
                 return new AuthResult(false, ErrorMessage: $"Could not reconnect with saved token: {ex.Message}");
             }
         }, cancellationToken);
@@ -155,9 +171,11 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable
             try
             {
                 await client.WithWs().DisconnectAsync().ConfigureAwait(false);
+                _logger.LogInformation("Disconnected from Music Assistant.");
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogDebug(ex, "Ignored error while disconnecting Music Assistant client.");
                 // Best-effort teardown.
             }
         }

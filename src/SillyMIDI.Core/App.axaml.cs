@@ -5,6 +5,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using SillyMIDI.DependencyInjection;
 using SillyMIDI.Platform;
 using SillyMIDI.ViewModels;
@@ -16,6 +17,7 @@ public sealed class App : Application
 {
     private ServiceProvider? _serviceProvider;
     private MainWindowViewModel? _mainViewModel;
+    private ILogger<App>? _logger;
 
     public static Action<IServiceCollection>? ConfiguredHostServices { get; private set; }
     public static SingleInstanceGuard? ConfiguredSingleInstance { get; private set; }
@@ -53,6 +55,8 @@ public sealed class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         _serviceProvider = BuildServiceProvider(ConfiguredHostServices);
+        _logger = _serviceProvider.GetRequiredService<ILogger<App>>();
+        _logger.LogInformation("SillyMIDI starting up.");
 
         var imageLoader = _serviceProvider.GetRequiredService<IAsyncImageLoader>();
         var previousLoader = ImageLoader.AsyncImageLoader;
@@ -97,8 +101,9 @@ public sealed class App : Application
                 var audioPlayback = _serviceProvider.GetRequiredService<IAudioPlaybackService>();
                 await audioPlayback.InitializeAsync();
             }
-            catch
+            catch (Exception ex)
             {
+                _logger?.LogWarning(ex, "Platform audio playback initialization failed.");
                 // Keep UI startup resilient when a platform audio backend is stubbed or unavailable.
             }
         }
@@ -116,6 +121,8 @@ public sealed class App : Application
             ConfiguredSingleInstance.ActivationRequested -= OnActivationRequested;
         }
 
+        _logger?.LogInformation("SillyMIDI shutting down.");
+        _logger = null;
         _mainViewModel = null;
 
         if (_serviceProvider is not null)

@@ -1,4 +1,5 @@
 using SillyMIDI.Configuration;
+using SillyMIDI.Logging;
 using SillyMIDI.Platform;
 using SillyMIDI.Services;
 using SillyMIDI.Tests.Fakes;
@@ -20,7 +21,9 @@ public sealed class MainWindowViewModelTests
         var navigation = new FakeNavigationService();
         var login = new LoginViewModel(fakeService);
         var playbackBar = new PlaybackBarViewModel(fakeService, artwork, dynamicColor, configService);
-        var settings = new SettingsViewModel(updates, configService, theme);
+        var logSettings = new FileLoggerSettings(Path.Combine(Path.GetDirectoryName(configPath) ?? Path.GetTempPath(), "sillymidi.log"));
+        var logLauncher = new FakeLogFileLauncher();
+        var settings = new SettingsViewModel(updates, configService, theme, logSettings, logLauncher);
         var libraryFactory = new LibraryPageFactory(
             () => new HomeViewModel(fakeService, navigation),
             () => new SearchViewModel(fakeService, navigation),

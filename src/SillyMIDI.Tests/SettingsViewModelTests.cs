@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Logging;
 using SillyMIDI.Configuration;
+using SillyMIDI.Logging;
 using SillyMIDI.Platform;
 using SillyMIDI.Services;
 using SillyMIDI.Tests.Fakes;
@@ -9,22 +11,26 @@ namespace SillyMIDI.Tests;
 
 public sealed class SettingsViewModelTests
 {
-    private static AppConfigService CreateConfigService()
+    private static (AppConfigService Config, FileLoggerSettings LogSettings, FakeLogFileLauncher Launcher) CreateDependencies()
     {
-        var tempPath = Path.Combine(Path.GetTempPath(), $"sillymidi-test-{Guid.NewGuid()}", "config.json");
-        return new AppConfigService(new AppConfigStore(tempPath));
+        var tempDir = Path.Combine(Path.GetTempPath(), $"sillymidi-test-{Guid.NewGuid()}");
+        var configService = new AppConfigService(new AppConfigStore(Path.Combine(tempDir, "config.json")));
+        var logSettings = new FileLoggerSettings(Path.Combine(tempDir, "sillymidi.log"));
+        var launcher = new FakeLogFileLauncher();
+        return (configService, logSettings, launcher);
     }
 
     [Fact]
     public void ThemeSelection_UpdatesThemeServiceAndConfig_AndUpdatesFlags()
     {
         var updates = new FakeUpdateService();
-        using var configService = CreateConfigService();
+        var (configService, logSettings, launcher) = CreateDependencies();
+        using var _ = configService;
         var themeService = new ThemeService();
         var themeChanges = new List<AppThemeMode>();
         configService.ConfigChanged += c => themeChanges.Add(c.ThemeMode);
 
-        var vm = new SettingsViewModel(updates, configService, themeService);
+        var vm = new SettingsViewModel(updates, configService, themeService, logSettings, launcher);
 
         vm.SelectLightThemeCommand.Execute(null);
         Assert.True(vm.IsLightTheme);
@@ -47,23 +53,30 @@ public sealed class SettingsViewModelTests
     public void SyncFromConfig_DoesNotTriggerPersistenceCallbacks()
     {
         var updates = new FakeUpdateService();
-        using var configService = CreateConfigService();
+        var (configService, logSettings, launcher) = CreateDependencies();
+        using var _ = configService;
         var themeService = new ThemeService();
         var configChanges = 0;
         configService.ConfigChanged += _ => configChanges++;
 
-        var vm = new SettingsViewModel(updates, configService, themeService);
+        var vm = new SettingsViewModel(updates, configService, themeService, logSettings, launcher);
 
         vm.SyncFromConfig(new AppConfig
         {
             ThemeMode = AppThemeMode.Dark,
             DynamicColorEnabled = false,
-            AutoCheckForUpdates = false
+            AutoCheckForUpdates = false,
+            LoggingEnabled = true,
+            FileLogLevel = LogLevel.Warning
         });
 
         Assert.Equal(AppThemeMode.Dark, vm.ThemeMode);
         Assert.False(vm.DynamicColorEnabled);
         Assert.False(vm.AutoCheckForUpdates);
+        Assert.True(vm.LoggingEnabled);
+        Assert.Equal(LogLevel.Warning, vm.FileLogLevel);
+        Assert.True(logSettings.IsEnabled);
+        Assert.Equal(LogLevel.Warning, logSettings.MinimumLevel);
         Assert.Equal(0, configChanges);
 
         vm.DynamicColorEnabled = true;
@@ -75,6 +88,35 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
+    public void LoggingSettings_UpdateLoggerAndShowFile()
+    {
+        var updates = new FakeUpdateService();
+        var (configService, logSettings, launcher) = CreateDependencies();
+        using var _ = configService;
+        var themeService = new ThemeService();
+        var vm = new SettingsViewModel(updates, configService, themeService, logSettings, launcher);
+
+        vm.LoggingEnabled = true;
+        vm.FileLogLevel = LogLevel.Debug;
+
+        Assert.True(logSettings.IsEnabled);
+        Assert.Equal(LogLevel.Debug, logSettings.MinimumLevel);
+        Assert.True(configService.Current.LoggingEnabled);
+        Assert.Equal(LogLevel.Debug, configService.Current.FileLogLevel);
+
+        launcher.ShouldSucceed = true;
+        vm.ShowLogFileCommand.Execute(null);
+        Assert.Equal(logSettings.LogFilePath, launcher.LastShownPath);
+        Assert.False(vm.HasLogActionMessage);
+
+        launcher.ShouldSucceed = false;
+        launcher.ErrorToReturn = "No log file yet.";
+        vm.ShowLogFileCommand.Execute(null);
+        Assert.True(vm.HasLogActionMessage);
+        Assert.Equal("No log file yet.", vm.LogActionMessage);
+    }
+
+    [Fact]
     public async Task UpdateWorkflow_CheckDownloadAndRestart_TransitionsCleanly()
     {
         var updates = new FakeUpdateService
@@ -82,10 +124,11 @@ public sealed class SettingsViewModelTests
             CheckResult = new UpdateCheckResult(UpdateCheckStatus.UpdateAvailable, "2.0.0", "New features!"),
             DownloadResult = new UpdateCheckResult(UpdateCheckStatus.ReadyToRestart, "2.0.0", "New features!")
         };
-        using var configService = CreateConfigService();
+        var (configService, logSettings, launcher) = CreateDependencies();
+        using var _ = configService;
         var themeService = new ThemeService();
         var stateChanges = 0;
-        var vm = new SettingsViewModel(updates, configService, themeService);
+        var vm = new SettingsViewModel(updates, configService, themeService, logSettings, launcher);
         vm.UpdateStateChanged += () => stateChanges++;
 
         await vm.CheckForUpdatesCommand.ExecuteAsync(null);
@@ -117,9 +160,10 @@ public sealed class SettingsViewModelTests
             IsSupported = status != UpdateCheckStatus.Unsupported,
             CheckResult = new UpdateCheckResult(status, ErrorMessage: status == UpdateCheckStatus.Error ? "Network failure" : null)
         };
-        using var configService = CreateConfigService();
+        var (configService, logSettings, launcher) = CreateDependencies();
+        using var _ = configService;
         var themeService = new ThemeService();
-        var vm = new SettingsViewModel(updates, configService, themeService);
+        var vm = new SettingsViewModel(updates, configService, themeService, logSettings, launcher);
 
         await vm.CheckForUpdatesCommand.ExecuteAsync(null);
 
@@ -135,9 +179,10 @@ public sealed class SettingsViewModelTests
         {
             CheckResult = new UpdateCheckResult(UpdateCheckStatus.Error, ErrorMessage: "Offline")
         };
-        using var configService = CreateConfigService();
+        var (configService, logSettings, launcher) = CreateDependencies();
+        using var _ = configService;
         var themeService = new ThemeService();
-        var vm = new SettingsViewModel(updates, configService, themeService);
+        var vm = new SettingsViewModel(updates, configService, themeService, logSettings, launcher);
 
         await vm.CheckForUpdatesSilentlyAsync();
         Assert.False(vm.HasUpdateError);

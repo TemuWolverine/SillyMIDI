@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
+
 namespace SillyMIDI.Configuration;
 
 public sealed class AppConfig
@@ -8,4 +11,8 @@ public sealed class AppConfig
     public AppThemeMode ThemeMode { get; set; } = AppThemeMode.System;
     public bool DynamicColorEnabled { get; set; } = true;
     public bool AutoCheckForUpdates { get; set; } = true;
+    public bool LoggingEnabled { get; set; }
+
+    [JsonConverter(typeof(JsonStringEnumConverter<LogLevel>))]
+    public LogLevel FileLogLevel { get; set; } = LogLevel.Information;
 }

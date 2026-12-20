@@ -23,4 +23,14 @@ public sealed class LinuxPlatformPaths : IPlatformPaths
 
         return Path.Combine(baseDir, "SillyMIDI", "Images");
     }
+
+    public string GetLogDirectory()
+    {
+        var xdg = Environment.GetEnvironmentVariable("XDG_STATE_HOME");
+        var baseDir = !string.IsNullOrWhiteSpace(xdg)
+            ? xdg
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "state");
+
+        return Path.Combine(baseDir, "SillyMIDI", "logs");
+    }
 }

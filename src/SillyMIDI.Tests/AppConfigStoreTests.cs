@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using SillyMIDI.Configuration;
 using Xunit;
 
@@ -18,6 +19,8 @@ public sealed class AppConfigStoreTests
         Assert.Equal(AppThemeMode.System, config.ThemeMode);
         Assert.True(config.DynamicColorEnabled);
         Assert.True(config.AutoCheckForUpdates);
+        Assert.False(config.LoggingEnabled);
+        Assert.Equal(LogLevel.Information, config.FileLogLevel);
     }
 
     [Fact]
@@ -36,6 +39,8 @@ public sealed class AppConfigStoreTests
             Assert.Equal(AppThemeMode.Dark, loaded.ThemeMode);
             Assert.False(loaded.DynamicColorEnabled);
             Assert.True(loaded.AutoCheckForUpdates);
+            Assert.False(loaded.LoggingEnabled);
+            Assert.Equal(LogLevel.Information, loaded.FileLogLevel);
         }
         finally
         {
@@ -61,7 +66,9 @@ public sealed class AppConfigStoreTests
                 LastSelectedPlayerId = "player-1",
                 ThemeMode = AppThemeMode.Dark,
                 DynamicColorEnabled = false,
-                AutoCheckForUpdates = false
+                AutoCheckForUpdates = false,
+                LoggingEnabled = true,
+                FileLogLevel = LogLevel.Debug
             };
 
             await store.SaveAsync(original);
@@ -69,12 +76,15 @@ public sealed class AppConfigStoreTests
             var loaded = await store.LoadAsync();
 
             Assert.DoesNotContain("password", rawJson, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("\"fileLogLevel\": \"Debug\"", rawJson);
             Assert.Equal("10.0.1.99:8095", loaded.ServerUrl);
             Assert.Equal("tok-example-123", loaded.AuthToken);
             Assert.Equal("player-1", loaded.LastSelectedPlayerId);
             Assert.Equal(AppThemeMode.Dark, loaded.ThemeMode);
             Assert.False(loaded.DynamicColorEnabled);
             Assert.False(loaded.AutoCheckForUpdates);
+            Assert.True(loaded.LoggingEnabled);
+            Assert.Equal(LogLevel.Debug, loaded.FileLogLevel);
         }
         finally
         {

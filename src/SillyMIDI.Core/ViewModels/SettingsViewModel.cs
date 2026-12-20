@@ -2,7 +2,10 @@ using Avalonia;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using SillyMIDI.Configuration;
+using SillyMIDI.Logging;
 using SillyMIDI.Platform;
 using SillyMIDI.Services;
 
@@ -13,21 +16,32 @@ public sealed partial class SettingsViewModel : PageViewModelBase
     private readonly IUpdateService _updateService;
     private readonly IAppConfigService _configService;
     private readonly IThemeService _themeService;
+    private readonly FileLoggerSettings _fileLoggerSettings;
+    private readonly ILogFileLauncher _logFileLauncher;
+    private readonly ILogger<SettingsViewModel> _logger;
 
     private bool _isSyncing;
 
     public SettingsViewModel(
         IUpdateService updateService,
         IAppConfigService configService,
-        IThemeService themeService)
+        IThemeService themeService,
+        FileLoggerSettings fileLoggerSettings,
+        ILogFileLauncher logFileLauncher,
+        ILogger<SettingsViewModel>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(updateService);
         ArgumentNullException.ThrowIfNull(configService);
         ArgumentNullException.ThrowIfNull(themeService);
+        ArgumentNullException.ThrowIfNull(fileLoggerSettings);
+        ArgumentNullException.ThrowIfNull(logFileLauncher);
 
         _updateService = updateService;
         _configService = configService;
         _themeService = themeService;
+        _fileLoggerSettings = fileLoggerSettings;
+        _logFileLauncher = logFileLauncher;
+        _logger = logger ?? NullLogger<SettingsViewModel>.Instance;
 
         Title = "Settings";
         _statusSummary = GetInitialStatusSummary();
@@ -40,6 +54,17 @@ public sealed partial class SettingsViewModel : PageViewModelBase
     public string RepositoryUrl => _updateService.RepositoryUrl;
     public bool IsUpdateSupported => _updateService.IsSupported;
     public bool IsVelopackInstalled => _updateService.IsInstalled;
+    public IReadOnlyList<LogLevel> AvailableLogLevels { get; } =
+    [
+        LogLevel.Trace,
+        LogLevel.Debug,
+        LogLevel.Information,
+        LogLevel.Warning,
+        LogLevel.Error,
+        LogLevel.Critical
+    ];
+    public string LogFilePath => _fileLoggerSettings.LogFilePath;
+    public bool CanShowLogFile => _logFileLauncher.IsSupported;
 
     [ObservableProperty]
     private AppThemeMode _themeMode = AppThemeMode.System;
@@ -53,6 +78,15 @@ public sealed partial class SettingsViewModel : PageViewModelBase
 
     [ObservableProperty]
     private bool _autoCheckForUpdates = true;
+
+    [ObservableProperty]
+    private bool _loggingEnabled;
+
+    [ObservableProperty]
+    private LogLevel _fileLogLevel = LogLevel.Information;
+
+    [ObservableProperty]
+    private string? _logActionMessage;
 
     [ObservableProperty]
     private bool _isCheckingForUpdates;
@@ -88,6 +122,7 @@ public sealed partial class SettingsViewModel : PageViewModelBase
     private string _userNameDisplay = string.Empty;
 
     public bool HasUserName => !string.IsNullOrWhiteSpace(UserNameDisplay);
+    public bool HasLogActionMessage => !string.IsNullOrWhiteSpace(LogActionMessage);
     public bool HasAvailableUpdate => UpdateStatus is UpdateCheckStatus.UpdateAvailable or UpdateCheckStatus.ReadyToRestart;
     public bool IsUpdateAvailable => UpdateStatus == UpdateCheckStatus.UpdateAvailable;
     public bool IsReadyToRestart => UpdateStatus == UpdateCheckStatus.ReadyToRestart;
@@ -125,6 +160,44 @@ public sealed partial class SettingsViewModel : PageViewModelBase
         {
             _ = _configService.UpdateAsync(c => c.AutoCheckForUpdates = value);
         }
+    }
+
+    partial void OnLoggingEnabledChanged(bool value)
+    {
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        _fileLoggerSettings.IsEnabled = value;
+        LogActionMessage = null;
+        _ = _configService.UpdateAsync(c => c.LoggingEnabled = value);
+
+        if (value)
+        {
+            _logger.LogInformation("File logging enabled (level: {LogLevel}).", FileLogLevel);
+        }
+    }
+
+    partial void OnFileLogLevelChanged(LogLevel value)
+    {
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        _fileLoggerSettings.MinimumLevel = value;
+        _ = _configService.UpdateAsync(c => c.FileLogLevel = value);
+
+        if (LoggingEnabled)
+        {
+            _logger.LogInformation("File log level changed to {LogLevel}.", value);
+        }
+    }
+
+    partial void OnLogActionMessageChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasLogActionMessage));
     }
 
     partial void OnIsCheckingForUpdatesChanged(bool value)
@@ -181,6 +254,9 @@ public sealed partial class SettingsViewModel : PageViewModelBase
             ThemeMode = config.ThemeMode;
             DynamicColorEnabled = config.DynamicColorEnabled;
             AutoCheckForUpdates = config.AutoCheckForUpdates;
+            LoggingEnabled = config.LoggingEnabled;
+            FileLogLevel = config.FileLogLevel;
+            _fileLoggerSettings.Apply(config);
         }
         finally
         {
@@ -403,6 +479,18 @@ public sealed partial class SettingsViewModel : PageViewModelBase
         }
 
         _updateService.ApplyUpdatesAndRestart();
+    }
+
+    [RelayCommand]
+    private void ShowLogFile()
+    {
+        if (_logFileLauncher.TryShowLogFile(LogFilePath, out var errorMessage))
+        {
+            LogActionMessage = null;
+            return;
+        }
+
+        LogActionMessage = errorMessage ?? "Unable to open the log file.";
     }
 
     [RelayCommand]

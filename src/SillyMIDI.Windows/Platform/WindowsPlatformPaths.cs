@@ -9,4 +9,7 @@ public sealed class WindowsPlatformPaths : IPlatformPaths
 
     public string GetImageCacheDirectory() =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SillyMIDI", "Images");
+
+    public string GetLogDirectory() =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SillyMIDI", "Logs");
 }

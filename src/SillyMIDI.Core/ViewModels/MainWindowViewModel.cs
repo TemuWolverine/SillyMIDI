@@ -1,5 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using SillyMIDI.Configuration;
 using SillyMIDI.Platform;
 using SillyMIDI.Services;
@@ -15,6 +17,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly IUpdateService _updateService;
     private readonly INavigationService _navigation;
     private readonly ILibraryPageFactory _libraryPageFactory;
+    private readonly ILogger<MainWindowViewModel> _logger;
 
     private bool _updateBannerDismissed;
     private HomeViewModel? _homeViewModel;
@@ -34,7 +37,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         LoginViewModel login,
         PlaybackBarViewModel playbackBar,
         SettingsViewModel settings,
-        ILibraryPageFactory libraryPageFactory)
+        ILibraryPageFactory libraryPageFactory,
+        ILogger<MainWindowViewModel>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(configService);
         ArgumentNullException.ThrowIfNull(service);
@@ -54,6 +58,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _updateService = updateService;
         _navigation = navigation;
         _libraryPageFactory = libraryPageFactory;
+        _logger = logger ?? NullLogger<MainWindowViewModel>.Instance;
 
         Login = login;
         PlaybackBar = playbackBar;
@@ -118,6 +123,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             Settings.SyncFromConfig(config);
             _themeService.ApplyTheme(config.ThemeMode);
             Login.ServerUrl = config.ServerUrl ?? string.Empty;
+            _logger.LogInformation("Loaded app configuration (theme: {ThemeMode}, autoUpdate: {AutoUpdate}, fileLogging: {LoggingEnabled}, logLevel: {LogLevel}).",
+                config.ThemeMode, config.AutoCheckForUpdates, config.LoggingEnabled, config.FileLogLevel);
 
             if (config.AutoCheckForUpdates && _updateService.IsSupported)
             {
@@ -133,6 +140,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                     return;
                 }
 
+                _logger.LogWarning("Auto-reconnect failed for {ServerUrl}: {ErrorMessage}", config.ServerUrl, auth.ErrorMessage);
                 Login.ErrorMessage = auth.ErrorMessage;
             }
 
@@ -256,6 +264,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task SignOutAsync()
     {
+        _logger.LogInformation("Signing out of Music Assistant.");
         await _service.DisconnectAsync();
         _dynamicColor.Clear();
         _navigation.Clear();

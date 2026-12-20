@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using SillyMIDI.Logging;
 using SillyMIDI.MusicAssistant.Models;
 using SillyMIDI.Platform;
 using SillyMIDI.Services;
@@ -22,6 +24,15 @@ public sealed class DependencyInjectionTests
         var libraryFactory = provider.GetRequiredService<ILibraryPageFactory>();
         var detailFactory = provider.GetRequiredService<IDetailViewModelFactory>();
         var navigation = provider.GetRequiredService<INavigationService>();
+        var loggerFactory = provider.GetRequiredService<ILoggerFactory>();
+        var logger = provider.GetRequiredService<ILogger>();
+        var typedLogger = provider.GetRequiredService<ILogger<MainWindowViewModel>>();
+        var loggerSettings = provider.GetRequiredService<FileLoggerSettings>();
+
+        Assert.NotNull(loggerFactory);
+        Assert.NotNull(logger);
+        Assert.NotNull(typedLogger);
+        Assert.EndsWith("sillymidi.log", loggerSettings.LogFilePath);
 
         Assert.IsType<DefaultPlatformPaths>(paths);
         Assert.IsType<NullAudioPlaybackService>(audio);

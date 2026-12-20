@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using SillyMIDI.Configuration;
 using SillyMIDI.MusicAssistant.Models;
 using SillyMIDI.MusicAssistant.Models.Enums;
@@ -18,6 +20,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     private readonly ArtworkBytesService _artworkBytes;
     private readonly IDynamicColorService _dynamicColor;
     private readonly IAppConfigService _configService;
+    private readonly ILogger<PlaybackBarViewModel> _logger;
     private DispatcherTimer? _progressTimer;
     private bool _lastDynamicColorEnabled;
 
@@ -34,7 +37,8 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         IMusicAssistantService service,
         ArtworkBytesService artworkBytes,
         IDynamicColorService dynamicColor,
-        IAppConfigService configService)
+        IAppConfigService configService,
+        ILogger<PlaybackBarViewModel>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(artworkBytes);
@@ -45,6 +49,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         _artworkBytes = artworkBytes;
         _dynamicColor = dynamicColor;
         _configService = configService;
+        _logger = logger ?? NullLogger<PlaybackBarViewModel>.Instance;
         _lastDynamicColorEnabled = configService.Current.DynamicColorEnabled;
 
         _service.PlayerUpdated += OnPlayerUpdated;
@@ -288,6 +293,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
+            _logger.LogWarning(ex, "Could not load players from Music Assistant.");
             StatusError = $"Could not load players: {ex.Message}";
         }
     }
@@ -771,6 +777,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
         if (peaks is { Count: > 0 })
         {
+            _logger.LogDebug("Loaded {PeakCount} waveform peaks for {TrackKey}.", peaks.Count, key);
             ApplyWaveformPeaks(peaks, key, token);
             return;
         }
@@ -781,6 +788,8 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         {
             return;
         }
+
+        _logger.LogDebug("No waveform data yet for {TrackKey}; retrying in {DelaySeconds}s.", key, retryDelay.TotalSeconds);
 
         try
         {
@@ -808,7 +817,12 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
         if (retryPeaks is { Count: > 0 } && !token.IsCancellationRequested && string.Equals(_lastWaveformTrackKey, key, StringComparison.Ordinal))
         {
+            _logger.LogDebug("Loaded {PeakCount} waveform peaks for {TrackKey} on retry.", retryPeaks.Count, key);
             ApplyWaveformPeaks(retryPeaks, key, token);
+        }
+        else if (!token.IsCancellationRequested)
+        {
+            _logger.LogDebug("No waveform data available for {TrackKey} after retry.", key);
         }
     }
 
@@ -836,8 +850,9 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         {
             throw;
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogDebug(ex, "Waveform fetch failed for candidate track.");
             return null;
         }
 
