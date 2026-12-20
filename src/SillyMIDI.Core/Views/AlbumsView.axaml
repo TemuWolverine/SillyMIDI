@@ -9,13 +9,7 @@
   <Grid RowDefinitions="Auto,*,Auto" Margin="24,16,24,16" RowSpacing="12">
     <!-- Row 0: Header + Error -->
     <StackPanel Grid.Row="0" Spacing="12">
-      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
-        <TextBlock Grid.Column="0" Classes="HeadlineMedium" Text="Albums" VerticalAlignment="Center" />
-        <CheckBox Grid.Column="1" Content="Favorites" IsChecked="{Binding FavoritesOnly}" VerticalAlignment="Center" />
-        <Button Grid.Column="2" Classes="Icon" Command="{Binding ReloadCommand}" ToolTip.Tip="Refresh" AutomationProperties.Name="Refresh albums">
-          <PathIcon Data="{DynamicResource IconRefresh}" Width="20" Height="20" />
-        </Button>
-      </Grid>
+      <controls:LibraryFilterBar />
 
       <Border IsVisible="{Binding HasError}" CornerRadius="16" Padding="18" Background="{DynamicResource ErrorContainer}">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -79,6 +73,12 @@
                   VerticalAlignment="Center">
         <PathIcon Data="{DynamicResource IconAlbum}" Width="40" Height="40" Foreground="{DynamicResource OnSurfaceVariant}" Opacity="0.6" />
         <TextBlock Classes="TitleMedium" Text="No albums found" HorizontalAlignment="Center" />
+        <Button Classes="FilledTonal"
+                Content="Clear filters"
+                Command="{Binding ClearFiltersCommand}"
+                IsVisible="{Binding HasActiveFilters}"
+                HorizontalAlignment="Center"
+                Margin="0,4,0,0" />
       </StackPanel>
     </Panel>
 

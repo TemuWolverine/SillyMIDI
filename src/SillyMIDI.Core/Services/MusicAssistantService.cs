@@ -403,13 +403,21 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
         return response.Result ?? new Search();
     }
 
-    public async Task<IReadOnlyList<Artist>> GetArtistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false)
+    public async Task<IReadOnlyList<Artist>> GetArtistsAsync(
+        int limit = 50,
+        int offset = 0,
+        bool favoriteOnly = false,
+        OrderBy order = OrderBy.name,
+        IReadOnlyList<int>? genreIds = null,
+        IReadOnlyList<string>? providers = null)
     {
         var response = await RequireWs().MusicArtistsLibraryItemsAsync(
             favorite: favoriteOnly ? true : null,
             limit: limit,
             offset: offset,
-            orderBy: "sort_name").ConfigureAwait(false);
+            orderBy: order == OrderBy.Unknown ? null : order.ToString(),
+            provider: providers is { Count: > 0 } ? [.. providers] : null,
+            genre: genreIds is { Count: > 0 } ? [.. genreIds] : null).ConfigureAwait(false);
         return response.Result ?? [];
     }
 
@@ -425,13 +433,23 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
         return response.Result ?? [];
     }
 
-    public async Task<IReadOnlyList<Album>> GetAlbumsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name)
+    public async Task<IReadOnlyList<Album>> GetAlbumsAsync(
+        int limit = 50,
+        int offset = 0,
+        bool favoriteOnly = false,
+        OrderBy order = OrderBy.name,
+        IReadOnlyList<int>? genreIds = null,
+        IReadOnlyList<AlbumType>? albumTypes = null,
+        IReadOnlyList<string>? providers = null)
     {
         var response = await RequireWs().MusicAlbumsLibraryItemsAsync(
             favorite: favoriteOnly ? true : null,
             limit: limit,
             offset: offset,
-            orderBy: order == OrderBy.Unknown ? null : order.ToString()).ConfigureAwait(false);
+            orderBy: order == OrderBy.Unknown ? null : order.ToString(),
+            provider: providers is { Count: > 0 } ? [.. providers] : null,
+            genre: genreIds is { Count: > 0 } ? [.. genreIds] : null,
+            albumTypes: albumTypes is { Count: > 0 } ? [.. albumTypes] : null).ConfigureAwait(false);
         return response.Result ?? [];
     }
 
@@ -441,23 +459,39 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
         return response.Result ?? [];
     }
 
-    public async Task<IReadOnlyList<Item>> GetTracksAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name)
+    public async Task<IReadOnlyList<Item>> GetTracksAsync(
+        int limit = 50,
+        int offset = 0,
+        bool favoriteOnly = false,
+        OrderBy order = OrderBy.name,
+        IReadOnlyList<int>? genreIds = null,
+        IReadOnlyList<string>? providers = null)
     {
         var response = await RequireWs().MusicTracksLibraryItemsAsync(
             favorite: favoriteOnly ? true : null,
             limit: limit,
             offset: offset,
-            orderBy: order == OrderBy.Unknown ? null : order.ToString()).ConfigureAwait(false);
+            orderBy: order == OrderBy.Unknown ? null : order.ToString(),
+            provider: providers is { Count: > 0 } ? [.. providers] : null,
+            genre: genreIds is { Count: > 0 } ? [.. genreIds] : null).ConfigureAwait(false);
         return response.Result ?? [];
     }
 
-    public async Task<IReadOnlyList<Playlist>> GetPlaylistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false)
+    public async Task<IReadOnlyList<Playlist>> GetPlaylistsAsync(
+        int limit = 50,
+        int offset = 0,
+        bool favoriteOnly = false,
+        OrderBy order = OrderBy.name,
+        IReadOnlyList<int>? genreIds = null,
+        IReadOnlyList<string>? providers = null)
     {
         var response = await RequireWs().MusicPlaylistsLibraryItemsAsync(
             favorite: favoriteOnly ? true : null,
             limit: limit,
             offset: offset,
-            orderBy: "name").ConfigureAwait(false);
+            orderBy: order == OrderBy.Unknown ? null : order.ToString(),
+            provider: providers is { Count: > 0 } ? [.. providers] : null,
+            genre: genreIds is { Count: > 0 } ? [.. genreIds] : null).ConfigureAwait(false);
         return response.Result ?? [];
     }
 
@@ -465,6 +499,215 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
     {
         var response = await RequireWs().MusicPlaylistsPlaylistTracksAsync(playlistId, provider).ConfigureAwait(false);
         return response.Result ?? [];
+    }
+
+    public async Task<IReadOnlyList<Genre>> GetGenresAsync(MediaType? mediaType = null, CancellationToken cancellationToken = default)
+    {
+        var ws = RequireWs();
+        try
+        {
+            var response = await ws.MusicGenresLibraryItemsAsync(
+                limit: 500,
+                orderBy: "name",
+                hideEmpty: true,
+                mediaType: mediaType,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            return response.Result ?? [];
+        }
+        catch (MusicAssistantException ex) when (mediaType is not null)
+        {
+            _logger.LogDebug(ex, "Genre query with mediaType {MediaType} failed; retrying with minimal arguments.", mediaType);
+        }
+        catch (MusicAssistantException ex)
+        {
+            _logger.LogDebug(ex, "Failed to load genres from Music Assistant.");
+            return [];
+        }
+
+        try
+        {
+            var fallback = await ws.MusicGenresLibraryItemsAsync(
+                limit: 500,
+                orderBy: "name",
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            return fallback.Result ?? [];
+        }
+        catch (MusicAssistantException ex)
+        {
+            _logger.LogDebug(ex, "Fallback genre query failed.");
+            return [];
+        }
+    }
+
+    public async Task<IReadOnlyList<LibrarySource>> GetLibrarySourcesAsync(CancellationToken cancellationToken = default)
+    {
+        var ws = RequireWs();
+        try
+        {
+            var response = await ws.ProvidersAsync(ProviderType.Music, cancellationToken).ConfigureAwait(false);
+            return ParseMusicProvidersJsonElement(response.Result);
+        }
+        catch (MusicAssistantException ex)
+        {
+            _logger.LogDebug(ex, "Providers query failed; falling back to config/providers.");
+        }
+
+        try
+        {
+            var fallback = await ws.ConfigProvidersAsync(
+                ProviderType.Music,
+                includeValues: false,
+                includeUnavailable: false,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            var configs = fallback.Result;
+            if (configs is null || configs.Count == 0)
+            {
+                return [];
+            }
+
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var sources = new List<LibrarySource>(configs.Count);
+            foreach (var config in configs)
+            {
+                if (config.Enabled == false || string.IsNullOrWhiteSpace(config.InstanceId))
+                {
+                    continue;
+                }
+
+                var instanceId = config.InstanceId.Trim();
+                if (!seen.Add(instanceId))
+                {
+                    continue;
+                }
+
+                var domain = string.IsNullOrWhiteSpace(config.Domain) ? null : config.Domain.Trim();
+                var displayName = FirstNonEmpty(config.Name, config.DefaultName)
+                    ?? FormatProviderDomain(domain)
+                    ?? instanceId;
+                sources.Add(new LibrarySource(instanceId, displayName, domain));
+            }
+
+            sources.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.DisplayName, b.DisplayName));
+            return sources;
+        }
+        catch (MusicAssistantException ex)
+        {
+            _logger.LogDebug(ex, "Fallback config/providers query failed.");
+            return [];
+        }
+    }
+
+    internal static IReadOnlyList<LibrarySource> ParseMusicProvidersJsonElement(JsonElement element)
+    {
+        if (element.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+        {
+            return [];
+        }
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var sources = new List<LibrarySource>();
+
+        if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in element.EnumerateArray())
+            {
+                TryAddMusicProvider(item, seen, sources);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in element.EnumerateObject())
+            {
+                TryAddMusicProvider(property.Value, seen, sources);
+            }
+        }
+
+        sources.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.DisplayName, b.DisplayName));
+        return sources;
+    }
+
+    private static void TryAddMusicProvider(JsonElement item, HashSet<string> seen, List<LibrarySource> sources)
+    {
+        if (item.ValueKind != JsonValueKind.Object)
+        {
+            return;
+        }
+
+        if (item.TryGetProperty("available", out var availableProp) && availableProp.ValueKind == JsonValueKind.False)
+        {
+            return;
+        }
+
+        if (item.TryGetProperty("type", out var typeProp) &&
+            typeProp.ValueKind == JsonValueKind.String &&
+            !string.Equals(typeProp.GetString(), "music", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var instanceId = ReadStringProperty(item, "instance_id");
+        if (string.IsNullOrWhiteSpace(instanceId) || !seen.Add(instanceId))
+        {
+            return;
+        }
+
+        var domain = ReadStringProperty(item, "domain");
+        var displayName = FirstNonEmpty(
+                ReadStringProperty(item, "name"),
+                ReadStringProperty(item, "default_name"))
+            ?? FormatProviderDomain(domain)
+            ?? instanceId;
+
+        sources.Add(new LibrarySource(instanceId, displayName, domain));
+    }
+
+    private static string? ReadStringProperty(JsonElement obj, string propertyName)
+    {
+        if (obj.TryGetProperty(propertyName, out var prop) && prop.ValueKind == JsonValueKind.String)
+        {
+            var value = prop.GetString()?.Trim();
+            return string.IsNullOrWhiteSpace(value) ? null : value;
+        }
+
+        return null;
+    }
+
+    private static string? FirstNonEmpty(params string?[] candidates)
+    {
+        foreach (var candidate in candidates)
+        {
+            if (!string.IsNullOrWhiteSpace(candidate))
+            {
+                return candidate.Trim();
+            }
+        }
+
+        return null;
+    }
+
+    private static string? FormatProviderDomain(string? domain)
+    {
+        if (string.IsNullOrWhiteSpace(domain))
+        {
+            return null;
+        }
+
+        var parts = domain.Trim().Split('_', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length == 0)
+        {
+            return null;
+        }
+
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var part = parts[i];
+            if (part.Length > 0)
+            {
+                parts[i] = char.ToUpperInvariant(part[0]) + part[1..];
+            }
+        }
+
+        return string.Join(' ', parts);
     }
 
     public async Task<Track?> GetTrackAsync(string itemId, string providerInstanceIdOrDomain)

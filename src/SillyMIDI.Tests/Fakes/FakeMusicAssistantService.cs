@@ -110,15 +110,87 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
     public IReadOnlyList<Item> RecentlyPlayedToReturn { get; set; } = [];
     public Task<IReadOnlyList<Item>> GetRecentlyPlayedAsync(int limit = 20) => Task.FromResult<IReadOnlyList<Item>>(RecentlyPlayedToReturn.Take(limit).ToList());
     public Task<Search> SearchAsync(string query, int limit = 25, bool libraryOnly = false) => Task.FromResult(new Search());
-    public Task<IReadOnlyList<Artist>> GetArtistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false) => Task.FromResult<IReadOnlyList<Artist>>([]);
+    public sealed record RecordedLibraryQuery(
+        int Limit,
+        int Offset,
+        bool FavoriteOnly,
+        OrderBy OrderBy,
+        IReadOnlyList<int>? GenreIds,
+        IReadOnlyList<AlbumType>? AlbumTypes,
+        IReadOnlyList<string>? Providers);
+
+    private readonly object _queryLock = new();
+    public List<RecordedLibraryQuery> ArtistQueries { get; } = [];
+    public List<RecordedLibraryQuery> AlbumQueries { get; } = [];
+    public List<RecordedLibraryQuery> TrackQueries { get; } = [];
+    public List<RecordedLibraryQuery> PlaylistQueries { get; } = [];
+
+    public IReadOnlyList<Genre> GenresToReturn { get; set; } = [];
+    public MediaType? LastGenreMediaType { get; private set; }
+    public IReadOnlyList<LibrarySource> LibrarySourcesToReturn { get; set; } = [];
+    public Func<int, int, bool, IReadOnlyList<Artist>>? ArtistsProvider { get; set; }
+    public Func<int, int, bool, IReadOnlyList<Album>>? AlbumsProvider { get; set; }
+    public Func<int, int, bool, IReadOnlyList<Playlist>>? PlaylistsProvider { get; set; }
+
+    public Task<IReadOnlyList<Artist>> GetArtistsAsync(
+        int limit = 50,
+        int offset = 0,
+        bool favoriteOnly = false,
+        OrderBy order = OrderBy.name,
+        IReadOnlyList<int>? genreIds = null,
+        IReadOnlyList<string>? providers = null)
+    {
+        lock (_queryLock)
+        {
+            ArtistQueries.Add(new RecordedLibraryQuery(limit, offset, favoriteOnly, order, genreIds, null, providers));
+        }
+
+        return Task.FromResult(ArtistsProvider is not null ? ArtistsProvider(limit, offset, favoriteOnly) : []);
+    }
+
     public Task<IReadOnlyList<Album>> GetArtistAlbumsAsync(string artistId, string provider) => Task.FromResult<IReadOnlyList<Album>>([]);
     public Task<IReadOnlyList<Item>> GetArtistTracksAsync(string artistId, string provider) => Task.FromResult<IReadOnlyList<Item>>([]);
-    public Task<IReadOnlyList<Album>> GetAlbumsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name) => Task.FromResult<IReadOnlyList<Album>>([]);
+
+    public Task<IReadOnlyList<Album>> GetAlbumsAsync(
+        int limit = 50,
+        int offset = 0,
+        bool favoriteOnly = false,
+        OrderBy order = OrderBy.name,
+        IReadOnlyList<int>? genreIds = null,
+        IReadOnlyList<AlbumType>? albumTypes = null,
+        IReadOnlyList<string>? providers = null)
+    {
+        lock (_queryLock)
+        {
+            AlbumQueries.Add(new RecordedLibraryQuery(limit, offset, favoriteOnly, order, genreIds, albumTypes, providers));
+        }
+
+        return Task.FromResult(AlbumsProvider is not null ? AlbumsProvider(limit, offset, favoriteOnly) : []);
+    }
+
     public Task<IReadOnlyList<Item>> GetAlbumTracksAsync(string albumId, string provider) => Task.FromResult<IReadOnlyList<Item>>([]);
     public int? LastGetTracksThreadId { get; private set; }
-    public Task<IReadOnlyList<Item>> GetTracksAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name)
+    public Func<int, int, bool, IReadOnlyList<Item>>? TracksProvider { get; set; }
+
+    public Task<IReadOnlyList<Item>> GetTracksAsync(
+        int limit = 50,
+        int offset = 0,
+        bool favoriteOnly = false,
+        OrderBy order = OrderBy.name,
+        IReadOnlyList<int>? genreIds = null,
+        IReadOnlyList<string>? providers = null)
     {
         LastGetTracksThreadId = Environment.CurrentManagedThreadId;
+        lock (_queryLock)
+        {
+            TrackQueries.Add(new RecordedLibraryQuery(limit, offset, favoriteOnly, order, genreIds, null, providers));
+        }
+
+        if (TracksProvider is not null)
+        {
+            return Task.FromResult(TracksProvider(limit, offset, favoriteOnly));
+        }
+
         IReadOnlyList<Item> items =
         [
             new Item { ItemId = "t1", Name = "Track 1", MediaType = MediaType.Track },
@@ -127,9 +199,31 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
         ];
         return Task.FromResult(items);
     }
-    public Func<int, int, bool, IReadOnlyList<Playlist>>? PlaylistsProvider { get; set; }
-    public Task<IReadOnlyList<Playlist>> GetPlaylistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false)
-        => Task.FromResult(PlaylistsProvider is not null ? PlaylistsProvider(limit, offset, favoriteOnly) : []);
+
+    public Task<IReadOnlyList<Playlist>> GetPlaylistsAsync(
+        int limit = 50,
+        int offset = 0,
+        bool favoriteOnly = false,
+        OrderBy order = OrderBy.name,
+        IReadOnlyList<int>? genreIds = null,
+        IReadOnlyList<string>? providers = null)
+    {
+        lock (_queryLock)
+        {
+            PlaylistQueries.Add(new RecordedLibraryQuery(limit, offset, favoriteOnly, order, genreIds, null, providers));
+        }
+
+        return Task.FromResult(PlaylistsProvider is not null ? PlaylistsProvider(limit, offset, favoriteOnly) : []);
+    }
+
+    public Task<IReadOnlyList<Genre>> GetGenresAsync(MediaType? mediaType = null, CancellationToken cancellationToken = default)
+    {
+        LastGenreMediaType = mediaType;
+        return Task.FromResult(GenresToReturn);
+    }
+
+    public Task<IReadOnlyList<LibrarySource>> GetLibrarySourcesAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult(LibrarySourcesToReturn);
     public Track? TrackToReturn { get; set; }
     public int GetTrackCallCount { get; private set; }
     public Task<Track?> GetTrackAsync(string itemId, string providerInstanceIdOrDomain)

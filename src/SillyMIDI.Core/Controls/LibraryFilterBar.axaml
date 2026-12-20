@@ -1,0 +1,216 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SillyMIDI.ViewModels"
+             xmlns:theme="using:CCSWE.Avalonia.Material"
+             x:Class="SillyMIDI.Controls.LibraryFilterBar"
+             x:DataType="vm:LibraryPageViewModelBase">
+  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+    <TextBlock Grid.Column="0"
+               Classes="HeadlineMedium"
+               Text="{Binding Title}"
+               VerticalAlignment="Center" />
+
+    <StackPanel Grid.Column="1"
+                Orientation="Horizontal"
+                Spacing="10"
+                VerticalAlignment="Center">
+      <!-- Sort dropdown -->
+      <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+        <PathIcon Data="{DynamicResource IconSort}"
+                  Width="18"
+                  Height="18"
+                  Foreground="{DynamicResource OnSurfaceVariant}"
+                  VerticalAlignment="Center" />
+        <ComboBox ItemsSource="{Binding SortOptions}"
+                  SelectedItem="{Binding SelectedSortOption, Mode=TwoWay}"
+                  MinWidth="205"
+                  VerticalAlignment="Center"
+                  ToolTip.Tip="Sort order"
+                  AutomationProperties.Name="Sort order">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:LibrarySortOption">
+              <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </StackPanel>
+
+      <!-- Filters flyout trigger -->
+      <Button Classes="FilterTrigger"
+              Classes.Active="{Binding HasActiveFilters}"
+              ToolTip.Tip="Filter library"
+              AutomationProperties.Name="Filter library">
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <PathIcon Data="{DynamicResource IconFilter}" Width="18" Height="18" />
+          <TextBlock Classes="LabelLarge" Text="{Binding FilterButtonText}" VerticalAlignment="Center" />
+        </StackPanel>
+        <Button.Flyout>
+          <Flyout Placement="BottomEdgeAlignedRight" Closed="OnFiltersFlyoutClosed">
+            <StackPanel Width="320" Spacing="10" Margin="4">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBlock Grid.Column="0"
+                           Classes="TitleSmall"
+                           Text="Filters"
+                           VerticalAlignment="Center" />
+                <Button Grid.Column="1"
+                        Classes="Text"
+                        Content="Clear all"
+                        Command="{Binding ClearFiltersCommand}"
+                        IsVisible="{Binding HasActiveFilters}"
+                        AutomationProperties.Name="Clear all filters" />
+              </Grid>
+
+              <theme:Divider />
+
+              <ScrollViewer MaxHeight="440"
+                            HorizontalScrollBarVisibility="Disabled"
+                            VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="12" Margin="0,0,8,0">
+                  <!-- Only favourites -->
+                  <CheckBox Content="Only favorites"
+                            IsChecked="{Binding FavoritesOnly, Mode=TwoWay}"
+                            AutomationProperties.Name="Only favorites" />
+
+                  <!-- Album type (Albums view only) -->
+                  <StackPanel Spacing="6" IsVisible="{Binding SupportsAlbumTypeFilter}">
+                    <theme:Divider />
+                    <TextBlock Classes="LabelLarge"
+                               Text="Album type"
+                               Foreground="{DynamicResource Primary}" />
+                    <ItemsControl ItemsSource="{Binding AlbumTypeOptions}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FilterCheckOptionViewModel">
+                          <CheckBox Content="{Binding Label}"
+                                    IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                    Margin="0,2" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+
+                  <!-- Genre -->
+                  <StackPanel Spacing="6">
+                    <theme:Divider />
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <TextBlock Classes="LabelLarge"
+                                 Text="Genre"
+                                 Foreground="{DynamicResource Primary}"
+                                 VerticalAlignment="Center" />
+                      <theme:CircularProgressIndicator IsIndeterminate="True"
+                                                       Width="14"
+                                                       Height="14"
+                                                       IsVisible="{Binding IsLoadingFilterOptions}" />
+                    </StackPanel>
+
+                    <ToggleButton x:Name="GenreDropdownToggle"
+                                  Classes="FilterDropdownTrigger"
+                                  IsChecked="{Binding IsGenreDropdownOpen, Mode=TwoWay}"
+                                  IsEnabled="{Binding HasGenreOptions}"
+                                  IsCheckedChanged="OnGenreDropdownCheckedChanged"
+                                  AutomationProperties.Name="Select genres">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBlock Grid.Column="0"
+                                   Classes="BodyMedium"
+                                   Text="{Binding GenreSummaryText}"
+                                   TextTrimming="CharacterEllipsis"
+                                   MaxLines="1"
+                                   VerticalAlignment="Center" />
+                        <Panel Grid.Column="1" VerticalAlignment="Center">
+                          <PathIcon Data="{DynamicResource IconChevronDown}"
+                                    Width="18"
+                                    Height="18"
+                                    IsVisible="{Binding !IsGenreDropdownOpen}" />
+                          <PathIcon Data="{DynamicResource IconChevronUp}"
+                                    Width="18"
+                                    Height="18"
+                                    IsVisible="{Binding IsGenreDropdownOpen}" />
+                        </Panel>
+                      </Grid>
+                    </ToggleButton>
+
+                    <Border IsVisible="{Binding IsGenreDropdownOpen}"
+                            CornerRadius="12"
+                            Padding="8"
+                            Background="{DynamicResource SurfaceContainerHigh}"
+                            BorderBrush="{DynamicResource OutlineVariant}"
+                            BorderThickness="1">
+                      <StackPanel Spacing="8">
+                        <TextBox x:Name="GenreSearchBox"
+                                 Text="{Binding GenreSearchText, Mode=TwoWay}"
+                                 PlaceholderText="Search genres..."
+                                 AutomationProperties.Name="Search genres" />
+                        <TextBlock Classes="BodySmall"
+                                   Text="No matching genres"
+                                   Foreground="{DynamicResource OnSurfaceVariant}"
+                                   Margin="4,4"
+                                   IsVisible="{Binding ShowNoMatchingGenresMessage}" />
+                        <ListBox Classes="VirtualizedList"
+                                 MaxHeight="220"
+                                 ItemsSource="{Binding FilteredGenreOptions}"
+                                 IsVisible="{Binding HasFilteredGenreOptions}">
+                          <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <VirtualizingStackPanel />
+                            </ItemsPanelTemplate>
+                          </ListBox.ItemsPanel>
+                          <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FilterCheckOptionViewModel">
+                              <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                        Margin="2,2"
+                                        HorizontalAlignment="Stretch">
+                                <TextBlock Text="{Binding Label}"
+                                           TextTrimming="CharacterEllipsis"
+                                           MaxLines="1" />
+                              </CheckBox>
+                            </DataTemplate>
+                          </ListBox.ItemTemplate>
+                        </ListBox>
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+
+                  <!-- Library source -->
+                  <StackPanel Spacing="6">
+                    <theme:Divider />
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <TextBlock Classes="LabelLarge"
+                                 Text="Library source"
+                                 Foreground="{DynamicResource Primary}"
+                                 VerticalAlignment="Center" />
+                      <theme:CircularProgressIndicator IsIndeterminate="True"
+                                                       Width="14"
+                                                       Height="14"
+                                                       IsVisible="{Binding IsLoadingFilterOptions}" />
+                    </StackPanel>
+                    <TextBlock Classes="BodySmall"
+                               Text="No library sources available"
+                               Foreground="{DynamicResource OnSurfaceVariant}"
+                               IsVisible="{Binding ShowNoSourcesMessage}" />
+                    <ItemsControl ItemsSource="{Binding SourceOptions}"
+                                  IsVisible="{Binding HasSourceOptions}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FilterCheckOptionViewModel">
+                          <CheckBox Content="{Binding Label}"
+                                    IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                    Margin="0,2" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </StackPanel>
+              </ScrollViewer>
+            </StackPanel>
+          </Flyout>
+        </Button.Flyout>
+      </Button>
+
+      <!-- Refresh button -->
+      <Button Classes="Icon"
+              Command="{Binding ReloadCommand}"
+              ToolTip.Tip="Refresh"
+              AutomationProperties.Name="{Binding RefreshAutomationName}">
+        <PathIcon Data="{DynamicResource IconRefresh}" Width="20" Height="20" />
+      </Button>
+    </StackPanel>
+  </Grid>
+</UserControl>

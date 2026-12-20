@@ -1,114 +1,102 @@
-using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SillyMIDI.MusicAssistant.Models;
+using SillyMIDI.MusicAssistant.Models.Enums;
 using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
 
-public sealed partial class AlbumsViewModel : PageViewModelBase
+public sealed partial class AlbumsViewModel : LibraryPageViewModelBase
 {
-    private const int PageSize = 50;
-    private readonly IMusicAssistantService _service;
-    private readonly INavigationService _nav;
-    private bool _loaded;
-    private int _loadVersion;
-
     public AlbumsViewModel(IMusicAssistantService service, INavigationService nav)
+        : base(service, nav, "Albums")
     {
-        _service = service;
-        _nav = nav;
-        Title = "Albums";
     }
 
     public BulkObservableCollection<MediaCardViewModel> Albums { get; } = [];
 
-    [ObservableProperty]
-    private bool _favoritesOnly;
+    protected override MediaType FilterMediaType => MediaType.Album;
 
-    [ObservableProperty]
-    private bool _canLoadMore;
+    public override bool SupportsAlbumTypeFilter => true;
 
-    [ObservableProperty]
-    private bool _isLoadingMore;
-
-    partial void OnFavoritesOnlyChanged(bool value)
+    protected override async Task ReloadCoreAsync()
     {
-        _ = ReloadAsync();
-    }
-
-    public override async Task InitializeAsync()
-    {
-        if (_loaded) return;
-        await ReloadAsync();
-    }
-
-    [RelayCommand]
-    private async Task ReloadAsync()
-    {
-        var version = Interlocked.Increment(ref _loadVersion);
+        var version = NextLoadVersion();
         IsLoading = true;
         CanLoadMore = false;
         ErrorMessage = null;
         try
         {
-            var favoritesOnly = FavoritesOnly;
-            var serverUrl = _service.CurrentServerUrl;
+            var query = CaptureQuerySnapshot();
+            var serverUrl = Service.CurrentServerUrl;
             var (cards, count) = await Task.Run(async () =>
             {
-                var items = await _service.GetAlbumsAsync(limit: PageSize, offset: 0, favoriteOnly: favoritesOnly).ConfigureAwait(false);
+                var items = await Service.GetAlbumsAsync(
+                    limit: PageSize,
+                    offset: 0,
+                    favoriteOnly: query.FavoriteOnly,
+                    order: query.OrderBy,
+                    genreIds: query.GenreIds,
+                    albumTypes: query.AlbumTypes,
+                    providers: query.Providers).ConfigureAwait(false);
                 var list = items.Select(a => new MediaCardViewModel(a, serverUrl, artworkSize: 256)).ToList();
                 return (list, items.Count);
             });
 
-            if (version != Volatile.Read(ref _loadVersion)) return;
+            if (!IsCurrentLoadVersion(version)) return;
 
             Albums.ReplaceAll(cards);
             CanLoadMore = count >= PageSize;
             IsEmpty = Albums.Count == 0;
-            _loaded = true;
+            MarkLoaded();
         }
         catch (Exception ex)
         {
-            if (version == Volatile.Read(ref _loadVersion))
+            if (IsCurrentLoadVersion(version))
             {
                 ErrorMessage = $"Failed to load albums: {ex.Message}";
             }
         }
         finally
         {
-            if (version == Volatile.Read(ref _loadVersion))
+            if (IsCurrentLoadVersion(version))
             {
                 IsLoading = false;
             }
         }
     }
 
-    [RelayCommand]
-    private async Task LoadMoreAsync()
+    protected override async Task LoadMoreCoreAsync()
     {
         if (IsLoading || IsLoadingMore || !CanLoadMore) return;
-        var version = Volatile.Read(ref _loadVersion);
+        var version = CurrentLoadVersion();
         var offset = Albums.Count;
-        var favoritesOnly = FavoritesOnly;
-        var serverUrl = _service.CurrentServerUrl;
+        var query = CaptureQuerySnapshot();
+        var serverUrl = Service.CurrentServerUrl;
         IsLoadingMore = true;
         try
         {
             var (cards, count) = await Task.Run(async () =>
             {
-                var items = await _service.GetAlbumsAsync(limit: PageSize, offset: offset, favoriteOnly: favoritesOnly).ConfigureAwait(false);
+                var items = await Service.GetAlbumsAsync(
+                    limit: PageSize,
+                    offset: offset,
+                    favoriteOnly: query.FavoriteOnly,
+                    order: query.OrderBy,
+                    genreIds: query.GenreIds,
+                    albumTypes: query.AlbumTypes,
+                    providers: query.Providers).ConfigureAwait(false);
                 var list = items.Select(a => new MediaCardViewModel(a, serverUrl, artworkSize: 256)).ToList();
                 return (list, items.Count);
             });
 
-            if (version != Volatile.Read(ref _loadVersion)) return;
+            if (!IsCurrentLoadVersion(version)) return;
 
             Albums.AddRange(cards);
             CanLoadMore = count >= PageSize;
         }
         catch (Exception ex)
         {
-            if (version == Volatile.Read(ref _loadVersion))
+            if (IsCurrentLoadVersion(version))
             {
                 ErrorMessage = $"Failed to load more albums: {ex.Message}";
             }
@@ -124,7 +112,7 @@ public sealed partial class AlbumsViewModel : PageViewModelBase
     {
         if (card?.Item is Album album)
         {
-            _nav.OpenAlbum(album);
+            Navigation.OpenAlbum(album);
         }
     }
 }
