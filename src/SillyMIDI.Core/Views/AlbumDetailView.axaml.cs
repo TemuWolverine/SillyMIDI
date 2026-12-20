@@ -13,7 +13,7 @@ public partial class AlbumDetailView : UserControl
 
     private void OnPlayTrackClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is AlbumDetailViewModel vm && sender is Button { DataContext: TrackRowVm row })
+        if (DataContext is AlbumDetailViewModel vm && sender is Button { DataContext: TrackRowViewModel row })
         {
             _ = vm.PlayTrackCommand.ExecuteAsync(row);
         }
@@ -21,7 +21,7 @@ public partial class AlbumDetailView : UserControl
 
     private void OnAddQueueClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is AlbumDetailViewModel vm && sender is Button { DataContext: TrackRowVm row })
+        if (DataContext is AlbumDetailViewModel vm && sender is Button { DataContext: TrackRowViewModel row })
         {
             _ = vm.AddToQueueCommand.ExecuteAsync(row);
         }
@@ -29,7 +29,7 @@ public partial class AlbumDetailView : UserControl
 
     private void OnToggleFavoriteClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is AlbumDetailViewModel vm && sender is Button { DataContext: TrackRowVm row })
+        if (DataContext is AlbumDetailViewModel vm && sender is Button { DataContext: TrackRowViewModel row })
         {
             _ = vm.ToggleTrackFavoriteCommand.ExecuteAsync(row);
         }

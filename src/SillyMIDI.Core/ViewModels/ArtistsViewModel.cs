@@ -20,7 +20,7 @@ public sealed partial class ArtistsViewModel : PageViewModelBase
         Title = "Artists";
     }
 
-    public BulkObservableCollection<MediaCardVm> Artists { get; } = [];
+    public BulkObservableCollection<MediaCardViewModel> Artists { get; } = [];
 
     [ObservableProperty]
     private bool _favoritesOnly;
@@ -55,7 +55,7 @@ public sealed partial class ArtistsViewModel : PageViewModelBase
             var (cards, count) = await Task.Run(async () =>
             {
                 var items = await _service.GetArtistsAsync(limit: PageSize, offset: 0, favoriteOnly: favoritesOnly).ConfigureAwait(false);
-                var list = items.Select(a => new MediaCardVm(a, serverUrl, artworkSize: 256)).ToList();
+                var list = items.Select(a => new MediaCardViewModel(a, serverUrl, artworkSize: 256)).ToList();
                 return (list, items.Count);
             });
 
@@ -96,7 +96,7 @@ public sealed partial class ArtistsViewModel : PageViewModelBase
             var (cards, count) = await Task.Run(async () =>
             {
                 var items = await _service.GetArtistsAsync(limit: PageSize, offset: offset, favoriteOnly: favoritesOnly).ConfigureAwait(false);
-                var list = items.Select(a => new MediaCardVm(a, serverUrl, artworkSize: 256)).ToList();
+                var list = items.Select(a => new MediaCardViewModel(a, serverUrl, artworkSize: 256)).ToList();
                 return (list, items.Count);
             });
 
@@ -119,7 +119,7 @@ public sealed partial class ArtistsViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private void OpenArtist(MediaCardVm? card)
+    private void OpenArtist(MediaCardViewModel? card)
     {
         if (card?.Item is Artist artist)
         {

@@ -4,9 +4,9 @@ using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
 
-public sealed partial class TrackRowVm : ObservableObject
+public sealed partial class TrackRowViewModel : ObservableObject
 {
-    public TrackRowVm(MediaItemBase item, string? serverUrl, int index = 0)
+    public TrackRowViewModel(MediaItemBase item, string? serverUrl, int index = 0)
     {
         Item = item;
         Index = index;

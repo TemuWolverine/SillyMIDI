@@ -26,8 +26,8 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase
     public string? ImageUrl { get; }
     public string? Description { get; }
     public bool HasDescription { get; }
-    public BulkObservableCollection<MediaCardVm> Albums { get; } = [];
-    public BulkObservableCollection<TrackRowVm> Tracks { get; } = [];
+    public BulkObservableCollection<MediaCardViewModel> Albums { get; } = [];
+    public BulkObservableCollection<TrackRowViewModel> Tracks { get; } = [];
 
     public bool HasAlbums => Albums.Count > 0;
     public bool HasTracks => Tracks.Count > 0;
@@ -48,8 +48,8 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase
                 var tracksTask = _service.GetArtistTracksAsync(id, provider);
                 await Task.WhenAll(albumsTask, tracksTask).ConfigureAwait(false);
 
-                var albums = albumsTask.Result.Select(a => new MediaCardVm(a, serverUrl, artworkSize: 256)).ToList();
-                var tracks = tracksTask.Result.Select((t, i) => new TrackRowVm(t, serverUrl, i + 1)).ToList();
+                var albums = albumsTask.Result.Select(a => new MediaCardViewModel(a, serverUrl, artworkSize: 256)).ToList();
+                var tracks = tracksTask.Result.Select((t, i) => new TrackRowViewModel(t, serverUrl, i + 1)).ToList();
                 return (albums, tracks);
             });
 
@@ -77,7 +77,7 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private void OpenAlbum(MediaCardVm? card)
+    private void OpenAlbum(MediaCardViewModel? card)
     {
         if (card?.Item is Album album)
         {
@@ -86,19 +86,19 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private async Task PlayTrackAsync(TrackRowVm? row)
+    private async Task PlayTrackAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Play);
     }
 
     [RelayCommand]
-    private async Task QueueNextAsync(TrackRowVm? row)
+    private async Task QueueNextAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Next);
     }
 
     [RelayCommand]
-    private async Task AddToQueueAsync(TrackRowVm? row)
+    private async Task AddToQueueAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Add);
     }

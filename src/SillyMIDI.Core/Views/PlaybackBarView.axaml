@@ -161,7 +161,7 @@
                 <ScrollViewer MaxHeight="320">
                   <ItemsControl ItemsSource="{Binding Players}">
                     <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:PlayerItemVm">
+                      <DataTemplate x:DataType="vm:PlayerItemViewModel">
                         <Border CornerRadius="14"
                                 Padding="6,4"
                                 Margin="0,2"

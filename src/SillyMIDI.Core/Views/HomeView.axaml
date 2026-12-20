@@ -46,7 +46,7 @@
           </ItemsPanelTemplate>
         </ListBox.ItemsPanel>
         <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="vm:RecommendationSectionVm">
+          <DataTemplate x:DataType="vm:RecommendationSectionViewModel">
             <StackPanel Spacing="12" Margin="0,0,0,28">
               <StackPanel Spacing="2">
                 <TextBlock Classes="TitleLarge" Text="{Binding Title}" />
@@ -63,7 +63,7 @@
                     </ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:MediaCardVm">
+                    <DataTemplate x:DataType="vm:MediaCardViewModel">
                       <Button Classes="MediaCardButton" Width="172" Click="OnCardClick">
                         <StackPanel Spacing="10">
                           <controls:AsyncArtworkImage Width="152"

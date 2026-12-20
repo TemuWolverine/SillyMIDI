@@ -5,9 +5,9 @@ using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
 
-public sealed partial class MediaCardVm : ObservableObject
+public sealed partial class MediaCardViewModel : ObservableObject
 {
-    public MediaCardVm(MediaItemBase item, string? serverUrl, string? subtitleOverride = null, int artworkSize = ImageUrlHelper.DefaultSize)
+    public MediaCardViewModel(MediaItemBase item, string? serverUrl, string? subtitleOverride = null, int artworkSize = ImageUrlHelper.DefaultSize)
     {
         Item = item;
         Title = item.Name;

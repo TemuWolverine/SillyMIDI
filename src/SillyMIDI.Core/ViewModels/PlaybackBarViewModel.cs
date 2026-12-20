@@ -46,10 +46,10 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         _service.QueueTimeUpdated += OnQueueTimeUpdated;
     }
 
-    public BulkObservableCollection<PlayerItemVm> Players { get; } = [];
+    public BulkObservableCollection<PlayerItemViewModel> Players { get; } = [];
 
     [ObservableProperty]
-    private PlayerItemVm? _selectedPlayer;
+    private PlayerItemViewModel? _selectedPlayer;
 
     [ObservableProperty]
     private PlayerQueue? _activeQueue;
@@ -111,7 +111,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
     partial void OnElapsedSecondsChanged(double value)
     {
-        ElapsedText = TrackRowVm.FormatTime(value);
+        ElapsedText = TrackRowViewModel.FormatTime(value);
         if (!_isUserSeeking)
         {
             SyncProgressPercent();
@@ -120,7 +120,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
     partial void OnDurationSecondsChanged(double value)
     {
-        DurationText = TrackRowVm.FormatTime(value);
+        DurationText = TrackRowViewModel.FormatTime(value);
         if (!_isUserSeeking)
         {
             SyncProgressPercent();
@@ -135,7 +135,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         }
 
         var previewSeconds = (Math.Clamp(value, 0.0, 100.0) / 100.0) * Math.Max(0.0, DurationSeconds);
-        ElapsedText = TrackRowVm.FormatTime(previewSeconds);
+        ElapsedText = TrackRowViewModel.FormatTime(previewSeconds);
     }
 
     private void SyncProgressPercent()
@@ -249,13 +249,13 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
                 return players
                     .Where(IsOnlineAndAvailable)
                     .OrderBy(p => p.DisplayName ?? p.Name)
-                    .Select(p => new PlayerItemVm(p))
+                    .Select(p => new PlayerItemViewModel(p))
                     .ToList();
             });
 
             Players.ReplaceAll(playerVms);
 
-            PlayerItemVm? pick = null;
+            PlayerItemViewModel? pick = null;
             if (!string.IsNullOrEmpty(preferredPlayerId))
             {
                 pick = Players.FirstOrDefault(p => p.PlayerId == preferredPlayerId);
@@ -294,7 +294,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private async Task SelectPlayerAsync(PlayerItemVm? player)
+    private async Task SelectPlayerAsync(PlayerItemViewModel? player)
     {
         if (player is null)
         {
@@ -331,7 +331,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private async Task TogglePlayerPowerAsync(PlayerItemVm? player)
+    private async Task TogglePlayerPowerAsync(PlayerItemViewModel? player)
     {
         if (player is null)
         {
@@ -500,7 +500,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         var vm = Players.FirstOrDefault(p => p.PlayerId == player.PlayerId);
         if (vm is null)
         {
-            vm = new PlayerItemVm(player);
+            vm = new PlayerItemViewModel(player);
             var insertIndex = 0;
             while (insertIndex < Players.Count &&
                    string.Compare(Players[insertIndex].DisplayName, vm.DisplayName, StringComparison.OrdinalIgnoreCase) <= 0)

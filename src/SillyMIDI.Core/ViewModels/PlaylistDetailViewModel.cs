@@ -30,7 +30,7 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase
     [ObservableProperty]
     private bool _isFavorite;
 
-    public BulkObservableCollection<TrackRowVm> Tracks { get; } = [];
+    public BulkObservableCollection<TrackRowViewModel> Tracks { get; } = [];
 
     public override async Task InitializeAsync()
     {
@@ -45,7 +45,7 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase
             var rows = await Task.Run(async () =>
             {
                 var tracks = await _service.GetPlaylistTracksAsync(id, provider).ConfigureAwait(false);
-                return tracks.Select((t, i) => new TrackRowVm(t, serverUrl, i + 1)).ToList();
+                return tracks.Select((t, i) => new TrackRowViewModel(t, serverUrl, i + 1)).ToList();
             });
 
             Tracks.ReplaceAll(rows);
@@ -75,25 +75,25 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private async Task PlayTrackAsync(TrackRowVm? row)
+    private async Task PlayTrackAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Play);
     }
 
     [RelayCommand]
-    private async Task QueueNextAsync(TrackRowVm? row)
+    private async Task QueueNextAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Next);
     }
 
     [RelayCommand]
-    private async Task AddToQueueAsync(TrackRowVm? row)
+    private async Task AddToQueueAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Add);
     }
 
     [RelayCommand]
-    private async Task ToggleTrackFavoriteAsync(TrackRowVm? row)
+    private async Task ToggleTrackFavoriteAsync(TrackRowViewModel? row)
     {
         if (row is null) return;
         await _nav.ToggleFavorite(row.Item);

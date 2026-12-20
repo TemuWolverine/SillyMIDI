@@ -6,11 +6,6 @@ using SkiaSharp;
 
 namespace SillyMIDI.Services;
 
-public sealed record DynamicPalette(
-    Color Seed,
-    Dictionary<string, Color> DarkColors,
-    Dictionary<string, Color> LightColors);
-
 public sealed class DynamicColorService
 {
     private ResourceDictionary? _activeOverrides;

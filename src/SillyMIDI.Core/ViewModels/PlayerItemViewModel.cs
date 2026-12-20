@@ -4,9 +4,9 @@ using SillyMIDI.MusicAssistant.Models.Enums;
 
 namespace SillyMIDI.ViewModels;
 
-public sealed partial class PlayerItemVm : ObservableObject
+public sealed partial class PlayerItemViewModel : ObservableObject
 {
-    public PlayerItemVm(Player player)
+    public PlayerItemViewModel(Player player)
     {
         PlayerId = player.PlayerId ?? string.Empty;
         UpdateFrom(player);

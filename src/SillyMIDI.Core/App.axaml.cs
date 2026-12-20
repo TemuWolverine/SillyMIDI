@@ -2,8 +2,10 @@ using AsyncImageLoader;
 using AsyncImageLoader.Core.Caching;
 using AsyncImageLoader.Core.Pipeline;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using SillyMIDI.Configuration;
 using SillyMIDI.Platform;
 using SillyMIDI.Services;
@@ -20,12 +22,19 @@ public sealed class App : Application
     private MainWindowViewModel? _mainViewModel;
 
     public static PlatformServices? ConfiguredPlatformServices { get; private set; }
+    public static SingleInstanceGuard? ConfiguredSingleInstance { get; private set; }
     public PlatformServices PlatformServices { get; private set; } = PlatformServices.CreateDefault();
 
     public static void ConfigurePlatformServices(PlatformServices services)
     {
         ArgumentNullException.ThrowIfNull(services);
         ConfiguredPlatformServices = services;
+    }
+
+    public static void ConfigureSingleInstance(SingleInstanceGuard guard)
+    {
+        ArgumentNullException.ThrowIfNull(guard);
+        ConfiguredSingleInstance = guard;
     }
 
     public override void Initialize()
@@ -79,6 +88,12 @@ public sealed class App : Application
                 DataContext = _mainViewModel
             };
             desktop.ShutdownRequested += OnShutdownRequested;
+
+            if (ConfiguredSingleInstance is { IsPrimaryInstance: true } guard)
+            {
+                guard.ActivationRequested += OnActivationRequested;
+                guard.StartListening();
+            }
         }
         else if (ApplicationLifetime is ISingleViewApplicationLifetime singleView)
         {
@@ -112,6 +127,11 @@ public sealed class App : Application
 
     public void DisposeServices()
     {
+        if (ConfiguredSingleInstance is not null)
+        {
+            ConfiguredSingleInstance.ActivationRequested -= OnActivationRequested;
+        }
+
         _mainViewModel?.Dispose();
         _mainViewModel = null;
 
@@ -132,6 +152,32 @@ public sealed class App : Application
         {
             // Ignore disposal errors during shutdown.
         }
+    }
+
+    private void OnActivationRequested()
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } window })
+            {
+                return;
+            }
+
+            if (window.WindowState == WindowState.Minimized)
+            {
+                window.WindowState = WindowState.Normal;
+            }
+
+            window.Show();
+            window.Activate();
+
+            if (OperatingSystem.IsWindows())
+            {
+                var previousTopmost = window.Topmost;
+                window.Topmost = true;
+                window.Topmost = previousTopmost;
+            }
+        });
     }
 
     private void OnShutdownRequested(object? sender, ShutdownRequestedEventArgs e)

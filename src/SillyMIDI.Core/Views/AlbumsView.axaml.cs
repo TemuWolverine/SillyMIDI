@@ -13,7 +13,7 @@ public partial class AlbumsView : UserControl
 
     private void OnAlbumClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is AlbumsViewModel vm && sender is Button { DataContext: MediaCardVm card })
+        if (DataContext is AlbumsViewModel vm && sender is Button { DataContext: MediaCardViewModel card })
         {
             vm.OpenAlbumCommand.Execute(card);
         }

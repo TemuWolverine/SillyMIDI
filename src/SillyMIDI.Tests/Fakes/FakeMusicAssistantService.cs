@@ -1,0 +1,87 @@
+using SillyMIDI.MusicAssistant.Models;
+using SillyMIDI.MusicAssistant.Models.Enums;
+using SillyMIDI.Services;
+
+namespace SillyMIDI.Tests.Fakes;
+
+internal sealed class FakeMusicAssistantService : IMusicAssistantService
+{
+    public bool IsConnected { get; set; }
+    public string? CurrentServerUrl { get; set; } = "10.0.1.20:8095";
+    public string? CurrentUserName { get; set; } = "tester";
+    public bool PlayPauseCalled { get; private set; }
+    public RepeatMode? LastRepeatMode { get; private set; }
+
+    public event Action<Player>? PlayerUpdated;
+    public event Action<string>? PlayerRemoved;
+    public event Action<PlayerQueue>? QueueUpdated;
+    public event Action<QueueTimeUpdatedEvent>? QueueTimeUpdated;
+
+    public Task<AuthResult> LoginWithCredentialsAsync(string serverUrl, string username, string password, CancellationToken cancellationToken = default)
+        => Task.FromResult(username == "ok"
+            ? new AuthResult(true, Token: "token-xyz")
+            : new AuthResult(false, ErrorMessage: "Invalid credentials"));
+
+    public Task<AuthResult> ConnectWithTokenAsync(string serverUrl, string token, CancellationToken cancellationToken = default)
+        => Task.FromResult(new AuthResult(true, Token: token));
+
+    public Task DisconnectAsync() => Task.CompletedTask;
+
+    public IReadOnlyList<Player> PlayersToReturn { get; set; } =
+    [
+        new Player { PlayerId = "p1", DisplayName = "Living Room", Available = true, Powered = true, PlaybackState = PlaybackState.Paused, VolumeLevel = 42 }
+    ];
+
+    public Task<IReadOnlyList<Player>> GetPlayersAsync()
+        => Task.FromResult(PlayersToReturn);
+
+    public PlayerQueue ActiveQueueToReturn { get; set; } = new PlayerQueue { QueueId = "q1", ShuffleEnabled = false, RepeatMode = RepeatMode.Off };
+    public Task<PlayerQueue?> GetActiveQueueAsync(string playerId)
+        => Task.FromResult<PlayerQueue?>(ActiveQueueToReturn);
+
+    public Task PlayMediaAsync(string queueId, MediaItemBase item, PlayMode mode = PlayMode.Play, bool radioMode = false) => Task.CompletedTask;
+    public Task PlayPauseAsync(string playerId) { PlayPauseCalled = true; return Task.CompletedTask; }
+    public Task NextAsync(string playerId) => Task.CompletedTask;
+    public Task PreviousAsync(string playerId) => Task.CompletedTask;
+    public int? LastSeekPositionSeconds { get; private set; }
+    public Task SeekAsync(string queueId, int positionSeconds) { LastSeekPositionSeconds = positionSeconds; return Task.CompletedTask; }
+    public Task SetVolumeAsync(string playerId, int volumeLevel) => Task.CompletedTask;
+    public Task SetMuteAsync(string playerId, bool muted) => Task.CompletedTask;
+    public Task SetShuffleAsync(string queueId, bool shuffleEnabled) => Task.CompletedTask;
+    public Task SetRepeatAsync(string queueId, RepeatMode repeatMode) { LastRepeatMode = repeatMode; return Task.CompletedTask; }
+    public Task SetPowerAsync(string playerId, bool powered) => Task.CompletedTask;
+    public Task<IReadOnlyList<Recommendation>> GetRecommendationsAsync() => Task.FromResult<IReadOnlyList<Recommendation>>([]);
+    public Task<IReadOnlyList<Item>> GetRecentlyPlayedAsync(int limit = 20) => Task.FromResult<IReadOnlyList<Item>>([]);
+    public Task<Search> SearchAsync(string query, int limit = 25, bool libraryOnly = false) => Task.FromResult(new Search());
+    public Task<IReadOnlyList<Artist>> GetArtistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false) => Task.FromResult<IReadOnlyList<Artist>>([]);
+    public Task<IReadOnlyList<Album>> GetArtistAlbumsAsync(string artistId, string provider) => Task.FromResult<IReadOnlyList<Album>>([]);
+    public Task<IReadOnlyList<Item>> GetArtistTracksAsync(string artistId, string provider) => Task.FromResult<IReadOnlyList<Item>>([]);
+    public Task<IReadOnlyList<Album>> GetAlbumsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name) => Task.FromResult<IReadOnlyList<Album>>([]);
+    public Task<IReadOnlyList<Item>> GetAlbumTracksAsync(string albumId, string provider) => Task.FromResult<IReadOnlyList<Item>>([]);
+    public int? LastGetTracksThreadId { get; private set; }
+    public Task<IReadOnlyList<Item>> GetTracksAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name)
+    {
+        LastGetTracksThreadId = Environment.CurrentManagedThreadId;
+        IReadOnlyList<Item> items =
+        [
+            new Item { ItemId = "t1", Name = "Track 1", MediaType = MediaType.Track },
+            new Item { ItemId = "t2", Name = "Track 2", MediaType = MediaType.Track },
+            new Item { ItemId = "t3", Name = "Track 3", MediaType = MediaType.Track }
+        ];
+        return Task.FromResult(items);
+    }
+    public Task<IReadOnlyList<Playlist>> GetPlaylistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false) => Task.FromResult<IReadOnlyList<Playlist>>([]);
+    public IReadOnlyList<double>? WaveformToReturn { get; set; }
+    public List<(string ItemId, string Provider)> WaveformCalls { get; } = [];
+    public Task<IReadOnlyList<double>?> GetWaveformAsync(string itemId, string providerInstanceIdOrDomain, CancellationToken cancellationToken = default)
+    {
+        WaveformCalls.Add((itemId, providerInstanceIdOrDomain));
+        return Task.FromResult(WaveformToReturn);
+    }
+    public Task<IReadOnlyList<Item>> GetPlaylistTracksAsync(string playlistId, string provider) => Task.FromResult<IReadOnlyList<Item>>([]);
+    public Task ToggleFavoriteAsync(MediaItemBase item) { item.Favorite = !item.Favorite; return Task.CompletedTask; }
+
+    public void RaisePlayerUpdated(Player player) => PlayerUpdated?.Invoke(player);
+    public void RaiseQueueUpdated(PlayerQueue queue) => QueueUpdated?.Invoke(queue);
+    public void Suppress() { PlayerUpdated?.ToString(); PlayerRemoved?.ToString(); QueueUpdated?.ToString(); QueueTimeUpdated?.ToString(); }
+}

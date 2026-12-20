@@ -2,9 +2,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace SillyMIDI.ViewModels;
 
-public sealed partial class RecommendationSectionVm : ObservableObject
+public sealed partial class RecommendationSectionViewModel : ObservableObject
 {
-    public RecommendationSectionVm(string title, string? subtitle, IReadOnlyList<MediaCardVm> items)
+    public RecommendationSectionViewModel(string title, string? subtitle, IReadOnlyList<MediaCardViewModel> items)
     {
         Title = title;
         Subtitle = subtitle;
@@ -15,5 +15,5 @@ public sealed partial class RecommendationSectionVm : ObservableObject
     public string Title { get; }
     public string? Subtitle { get; }
     public bool HasSubtitle { get; }
-    public IReadOnlyList<MediaCardVm> Items { get; }
+    public IReadOnlyList<MediaCardViewModel> Items { get; }
 }

@@ -14,7 +14,7 @@ public partial class PlaybackBarView : UserControl
     private void OnPlayerRowClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is PlaybackBarViewModel vm &&
-            sender is Button { DataContext: PlayerItemVm player })
+            sender is Button { DataContext: PlayerItemViewModel player })
         {
             _ = vm.SelectPlayerCommand.ExecuteAsync(player);
             PlayerPickerButton.Flyout?.Hide();
@@ -24,7 +24,7 @@ public partial class PlaybackBarView : UserControl
     private void OnPlayerPowerClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is PlaybackBarViewModel vm &&
-            sender is Button { DataContext: PlayerItemVm player })
+            sender is Button { DataContext: PlayerItemViewModel player })
         {
             _ = vm.TogglePlayerPowerCommand.ExecuteAsync(player);
         }

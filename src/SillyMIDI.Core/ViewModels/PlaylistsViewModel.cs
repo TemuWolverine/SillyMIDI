@@ -20,7 +20,7 @@ public sealed partial class PlaylistsViewModel : PageViewModelBase
         Title = "Playlists";
     }
 
-    public BulkObservableCollection<MediaCardVm> Playlists { get; } = [];
+    public BulkObservableCollection<MediaCardViewModel> Playlists { get; } = [];
 
     [ObservableProperty]
     private bool _favoritesOnly;
@@ -49,7 +49,7 @@ public sealed partial class PlaylistsViewModel : PageViewModelBase
             var cards = await Task.Run(async () =>
             {
                 var items = await _service.GetPlaylistsAsync(limit: PageSize, offset: 0, favoriteOnly: favoritesOnly).ConfigureAwait(false);
-                return items.Select(p => new MediaCardVm(p, serverUrl, artworkSize: 256)).ToList();
+                return items.Select(p => new MediaCardViewModel(p, serverUrl, artworkSize: 256)).ToList();
             });
 
             if (version != Volatile.Read(ref _loadVersion)) return;
@@ -75,7 +75,7 @@ public sealed partial class PlaylistsViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private void OpenPlaylist(MediaCardVm? card)
+    private void OpenPlaylist(MediaCardViewModel? card)
     {
         if (card?.Item is Playlist playlist)
         {

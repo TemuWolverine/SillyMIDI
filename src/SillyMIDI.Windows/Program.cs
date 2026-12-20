@@ -12,6 +12,16 @@ internal static class Program
     {
         VelopackApp.Build().Run();
 
+        var paths = new WindowsPlatformPaths();
+        using var singleInstance = SingleInstanceGuard.TryAcquire(paths.GetConfigDirectory());
+        if (!singleInstance.IsPrimaryInstance)
+        {
+            singleInstance.SignalPrimaryInstance();
+            return;
+        }
+
+        App.ConfigureSingleInstance(singleInstance);
+
         BuildAvaloniaApp()
             .StartWithClassicDesktopLifetime(args);
     }

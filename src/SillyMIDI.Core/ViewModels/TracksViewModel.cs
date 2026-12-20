@@ -20,7 +20,7 @@ public sealed partial class TracksViewModel : PageViewModelBase
         Title = "Tracks";
     }
 
-    public BulkObservableCollection<TrackRowVm> Tracks { get; } = [];
+    public BulkObservableCollection<TrackRowViewModel> Tracks { get; } = [];
 
     [ObservableProperty]
     private bool _favoritesOnly;
@@ -55,7 +55,7 @@ public sealed partial class TracksViewModel : PageViewModelBase
             var (rows, count) = await Task.Run(async () =>
             {
                 var items = await _service.GetTracksAsync(limit: PageSize, offset: 0, favoriteOnly: favoritesOnly).ConfigureAwait(false);
-                var list = items.Select((t, i) => new TrackRowVm(t, serverUrl, i + 1)).ToList();
+                var list = items.Select((t, i) => new TrackRowViewModel(t, serverUrl, i + 1)).ToList();
                 return (list, items.Count);
             });
 
@@ -96,7 +96,7 @@ public sealed partial class TracksViewModel : PageViewModelBase
             var (rows, count) = await Task.Run(async () =>
             {
                 var items = await _service.GetTracksAsync(limit: PageSize, offset: offset, favoriteOnly: favoritesOnly).ConfigureAwait(false);
-                var list = items.Select((t, i) => new TrackRowVm(t, serverUrl, offset + i + 1)).ToList();
+                var list = items.Select((t, i) => new TrackRowViewModel(t, serverUrl, offset + i + 1)).ToList();
                 return (list, items.Count);
             });
 
@@ -119,25 +119,25 @@ public sealed partial class TracksViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private async Task PlayTrackAsync(TrackRowVm? row)
+    private async Task PlayTrackAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Play);
     }
 
     [RelayCommand]
-    private async Task QueueNextAsync(TrackRowVm? row)
+    private async Task QueueNextAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Next);
     }
 
     [RelayCommand]
-    private async Task AddToQueueAsync(TrackRowVm? row)
+    private async Task AddToQueueAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Add);
     }
 
     [RelayCommand]
-    private async Task ToggleFavoriteAsync(TrackRowVm? row)
+    private async Task ToggleFavoriteAsync(TrackRowViewModel? row)
     {
         if (row is null) return;
         await _nav.ToggleFavorite(row.Item);

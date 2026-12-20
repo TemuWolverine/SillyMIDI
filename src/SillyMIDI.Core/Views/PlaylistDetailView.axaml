@@ -44,7 +44,7 @@
 
       <ItemsControl ItemsSource="{Binding Tracks}">
         <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:TrackRowVm">
+          <DataTemplate x:DataType="vm:TrackRowViewModel">
             <Border Classes="TrackRow">
               <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
                 <controls:AsyncArtworkImage Grid.Column="0" Width="40" Height="40" DecodeWidth="96" ArtworkCornerRadius="8" ImageUrl="{Binding ImageUrl}" />

@@ -35,7 +35,7 @@
           </ItemsPanelTemplate>
         </ListBox.ItemsPanel>
         <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="vm:TrackRowVm">
+          <DataTemplate x:DataType="vm:TrackRowViewModel">
             <Border Classes="TrackRow">
               <Grid ColumnDefinitions="Auto,1.4*,*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
                 <controls:AsyncArtworkImage Grid.Column="0" Width="42" Height="42" DecodeWidth="96" ArtworkCornerRadius="10" ImageUrl="{Binding ImageUrl}" />

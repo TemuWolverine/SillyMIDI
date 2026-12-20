@@ -46,7 +46,7 @@
 
       <ItemsControl ItemsSource="{Binding Tracks}">
         <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:TrackRowVm">
+          <DataTemplate x:DataType="vm:TrackRowViewModel">
             <Border Classes="TrackRow">
               <Grid ColumnDefinitions="32,*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
                 <TextBlock Grid.Column="0" Classes="BodySmall" Text="{Binding TrackNumberText}" Foreground="{DynamicResource OnSurfaceVariant}" HorizontalAlignment="Center" VerticalAlignment="Center" />

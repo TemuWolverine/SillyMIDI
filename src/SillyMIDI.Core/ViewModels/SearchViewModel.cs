@@ -27,10 +27,10 @@ public sealed partial class SearchViewModel : PageViewModelBase
     [ObservableProperty]
     private bool _libraryOnly;
 
-    public BulkObservableCollection<MediaCardVm> Artists { get; } = [];
-    public BulkObservableCollection<MediaCardVm> Albums { get; } = [];
-    public BulkObservableCollection<MediaCardVm> Playlists { get; } = [];
-    public BulkObservableCollection<TrackRowVm> Tracks { get; } = [];
+    public BulkObservableCollection<MediaCardViewModel> Artists { get; } = [];
+    public BulkObservableCollection<MediaCardViewModel> Albums { get; } = [];
+    public BulkObservableCollection<MediaCardViewModel> Playlists { get; } = [];
+    public BulkObservableCollection<TrackRowViewModel> Tracks { get; } = [];
 
     public bool HasArtists => Artists.Count > 0;
     public bool HasAlbums => Albums.Count > 0;
@@ -94,10 +94,10 @@ public sealed partial class SearchViewModel : PageViewModelBase
             var (artists, albums, playlists, tracks) = await Task.Run(async () =>
             {
                 var results = await _service.SearchAsync(term, limit: 20, libraryOnly: libraryOnly).ConfigureAwait(false);
-                var artistCards = results.Artists?.Select(a => new MediaCardVm(a, serverUrl, artworkSize: 256)).ToList() ?? [];
-                var albumCards = results.Albums?.Select(a => new MediaCardVm(a, serverUrl, artworkSize: 256)).ToList() ?? [];
-                var playlistCards = results.Playlists?.Select(p => new MediaCardVm(p, serverUrl, artworkSize: 256)).ToList() ?? [];
-                var trackRows = results.Tracks?.Select((t, i) => new TrackRowVm(t, serverUrl, i + 1)).ToList() ?? [];
+                var artistCards = results.Artists?.Select(a => new MediaCardViewModel(a, serverUrl, artworkSize: 256)).ToList() ?? [];
+                var albumCards = results.Albums?.Select(a => new MediaCardViewModel(a, serverUrl, artworkSize: 256)).ToList() ?? [];
+                var playlistCards = results.Playlists?.Select(p => new MediaCardViewModel(p, serverUrl, artworkSize: 256)).ToList() ?? [];
+                var trackRows = results.Tracks?.Select((t, i) => new TrackRowViewModel(t, serverUrl, i + 1)).ToList() ?? [];
                 return (artistCards, albumCards, playlistCards, trackRows);
             });
 
@@ -149,7 +149,7 @@ public sealed partial class SearchViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private void OpenCard(MediaCardVm? card)
+    private void OpenCard(MediaCardViewModel? card)
     {
         if (card is null) return;
         switch (card.Item)
@@ -161,19 +161,19 @@ public sealed partial class SearchViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private async Task PlayTrackAsync(TrackRowVm? row)
+    private async Task PlayTrackAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Play);
     }
 
     [RelayCommand]
-    private async Task QueueNextAsync(TrackRowVm? row)
+    private async Task QueueNextAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Next);
     }
 
     [RelayCommand]
-    private async Task AddToQueueAsync(TrackRowVm? row)
+    private async Task AddToQueueAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItem(row.Item, PlayMode.Add);
     }

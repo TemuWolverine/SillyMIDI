@@ -13,7 +13,7 @@ public partial class ArtistDetailView : UserControl
 
     private void OnAlbumClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is ArtistDetailViewModel vm && sender is Button { DataContext: MediaCardVm card })
+        if (DataContext is ArtistDetailViewModel vm && sender is Button { DataContext: MediaCardViewModel card })
         {
             vm.OpenAlbumCommand.Execute(card);
         }
@@ -21,7 +21,7 @@ public partial class ArtistDetailView : UserControl
 
     private void OnPlayTrackClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is ArtistDetailViewModel vm && sender is Button { DataContext: TrackRowVm row })
+        if (DataContext is ArtistDetailViewModel vm && sender is Button { DataContext: TrackRowViewModel row })
         {
             _ = vm.PlayTrackCommand.ExecuteAsync(row);
         }
@@ -29,7 +29,7 @@ public partial class ArtistDetailView : UserControl
 
     private void OnAddQueueClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is ArtistDetailViewModel vm && sender is Button { DataContext: TrackRowVm row })
+        if (DataContext is ArtistDetailViewModel vm && sender is Button { DataContext: TrackRowViewModel row })
         {
             _ = vm.AddToQueueCommand.ExecuteAsync(row);
         }

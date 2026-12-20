@@ -3,10 +3,6 @@ using SillyMIDI.MusicAssistant.Models.Enums;
 
 namespace SillyMIDI.Services;
 
-public sealed record AuthResult(bool Success, string? Token = null, string? ErrorMessage = null);
-
-public sealed record QueueTimeUpdatedEvent(string QueueId, double ElapsedTime);
-
 public interface IMusicAssistantService
 {
     bool IsConnected { get; }

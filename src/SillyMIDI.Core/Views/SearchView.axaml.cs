@@ -13,7 +13,7 @@ public partial class SearchView : UserControl
 
     private void OnCardClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is SearchViewModel vm && sender is Button { DataContext: MediaCardVm card })
+        if (DataContext is SearchViewModel vm && sender is Button { DataContext: MediaCardViewModel card })
         {
             vm.OpenCardCommand.Execute(card);
         }
@@ -21,7 +21,7 @@ public partial class SearchView : UserControl
 
     private void OnPlayTrackClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is SearchViewModel vm && sender is Button { DataContext: TrackRowVm row })
+        if (DataContext is SearchViewModel vm && sender is Button { DataContext: TrackRowViewModel row })
         {
             _ = vm.PlayTrackCommand.ExecuteAsync(row);
         }
@@ -29,7 +29,7 @@ public partial class SearchView : UserControl
 
     private void OnAddQueueClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is SearchViewModel vm && sender is Button { DataContext: TrackRowVm row })
+        if (DataContext is SearchViewModel vm && sender is Button { DataContext: TrackRowViewModel row })
         {
             _ = vm.AddToQueueCommand.ExecuteAsync(row);
         }

@@ -18,8 +18,8 @@ public sealed partial class HomeViewModel : PageViewModelBase
         Title = "Home";
     }
 
-    public BulkObservableCollection<RecommendationSectionVm> Recommendations { get; } = [];
-    public BulkObservableCollection<TrackRowVm> RecentlyPlayed { get; } = [];
+    public BulkObservableCollection<RecommendationSectionViewModel> Recommendations { get; } = [];
+    public BulkObservableCollection<TrackRowViewModel> RecentlyPlayed { get; } = [];
 
     public bool HasRecommendations => Recommendations.Count > 0;
     public bool HasRecentlyPlayed => RecentlyPlayed.Count > 0;
@@ -48,13 +48,13 @@ public sealed partial class HomeViewModel : PageViewModelBase
                 var recentTask = _service.GetRecentlyPlayedAsync(16);
                 await Task.WhenAll(recTask, recentTask).ConfigureAwait(false);
 
-                var sections = new List<RecommendationSectionVm>();
+                var sections = new List<RecommendationSectionViewModel>();
                 if (recentTask.Result.Count > 0)
                 {
                     var recentCards = recentTask.Result
-                        .Select(i => new MediaCardVm(i, serverUrl, artworkSize: 256))
+                        .Select(i => new MediaCardViewModel(i, serverUrl, artworkSize: 256))
                         .ToList();
-                    sections.Add(new RecommendationSectionVm("Recently played", null, recentCards));
+                    sections.Add(new RecommendationSectionViewModel("Recently played", null, recentCards));
                 }
 
                 foreach (var rec in recTask.Result)
@@ -66,13 +66,13 @@ public sealed partial class HomeViewModel : PageViewModelBase
 
                     var cards = rec.Items
                         .Take(12)
-                        .Select(i => new MediaCardVm(i, serverUrl, artworkSize: 256))
+                        .Select(i => new MediaCardViewModel(i, serverUrl, artworkSize: 256))
                         .ToList();
-                    sections.Add(new RecommendationSectionVm(rec.Name, rec.Subtitle, cards));
+                    sections.Add(new RecommendationSectionViewModel(rec.Name, rec.Subtitle, cards));
                 }
 
                 var rows = recentTask.Result
-                    .Select((track, i) => new TrackRowVm(track, serverUrl, i + 1))
+                    .Select((track, i) => new TrackRowViewModel(track, serverUrl, i + 1))
                     .ToList();
 
                 return (sections, rows);
@@ -97,7 +97,7 @@ public sealed partial class HomeViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private async Task OpenCardAsync(MediaCardVm? card)
+    private async Task OpenCardAsync(MediaCardViewModel? card)
     {
         if (card is null)
         {
@@ -137,7 +137,7 @@ public sealed partial class HomeViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private async Task PlayTrackAsync(TrackRowVm? row)
+    private async Task PlayTrackAsync(TrackRowViewModel? row)
     {
         if (row is not null)
         {
@@ -146,7 +146,7 @@ public sealed partial class HomeViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private async Task QueueNextAsync(TrackRowVm? row)
+    private async Task QueueNextAsync(TrackRowViewModel? row)
     {
         if (row is not null)
         {
@@ -155,7 +155,7 @@ public sealed partial class HomeViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private async Task AddToQueueAsync(TrackRowVm? row)
+    private async Task AddToQueueAsync(TrackRowViewModel? row)
     {
         if (row is not null)
         {
