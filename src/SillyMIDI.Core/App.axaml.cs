@@ -69,7 +69,8 @@ public sealed class App : Application
             _musicAssistantService,
             _artworkBytesService,
             themeService,
-            dynamicColorService);
+            dynamicColorService,
+            PlatformServices.Updates);
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {

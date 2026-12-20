@@ -35,6 +35,9 @@
     <DataTemplate DataType="vm:PlaylistDetailViewModel">
       <views:PlaylistDetailView />
     </DataTemplate>
+    <DataTemplate DataType="vm:SettingsViewModel">
+      <views:SettingsView />
+    </DataTemplate>
   </UserControl.DataTemplates>
 
   <Panel>
@@ -65,28 +68,20 @@
                 Grid.Column="0"
                 Background="{DynamicResource Surface}">
           <DockPanel LastChildFill="True">
-            <!-- Bottom utility controls: Theme, Dynamic Color, Sign Out -->
+            <!-- Bottom utility controls: Settings, Sign Out -->
             <StackPanel DockPanel.Dock="Bottom"
                         Spacing="6"
                         Margin="0,8,0,14"
                         HorizontalAlignment="Center">
               <Button Classes="RailUtility"
-                      Classes.Active="{Binding DynamicColorEnabled}"
-                      Command="{Binding ToggleDynamicColorCommand}"
-                      ToolTip.Tip="Dynamic color from album art"
-                      AutomationProperties.Name="Toggle dynamic color">
-                <PathIcon Data="{DynamicResource IconPalette}" Width="20" Height="20" />
-              </Button>
-
-              <Button Classes="RailUtility"
-                      Command="{Binding CycleThemeCommand}"
-                      ToolTip.Tip="{Binding ThemeTooltip}"
-                      AutomationProperties.Name="Cycle theme mode">
-                <Panel>
-                  <PathIcon Data="{DynamicResource IconThemeSystem}" Width="20" Height="20" IsVisible="{Binding IsSystemThemeIcon}" />
-                  <PathIcon Data="{DynamicResource IconThemeDark}" Width="20" Height="20" IsVisible="{Binding IsDarkThemeIcon}" />
-                  <PathIcon Data="{DynamicResource IconThemeLight}" Width="20" Height="20" IsVisible="{Binding IsLightThemeIcon}" />
-                </Panel>
+                      Classes.Active="{Binding IsSettingsSelected}"
+                      Command="{Binding OpenSettingsCommand}"
+                      ToolTip.Tip="Settings"
+                      AutomationProperties.Name="Settings">
+                <theme:BadgedPanel>
+                  <PathIcon Data="{DynamicResource IconSettings}" Width="20" Height="20" />
+                  <theme:Badge IsVisible="{Binding HasAvailableUpdate}" />
+                </theme:BadgedPanel>
               </Button>
 
               <Button Classes="RailUtility"
@@ -132,6 +127,46 @@
                 ClipToBounds="True"
                 Background="{DynamicResource SurfaceContainerLow}">
           <DockPanel LastChildFill="True">
+            <!-- Slim dismissible update banner -->
+            <Border DockPanel.Dock="Top"
+                    IsVisible="{Binding ShowUpdateBanner}"
+                    Margin="16,12,16,0"
+                    Padding="14,10"
+                    CornerRadius="16"
+                    Background="{DynamicResource PrimaryContainer}">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                <PathIcon Grid.Column="0"
+                          Data="{DynamicResource IconUpdate}"
+                          Width="20"
+                          Height="20"
+                          Foreground="{DynamicResource OnPrimaryContainer}"
+                          VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1"
+                           Classes="LabelLarge"
+                           Text="{Binding UpdateBannerText}"
+                           Foreground="{DynamicResource OnPrimaryContainer}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                <StackPanel Grid.Column="2"
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            VerticalAlignment="Center">
+                  <Button Classes="Filled"
+                          Content="View in Settings"
+                          Command="{Binding OpenSettingsCommand}"
+                          IsVisible="{Binding !IsUpdateReadyToRestart}" />
+                  <Button Classes="Filled"
+                          Content="Restart now"
+                          Command="{Binding Settings.RestartToApplyUpdateCommand}"
+                          IsVisible="{Binding IsUpdateReadyToRestart}" />
+                  <Button Classes="Text"
+                          Content="Dismiss"
+                          Command="{Binding DismissUpdateBannerCommand}"
+                          Foreground="{DynamicResource OnPrimaryContainer}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+
             <!-- Contextual back bar for detail drill-downs -->
             <Border DockPanel.Dock="Top"
                     IsVisible="{Binding CanGoBack}"

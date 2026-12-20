@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using SillyMIDI.Configuration;
 using SillyMIDI.MusicAssistant.Models;
 using SillyMIDI.MusicAssistant.Models.Enums;
+using SillyMIDI.Platform;
 using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
@@ -14,9 +15,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly ArtworkBytesService _artworkBytes;
     private readonly ThemeService _themeService;
     private readonly DynamicColorService _dynamicColor;
+    private readonly IUpdateService _updateService;
     private readonly Stack<PageViewModelBase> _backStack = new();
 
     private AppConfig _config = new();
+    private bool _updateBannerDismissed;
     private LibraryNavigationCallbacks? _navCallbacks;
     private HomeViewModel? _homeVm;
     private SearchViewModel? _searchVm;
@@ -30,13 +33,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         IMusicAssistantService service,
         ArtworkBytesService artworkBytes,
         ThemeService themeService,
-        DynamicColorService dynamicColor)
+        DynamicColorService dynamicColor,
+        IUpdateService? updateService = null)
     {
         _configStore = configStore;
         _service = service;
         _artworkBytes = artworkBytes;
         _themeService = themeService;
         _dynamicColor = dynamicColor;
+        _updateService = updateService ?? NullUpdateService.Instance;
 
         PlaybackBar = new PlaybackBarViewModel(
             service,
@@ -46,10 +51,19 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             OnPlayerSelected);
 
         Login = new LoginViewModel(service, OnAuthenticated);
+
+        Settings = new SettingsViewModel(
+            _updateService,
+            onThemeModeChanged: OnThemeModeChangedFromSettings,
+            onDynamicColorChanged: OnDynamicColorChangedFromSettings,
+            onAutoCheckForUpdatesChanged: OnAutoCheckForUpdatesChangedFromSettings,
+            onSignOutRequested: SignOutAsync,
+            onUpdateStateChanged: OnUpdateStateChanged);
     }
 
     public LoginViewModel Login { get; }
     public PlaybackBarViewModel PlaybackBar { get; }
+    public SettingsViewModel Settings { get; }
 
     [ObservableProperty]
     private bool _isInitializing = true;
@@ -59,6 +73,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private int _selectedNavIndex;
+
+    [ObservableProperty]
+    private bool _isSettingsSelected;
 
     [ObservableProperty]
     private PageViewModelBase? _currentPage;
@@ -73,33 +90,25 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private bool _dynamicColorEnabled = true;
 
     [ObservableProperty]
-    private string _themeTooltip = "Theme: System";
+    private bool _hasAvailableUpdate;
 
-    public bool IsDarkThemeIcon => ThemeMode == AppThemeMode.Dark;
-    public bool IsLightThemeIcon => ThemeMode == AppThemeMode.Light;
-    public bool IsSystemThemeIcon => ThemeMode == AppThemeMode.System;
+    [ObservableProperty]
+    private bool _isUpdateReadyToRestart;
+
+    [ObservableProperty]
+    private bool _showUpdateBanner;
+
+    [ObservableProperty]
+    private string _updateBannerText = string.Empty;
 
     partial void OnSelectedNavIndexChanged(int value)
     {
-        if (!IsAuthenticated)
+        if (!IsAuthenticated || value < 0)
         {
             return;
         }
 
         NavigateToIndex(value);
-    }
-
-    partial void OnThemeModeChanged(AppThemeMode value)
-    {
-        ThemeTooltip = value switch
-        {
-            AppThemeMode.Dark => "Theme: Dark",
-            AppThemeMode.Light => "Theme: Light",
-            _ => "Theme: System"
-        };
-        OnPropertyChanged(nameof(IsDarkThemeIcon));
-        OnPropertyChanged(nameof(IsLightThemeIcon));
-        OnPropertyChanged(nameof(IsSystemThemeIcon));
     }
 
     public async Task InitializeAsync()
@@ -110,8 +119,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             _config = await _configStore.LoadAsync();
             ThemeMode = _config.ThemeMode;
             DynamicColorEnabled = _config.DynamicColorEnabled;
+            Settings.SyncFromConfig(_config);
             _themeService.ApplyTheme(ThemeMode);
             Login.ServerUrl = _config.ServerUrl ?? string.Empty;
+
+            if (_config.AutoCheckForUpdates && _updateService.IsSupported)
+            {
+                _ = Settings.CheckForUpdatesSilentlyAsync();
+            }
 
             if (!string.IsNullOrWhiteSpace(_config.ServerUrl) && !string.IsNullOrWhiteSpace(_config.AuthToken))
             {
@@ -144,7 +159,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private async Task EnterAuthenticatedShellAsync()
     {
         BuildLibraryViewModels();
+        Settings.UpdateConnectionInfo(_config.ServerUrl, _service.CurrentUserName);
         IsAuthenticated = true;
+        IsSettingsSelected = false;
         _backStack.Clear();
         CanGoBack = false;
         SelectedNavIndex = 0;
@@ -200,6 +217,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
+        IsSettingsSelected = false;
         _backStack.Clear();
         CanGoBack = false;
         CurrentPage = target;
@@ -231,20 +249,71 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void CycleTheme()
+    private void OpenSettings()
     {
-        ThemeMode = _themeService.CycleTheme();
-        _config.ThemeMode = ThemeMode;
-        _ = SaveConfigSafeAsync();
+        if (!IsAuthenticated)
+        {
+            return;
+        }
+
+        _backStack.Clear();
+        CanGoBack = false;
+        SelectedNavIndex = -1;
+        IsSettingsSelected = true;
+        ShowUpdateBanner = false;
+        CurrentPage = Settings;
     }
 
     [RelayCommand]
-    private async Task ToggleDynamicColorAsync()
+    private void DismissUpdateBanner()
     {
-        DynamicColorEnabled = !DynamicColorEnabled;
-        _config.DynamicColorEnabled = DynamicColorEnabled;
+        _updateBannerDismissed = true;
+        ShowUpdateBanner = false;
+    }
+
+    private void OnThemeModeChangedFromSettings(AppThemeMode mode)
+    {
+        ThemeMode = mode;
+        _themeService.ApplyTheme(mode);
+        _config.ThemeMode = mode;
+        _ = SaveConfigSafeAsync();
+    }
+
+    private async Task OnDynamicColorChangedFromSettings(bool enabled)
+    {
+        DynamicColorEnabled = enabled;
+        _config.DynamicColorEnabled = enabled;
         _ = SaveConfigSafeAsync();
         await PlaybackBar.RefreshDynamicColorAsync();
+    }
+
+    private void OnAutoCheckForUpdatesChangedFromSettings(bool enabled)
+    {
+        _config.AutoCheckForUpdates = enabled;
+        _ = SaveConfigSafeAsync();
+    }
+
+    private void OnUpdateStateChanged()
+    {
+        HasAvailableUpdate = Settings.HasAvailableUpdate;
+        IsUpdateReadyToRestart = Settings.IsReadyToRestart;
+
+        if (!Settings.HasAvailableUpdate)
+        {
+            UpdateBannerText = string.Empty;
+            ShowUpdateBanner = false;
+            return;
+        }
+
+        UpdateBannerText = Settings.IsReadyToRestart
+            ? (string.IsNullOrWhiteSpace(Settings.AvailableVersion)
+                ? "An update is ready to install."
+                : $"Version {Settings.AvailableVersion} is ready to install.")
+            : (string.IsNullOrWhiteSpace(Settings.AvailableVersion)
+                ? "A new update is available."
+                : $"Version {Settings.AvailableVersion} is available.");
+
+        ShowUpdateBanner = !_updateBannerDismissed && CurrentPage != Settings;
     }
 
     [RelayCommand]
@@ -254,8 +323,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _dynamicColor.Clear();
         _backStack.Clear();
         CanGoBack = false;
+        IsSettingsSelected = false;
         CurrentPage = null;
         IsAuthenticated = false;
+        Settings.UpdateConnectionInfo(null, null);
 
         _config.AuthToken = null;
         await SaveConfigSafeAsync();

@@ -29,6 +29,33 @@ public sealed class AppConfigStoreTests
         Assert.Null(config.AuthToken);
         Assert.Equal(AppThemeMode.System, config.ThemeMode);
         Assert.True(config.DynamicColorEnabled);
+        Assert.True(config.AutoCheckForUpdates);
+    }
+
+    [Fact]
+    public async Task LoadAsync_DefaultsAutoCheckForUpdatesToTrue_WhenOmittedInJson()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"sillymidi-test-{Guid.NewGuid()}");
+        var tempPath = Path.Combine(tempDir, "config.json");
+        try
+        {
+            Directory.CreateDirectory(tempDir);
+            await File.WriteAllTextAsync(tempPath, """{"themeMode":"Dark","dynamicColorEnabled":false}""");
+            var store = new AppConfigStore(tempPath);
+
+            var loaded = await store.LoadAsync();
+
+            Assert.Equal(AppThemeMode.Dark, loaded.ThemeMode);
+            Assert.False(loaded.DynamicColorEnabled);
+            Assert.True(loaded.AutoCheckForUpdates);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
     }
 
     [Fact]
@@ -45,7 +72,8 @@ public sealed class AppConfigStoreTests
                 AuthToken = "tok-example-123",
                 LastSelectedPlayerId = "player-1",
                 ThemeMode = AppThemeMode.Dark,
-                DynamicColorEnabled = false
+                DynamicColorEnabled = false,
+                AutoCheckForUpdates = false
             };
 
             await store.SaveAsync(original);
@@ -58,6 +86,7 @@ public sealed class AppConfigStoreTests
             Assert.Equal("player-1", loaded.LastSelectedPlayerId);
             Assert.Equal(AppThemeMode.Dark, loaded.ThemeMode);
             Assert.False(loaded.DynamicColorEnabled);
+            Assert.False(loaded.AutoCheckForUpdates);
         }
         finally
         {
@@ -606,6 +635,9 @@ public sealed class PlatformServicesTests
         Assert.False(string.IsNullOrWhiteSpace(services.Paths.GetImageCacheDirectory()));
         Assert.Equal("None", services.AudioPlayback.BackendName);
         Assert.False(services.AudioPlayback.IsSupported);
+        Assert.Same(NullUpdateService.Instance, services.Updates);
+        Assert.False(services.Updates.IsSupported);
+        Assert.Equal("https://github.com/TemuWolverine/WateryTart", services.Updates.RepositoryUrl);
 
         await services.AudioPlayback.InitializeAsync();
         await services.AudioPlayback.DisposeAsync();
@@ -616,7 +648,7 @@ public sealed class PlatformServicesTests
     {
         var paths = new FakePlatformPaths("/tmp/sillymidi-config", "/tmp/sillymidi-cache");
         var audio = new FakeAudioPlaybackService("FakeBackend");
-        var services = new PlatformServices("TestPlatform", paths, audio);
+        var services = new PlatformServices("TestPlatform", paths, audio, NullUpdateService.Instance);
 
         App.ConfigurePlatformServices(services);
 
@@ -624,5 +656,289 @@ public sealed class PlatformServicesTests
         Assert.Equal("TestPlatform", App.ConfiguredPlatformServices!.PlatformName);
         Assert.Same(paths, App.ConfiguredPlatformServices.Paths);
         Assert.Same(audio, App.ConfiguredPlatformServices.AudioPlayback);
+        Assert.Same(NullUpdateService.Instance, App.ConfiguredPlatformServices.Updates);
+    }
+}
+
+internal sealed class FakeUpdateService : IUpdateService
+{
+    public bool IsSupported { get; set; } = true;
+    public bool IsInstalled { get; set; } = true;
+    public string CurrentVersion { get; set; } = "1.0.0";
+    public string RepositoryUrl { get; set; } = UpdateConstants.GitHubRepositoryUrl;
+
+    public UpdateCheckResult CheckResult { get; set; } = new(UpdateCheckStatus.UpToDate);
+    public UpdateCheckResult DownloadResult { get; set; } = new(UpdateCheckStatus.ReadyToRestart, "1.1.0");
+    public int[] ProgressSteps { get; set; } = [25, 65, 100];
+
+    public int CheckCallCount { get; private set; }
+    public int DownloadCallCount { get; private set; }
+    public int ApplyCallCount { get; private set; }
+
+    public Task<UpdateCheckResult> CheckForUpdatesAsync(CancellationToken cancellationToken = default)
+    {
+        CheckCallCount++;
+        return Task.FromResult(CheckResult);
+    }
+
+    public Task<UpdateCheckResult> DownloadUpdateAsync(Action<int>? progress = null, CancellationToken cancellationToken = default)
+    {
+        DownloadCallCount++;
+        foreach (var step in ProgressSteps)
+        {
+            progress?.Invoke(step);
+        }
+        return Task.FromResult(DownloadResult);
+    }
+
+    public void ApplyUpdatesAndRestart()
+    {
+        ApplyCallCount++;
+    }
+}
+
+public sealed class SettingsViewModelTests
+{
+    [Fact]
+    public void ThemeSelection_InvokesCallback_AndUpdatesFlags()
+    {
+        var updates = new FakeUpdateService();
+        var themeChanges = new List<AppThemeMode>();
+        var vm = new SettingsViewModel(
+            updates,
+            mode => themeChanges.Add(mode),
+            _ => Task.CompletedTask,
+            _ => { },
+            () => Task.CompletedTask);
+
+        vm.SelectLightThemeCommand.Execute(null);
+        Assert.True(vm.IsLightTheme);
+        Assert.False(vm.IsDarkTheme);
+        Assert.False(vm.IsSystemTheme);
+
+        vm.SelectDarkThemeCommand.Execute(null);
+        Assert.True(vm.IsDarkTheme);
+
+        vm.SelectSystemThemeCommand.Execute(null);
+        Assert.True(vm.IsSystemTheme);
+
+        Assert.Equal([AppThemeMode.Light, AppThemeMode.Dark, AppThemeMode.System], themeChanges);
+    }
+
+    [Fact]
+    public void SyncFromConfig_DoesNotTriggerPersistenceCallbacks()
+    {
+        var updates = new FakeUpdateService();
+        var themeCalls = 0;
+        var dynamicCalls = 0;
+        var autoCheckCalls = 0;
+
+        var vm = new SettingsViewModel(
+            updates,
+            _ => themeCalls++,
+            _ => { dynamicCalls++; return Task.CompletedTask; },
+            _ => autoCheckCalls++,
+            () => Task.CompletedTask);
+
+        vm.SyncFromConfig(new AppConfig
+        {
+            ThemeMode = AppThemeMode.Dark,
+            DynamicColorEnabled = false,
+            AutoCheckForUpdates = false
+        });
+
+        Assert.Equal(AppThemeMode.Dark, vm.ThemeMode);
+        Assert.False(vm.DynamicColorEnabled);
+        Assert.False(vm.AutoCheckForUpdates);
+        Assert.Equal(0, themeCalls);
+        Assert.Equal(0, dynamicCalls);
+        Assert.Equal(0, autoCheckCalls);
+
+        vm.DynamicColorEnabled = true;
+        vm.AutoCheckForUpdates = true;
+
+        Assert.Equal(1, dynamicCalls);
+        Assert.Equal(1, autoCheckCalls);
+    }
+
+    [Fact]
+    public async Task UpdateWorkflow_CheckDownloadAndRestart_TransitionsCleanly()
+    {
+        var updates = new FakeUpdateService
+        {
+            CheckResult = new UpdateCheckResult(UpdateCheckStatus.UpdateAvailable, "2.0.0", "New features!"),
+            DownloadResult = new UpdateCheckResult(UpdateCheckStatus.ReadyToRestart, "2.0.0", "New features!")
+        };
+        var stateChanges = 0;
+        var vm = new SettingsViewModel(
+            updates,
+            _ => { },
+            _ => Task.CompletedTask,
+            _ => { },
+            () => Task.CompletedTask,
+            onUpdateStateChanged: () => stateChanges++);
+
+        await vm.CheckForUpdatesCommand.ExecuteAsync(null);
+        Assert.True(vm.IsUpdateAvailable);
+        Assert.True(vm.HasAvailableUpdate);
+        Assert.True(vm.HasReleaseNotes);
+        Assert.Equal("2.0.0", vm.AvailableVersion);
+        Assert.False(vm.HasUpdateError);
+
+        await vm.DownloadUpdateCommand.ExecuteAsync(null);
+        Assert.True(vm.IsReadyToRestart);
+        Assert.Equal(100, vm.DownloadProgress);
+        Assert.Equal(1, updates.DownloadCallCount);
+
+        vm.RestartToApplyUpdateCommand.Execute(null);
+        Assert.Equal(1, updates.ApplyCallCount);
+        Assert.True(stateChanges >= 2);
+    }
+
+    [Theory]
+    [InlineData(UpdateCheckStatus.UpToDate, false, false)]
+    [InlineData(UpdateCheckStatus.NotInstalled, false, false)]
+    [InlineData(UpdateCheckStatus.Unsupported, false, false)]
+    [InlineData(UpdateCheckStatus.Error, true, false)]
+    public async Task ManualCheck_HandlesTerminalStatuses(UpdateCheckStatus status, bool expectError, bool expectAvailable)
+    {
+        var updates = new FakeUpdateService
+        {
+            IsSupported = status != UpdateCheckStatus.Unsupported,
+            CheckResult = new UpdateCheckResult(status, ErrorMessage: status == UpdateCheckStatus.Error ? "Network failure" : null)
+        };
+        var vm = new SettingsViewModel(
+            updates,
+            _ => { },
+            _ => Task.CompletedTask,
+            _ => { },
+            () => Task.CompletedTask);
+
+        await vm.CheckForUpdatesCommand.ExecuteAsync(null);
+
+        Assert.Equal(expectError, vm.HasUpdateError);
+        Assert.Equal(expectAvailable, vm.HasAvailableUpdate);
+        Assert.Equal(status, vm.UpdateStatus);
+    }
+
+    [Fact]
+    public async Task SilentCheck_SuppressesErrorBanner_AndDetectsAvailableUpdate()
+    {
+        var updates = new FakeUpdateService
+        {
+            CheckResult = new UpdateCheckResult(UpdateCheckStatus.Error, ErrorMessage: "Offline")
+        };
+        var vm = new SettingsViewModel(
+            updates,
+            _ => { },
+            _ => Task.CompletedTask,
+            _ => { },
+            () => Task.CompletedTask);
+
+        await vm.CheckForUpdatesSilentlyAsync();
+        Assert.False(vm.HasUpdateError);
+        Assert.False(vm.HasAvailableUpdate);
+
+        updates.CheckResult = new UpdateCheckResult(UpdateCheckStatus.UpdateAvailable, "1.5.0");
+        await vm.CheckForUpdatesSilentlyAsync();
+        Assert.True(vm.HasAvailableUpdate);
+        Assert.Equal("1.5.0", vm.AvailableVersion);
+    }
+}
+
+public sealed class MainWindowViewModelTests
+{
+    [Fact]
+    public async Task InitializeAsync_AutoChecksUpdatesOnlyWhenEnabled()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"sillymidi-test-{Guid.NewGuid()}");
+        var tempPath = Path.Combine(tempDir, "config.json");
+        try
+        {
+            var store = new AppConfigStore(tempPath);
+            var fakeService = new ViewModelTests.FakeMusicAssistantService();
+            using var artwork = new ArtworkBytesService();
+            var theme = new ThemeService();
+            var dynamicColor = new DynamicColorService();
+            var updatesOn = new FakeUpdateService
+            {
+                CheckResult = new UpdateCheckResult(UpdateCheckStatus.UpdateAvailable, "3.0.0")
+            };
+
+            using (var vmOn = new MainWindowViewModel(store, fakeService, artwork, theme, dynamicColor, updatesOn))
+            {
+                await vmOn.InitializeAsync();
+                await Task.Delay(50);
+
+                Assert.Equal(1, updatesOn.CheckCallCount);
+                Assert.True(vmOn.HasAvailableUpdate);
+                Assert.True(vmOn.ShowUpdateBanner);
+            }
+
+            await store.SaveAsync(new AppConfig { AutoCheckForUpdates = false });
+            var updatesOff = new FakeUpdateService();
+            using (var vmOff = new MainWindowViewModel(store, fakeService, artwork, theme, dynamicColor, updatesOff))
+            {
+                await vmOff.InitializeAsync();
+                await Task.Delay(50);
+
+                Assert.Equal(0, updatesOff.CheckCallCount);
+                Assert.False(vmOff.HasAvailableUpdate);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task OpenSettings_AndReturnToLibrary_UpdatesSelectionState()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"sillymidi-test-{Guid.NewGuid()}");
+        var tempPath = Path.Combine(tempDir, "config.json");
+        try
+        {
+            var store = new AppConfigStore(tempPath);
+            await store.SaveAsync(new AppConfig
+            {
+                ServerUrl = "10.0.1.20:8095",
+                AuthToken = "tok-123",
+                AutoCheckForUpdates = false
+            });
+
+            var fakeService = new ViewModelTests.FakeMusicAssistantService();
+            using var artwork = new ArtworkBytesService();
+            var theme = new ThemeService();
+            var dynamicColor = new DynamicColorService();
+            var updates = new FakeUpdateService();
+
+            using var vm = new MainWindowViewModel(store, fakeService, artwork, theme, dynamicColor, updates);
+            await vm.InitializeAsync();
+
+            Assert.True(vm.IsAuthenticated);
+            Assert.Equal(0, vm.SelectedNavIndex);
+            Assert.False(vm.IsSettingsSelected);
+
+            vm.OpenSettingsCommand.Execute(null);
+            Assert.True(vm.IsSettingsSelected);
+            Assert.Equal(-1, vm.SelectedNavIndex);
+            Assert.Same(vm.Settings, vm.CurrentPage);
+            Assert.False(vm.ShowUpdateBanner);
+
+            vm.SelectedNavIndex = 2;
+            Assert.False(vm.IsSettingsSelected);
+            Assert.IsType<ArtistsViewModel>(vm.CurrentPage);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
     }
 }

@@ -20,7 +20,8 @@ public sealed class AndroidApplication : AvaloniaAndroidApplication<App>
         App.ConfigurePlatformServices(new PlatformServices(
             PlatformName: "Android",
             Paths: new AndroidPlatformPaths(this),
-            AudioPlayback: new AndroidAudioPlaybackService(this)));
+            AudioPlayback: new AndroidAudioPlaybackService(this),
+            Updates: NullUpdateService.Instance));
 
         return base.CustomizeAppBuilder(builder)
             .LogToTrace();

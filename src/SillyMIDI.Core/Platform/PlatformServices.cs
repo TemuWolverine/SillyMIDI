@@ -3,10 +3,12 @@ namespace SillyMIDI.Platform;
 public sealed record PlatformServices(
     string PlatformName,
     IPlatformPaths Paths,
-    IAudioPlaybackService AudioPlayback)
+    IAudioPlaybackService AudioPlayback,
+    IUpdateService Updates)
 {
     public static PlatformServices CreateDefault() => new(
         PlatformName: "Default",
         Paths: new DefaultPlatformPaths(),
-        AudioPlayback: new NullAudioPlaybackService());
+        AudioPlayback: new NullAudioPlaybackService(),
+        Updates: NullUpdateService.Instance);
 }

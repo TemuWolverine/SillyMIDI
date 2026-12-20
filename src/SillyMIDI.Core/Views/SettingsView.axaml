@@ -1,0 +1,277 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SillyMIDI.ViewModels"
+             xmlns:theme="using:CCSWE.Avalonia.Material"
+             x:Class="SillyMIDI.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="24,16,24,32"
+                Spacing="24"
+                MaxWidth="780"
+                HorizontalAlignment="Left">
+
+      <!-- Page Header -->
+      <StackPanel Spacing="4">
+        <TextBlock Classes="HeadlineMedium" Text="Settings" />
+        <TextBlock Classes="BodyMedium"
+                   Text="Appearance, automatic updates, and server connection."
+                   Foreground="{DynamicResource OnSurfaceVariant}" />
+      </StackPanel>
+
+      <!-- Appearance Section -->
+      <StackPanel Spacing="10">
+        <TextBlock Classes="LabelLarge"
+                   Text="Appearance"
+                   Foreground="{DynamicResource Primary}"
+                   Margin="4,0,0,0" />
+
+        <Border CornerRadius="20"
+                Background="{DynamicResource SurfaceContainer}"
+                Padding="20">
+          <StackPanel Spacing="18">
+            <!-- Theme Mode Selector -->
+            <StackPanel Spacing="12">
+              <StackPanel Spacing="2">
+                <TextBlock Classes="TitleSmall" Text="Theme" />
+                <TextBlock Classes="BodySmall"
+                           Text="Choose how SillyMIDI follows your system appearance or lock to light or dark."
+                           Foreground="{DynamicResource OnSurfaceVariant}"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+
+              <Border CornerRadius="20"
+                      Background="{DynamicResource SurfaceContainerHigh}"
+                      Padding="4">
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                  <Button Grid.Column="0"
+                          Classes="ThemeSegment"
+                          Classes.Selected="{Binding IsSystemTheme}"
+                          Command="{Binding SelectSystemThemeCommand}"
+                          AutomationProperties.Name="System theme">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <PathIcon Data="{DynamicResource IconThemeSystem}" Width="18" Height="18" />
+                      <TextBlock Classes="LabelLarge" Text="System" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+
+                  <Button Grid.Column="1"
+                          Classes="ThemeSegment"
+                          Classes.Selected="{Binding IsLightTheme}"
+                          Command="{Binding SelectLightThemeCommand}"
+                          AutomationProperties.Name="Light theme">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <PathIcon Data="{DynamicResource IconThemeLight}" Width="18" Height="18" />
+                      <TextBlock Classes="LabelLarge" Text="Light" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+
+                  <Button Grid.Column="2"
+                          Classes="ThemeSegment"
+                          Classes.Selected="{Binding IsDarkTheme}"
+                          Command="{Binding SelectDarkThemeCommand}"
+                          AutomationProperties.Name="Dark theme">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <PathIcon Data="{DynamicResource IconThemeDark}" Width="18" Height="18" />
+                      <TextBlock Classes="LabelLarge" Text="Dark" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                </Grid>
+              </Border>
+            </StackPanel>
+
+            <theme:Divider />
+
+            <!-- Dynamic Color Toggle -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Classes="TitleSmall" Text="Dynamic color from album art" />
+                <TextBlock Classes="BodySmall"
+                           Text="Adapt the accent palette to the currently playing track's artwork."
+                           Foreground="{DynamicResource OnSurfaceVariant}"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1"
+                            IsChecked="{Binding DynamicColorEnabled, Mode=TwoWay}"
+                            OnContent=""
+                            OffContent=""
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="Dynamic color from album art" />
+            </Grid>
+
+            <!-- Live Palette Swatches -->
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Border Width="28" Height="12" CornerRadius="6" Background="{DynamicResource Primary}" ToolTip.Tip="Primary" />
+              <Border Width="28" Height="12" CornerRadius="6" Background="{DynamicResource PrimaryContainer}" ToolTip.Tip="Primary container" />
+              <Border Width="28" Height="12" CornerRadius="6" Background="{DynamicResource SecondaryContainer}" ToolTip.Tip="Secondary container" />
+              <Border Width="28" Height="12" CornerRadius="6" Background="{DynamicResource TertiaryContainer}" ToolTip.Tip="Tertiary container" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <!-- Updates Section -->
+      <StackPanel Spacing="10">
+        <TextBlock Classes="LabelLarge"
+                   Text="Updates"
+                   Foreground="{DynamicResource Primary}"
+                   Margin="4,0,0,0" />
+
+        <Border CornerRadius="20"
+                Background="{DynamicResource SurfaceContainer}"
+                Padding="20">
+          <StackPanel Spacing="18">
+            <!-- Auto-check toggle -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Classes="TitleSmall" Text="Check for updates automatically" />
+                <TextBlock Classes="BodySmall"
+                           Text="Check GitHub Releases on startup."
+                           Foreground="{DynamicResource OnSurfaceVariant}"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1"
+                            IsChecked="{Binding AutoCheckForUpdates, Mode=TwoWay}"
+                            IsEnabled="{Binding IsUpdateSupported}"
+                            OnContent=""
+                            OffContent=""
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="Check for updates automatically" />
+            </Grid>
+
+            <theme:Divider />
+
+            <!-- Version & Status -->
+            <StackPanel Spacing="12">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
+                  <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock Classes="TitleSmall" Text="{Binding CurrentVersion, StringFormat='SillyMIDI v{0}'}" />
+                    <theme:CircularProgressIndicator IsIndeterminate="True"
+                                                     Width="16"
+                                                     Height="16"
+                                                     IsVisible="{Binding IsCheckingForUpdates}" />
+                  </StackPanel>
+                  <TextBlock Classes="BodySmall"
+                             Text="{Binding StatusSummary}"
+                             Foreground="{DynamicResource OnSurfaceVariant}"
+                             TextWrapping="Wrap" />
+                  <TextBlock Classes="LabelSmall"
+                             Text="{Binding LastCheckedText}"
+                             IsVisible="{Binding HasLastCheckedText}"
+                             Foreground="{DynamicResource OnSurfaceVariant}" />
+                  <TextBlock Classes="LabelSmall"
+                             Text="{Binding RepositoryUrl}"
+                             Foreground="{DynamicResource OnSurfaceVariant}"
+                             Opacity="0.8" />
+                </StackPanel>
+
+                <!-- Action Buttons -->
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            VerticalAlignment="Center">
+                  <Button Classes="FilledTonal"
+                          Content="Check for updates"
+                          Command="{Binding CheckForUpdatesCommand}"
+                          IsEnabled="{Binding CanCheckForUpdates}"
+                          IsVisible="{Binding !IsReadyToRestart}"
+                          AutomationProperties.Name="Check for updates" />
+
+                  <Button Classes="Filled"
+                          Content="Download update"
+                          Command="{Binding DownloadUpdateCommand}"
+                          IsVisible="{Binding IsUpdateAvailable}"
+                          IsEnabled="{Binding CanDownloadUpdate}"
+                          AutomationProperties.Name="Download update" />
+
+                  <Button Classes="Filled"
+                          Content="Restart to apply"
+                          Command="{Binding RestartToApplyUpdateCommand}"
+                          IsVisible="{Binding IsReadyToRestart}"
+                          AutomationProperties.Name="Restart to apply update" />
+                </StackPanel>
+              </Grid>
+
+              <!-- Download progress -->
+              <StackPanel Spacing="6" IsVisible="{Binding IsDownloadingUpdate}">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Grid.Column="0"
+                             Classes="LabelMedium"
+                             Text="Downloading update..."
+                             Foreground="{DynamicResource OnSurfaceVariant}" />
+                  <TextBlock Grid.Column="1"
+                             Classes="LabelMedium"
+                             Text="{Binding DownloadProgressText}"
+                             Foreground="{DynamicResource OnSurfaceVariant}" />
+                </Grid>
+                <ProgressBar Minimum="0"
+                             Maximum="100"
+                             Value="{Binding DownloadProgress}"
+                             Height="6" />
+              </StackPanel>
+
+              <!-- Error banner -->
+              <Border IsVisible="{Binding HasUpdateError}"
+                      CornerRadius="12"
+                      Padding="14,10"
+                      Background="{DynamicResource ErrorContainer}">
+                <TextBlock Classes="BodySmall"
+                           Text="{Binding UpdateErrorMessage}"
+                           Foreground="{DynamicResource OnErrorContainer}"
+                           TextWrapping="Wrap" />
+              </Border>
+
+              <!-- Release notes -->
+              <Border IsVisible="{Binding HasReleaseNotes}"
+                      CornerRadius="12"
+                      Padding="14,10"
+                      Background="{DynamicResource SurfaceContainerHigh}">
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="LabelMedium" Text="Release notes" />
+                  <TextBlock Classes="BodySmall"
+                             Text="{Binding ReleaseNotes}"
+                             Foreground="{DynamicResource OnSurfaceVariant}"
+                             TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <!-- Connection Section -->
+      <StackPanel Spacing="10">
+        <TextBlock Classes="LabelLarge"
+                   Text="Connection"
+                   Foreground="{DynamicResource Primary}"
+                   Margin="4,0,0,0" />
+
+        <Border CornerRadius="20"
+                Background="{DynamicResource SurfaceContainer}"
+                Padding="20">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+              <TextBlock Classes="TitleSmall" Text="Music Assistant server" />
+              <TextBlock Classes="BodySmall"
+                         Text="{Binding ServerUrlDisplay}"
+                         Foreground="{DynamicResource OnSurfaceVariant}"
+                         TextWrapping="Wrap" />
+              <TextBlock Classes="LabelSmall"
+                         Text="{Binding UserNameDisplay, StringFormat='Signed in as {0}'}"
+                         IsVisible="{Binding HasUserName}"
+                         Foreground="{DynamicResource OnSurfaceVariant}" />
+            </StackPanel>
+            <Button Grid.Column="1"
+                    Classes="Outlined"
+                    Content="Sign out"
+                    Command="{Binding SignOutCommand}"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Sign out" />
+          </Grid>
+        </Border>
+      </StackPanel>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

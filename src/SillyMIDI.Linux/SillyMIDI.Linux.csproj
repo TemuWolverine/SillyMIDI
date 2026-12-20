@@ -19,6 +19,11 @@
     <PackageReference Include="Avalonia.HarfBuzz" Version="12.2.2" />
     <PackageReference Include="Avalonia.Skia" Version="12.2.2" />
     <PackageReference Include="Avalonia.X11" Version="12.2.2" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\SillyMIDI.Windows\Platform\VelopackUpdateService.cs" Link="Platform\VelopackUpdateService.cs" />
   </ItemGroup>
 
   <ItemGroup>
