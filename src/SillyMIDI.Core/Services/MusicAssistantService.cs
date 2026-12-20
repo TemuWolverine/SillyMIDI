@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Avalonia;
 using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -228,48 +229,50 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
     private void SubscribeEvents(MusicAssistantClient client)
     {
         _eventSubscription?.Dispose();
-        _eventSubscription = client.WithWs().Events.Subscribe(ev =>
+        _eventSubscription = client.WithWs().Events.Subscribe(DispatchWsEvent);
+    }
+
+    internal void DispatchWsEvent(BaseEventResponse? ev)
+    {
+        if (ev is null)
         {
-            if (ev is null)
-            {
-                return;
-            }
+            return;
+        }
 
-            switch (ev)
-            {
-                case PlayerEventResponse playerEvent when playerEvent.EventName == EventType.PlayerRemoved && !string.IsNullOrEmpty(playerEvent.ObjectId):
-                    DispatchToUi(() => PlayerRemoved?.Invoke(playerEvent.ObjectId));
-                    break;
+        switch (ev)
+        {
+            case PlayerEventResponse playerEvent when playerEvent.EventName == EventType.PlayerRemoved && !string.IsNullOrEmpty(playerEvent.ObjectId):
+                DispatchToUi(() => PlayerRemoved?.Invoke(playerEvent.ObjectId));
+                break;
 
-                case PlayerEventResponse playerEvent when playerEvent.Data is not null:
-                    DispatchToUi(() => PlayerUpdated?.Invoke(playerEvent.Data));
-                    break;
+            case PlayerEventResponse playerEvent when playerEvent.EventName is EventType.PlayerAdded or EventType.PlayerUpdated && playerEvent.Data is not null:
+                DispatchToUi(() => PlayerUpdated?.Invoke(playerEvent.Data));
+                break;
 
-                case PlayerQueueEventResponse queueEvent when queueEvent.Data is not null:
-                    var queueData = queueEvent.Data;
-                    var updatedQueueId = queueEvent.EventName == EventType.QueueItemsUpdated
-                        ? (queueData.QueueId ?? queueEvent.ObjectId)
-                        : null;
-                    DispatchToUi(() =>
+            case PlayerQueueEventResponse queueEvent when queueEvent.Data is not null:
+                var queueData = queueEvent.Data;
+                var updatedQueueId = queueEvent.EventName == EventType.QueueItemsUpdated
+                    ? (queueData.QueueId ?? queueEvent.ObjectId)
+                    : null;
+                DispatchToUi(() =>
+                {
+                    QueueUpdated?.Invoke(queueData);
+                    if (!string.IsNullOrEmpty(updatedQueueId))
                     {
-                        QueueUpdated?.Invoke(queueData);
-                        if (!string.IsNullOrEmpty(updatedQueueId))
-                        {
-                            QueueItemsUpdated?.Invoke(updatedQueueId);
-                        }
-                    });
-                    break;
+                        QueueItemsUpdated?.Invoke(updatedQueueId);
+                    }
+                });
+                break;
 
-                case PlayerQueueTimeUpdatedEventResponse timeEvent when !string.IsNullOrEmpty(timeEvent.ObjectId):
-                    DispatchToUi(() => QueueTimeUpdated?.Invoke(new QueueTimeUpdatedEvent(timeEvent.ObjectId, timeEvent.Data)));
-                    break;
-            }
-        });
+            case PlayerQueueTimeUpdatedEventResponse timeEvent when !string.IsNullOrEmpty(timeEvent.ObjectId):
+                DispatchToUi(() => QueueTimeUpdated?.Invoke(new QueueTimeUpdatedEvent(timeEvent.ObjectId, timeEvent.Data)));
+                break;
+        }
     }
 
     private static void DispatchToUi(Action action)
     {
-        if (Dispatcher.UIThread.CheckAccess())
+        if (Application.Current is null || Dispatcher.UIThread.CheckAccess())
         {
             action();
         }

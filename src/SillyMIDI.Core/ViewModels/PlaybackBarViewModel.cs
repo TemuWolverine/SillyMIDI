@@ -40,6 +40,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
     private string? _lastArtworkUrl;
     private string? _lastWaveformTrackKey;
+    private string? _preferredPlayerId;
     private CancellationTokenSource? _waveformCts;
     private CancellationTokenSource? _artworkColorCts;
     private bool _suppressVolumeSend;
@@ -305,6 +306,11 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
     public async Task LoadPlayersAsync(string? preferredPlayerId = null)
     {
+        if (!string.IsNullOrWhiteSpace(preferredPlayerId))
+        {
+            _preferredPlayerId = preferredPlayerId;
+        }
+
         try
         {
             var playerVms = await Task.Run(async () =>
@@ -399,6 +405,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
         SelectedPlayer = player;
         HasSelectedPlayer = true;
+        _preferredPlayerId = player.PlayerId;
         if (_configService.Current.LastSelectedPlayerId != player.PlayerId)
         {
             var selectedId = player.PlayerId;
@@ -642,6 +649,11 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
         if (!IsOnlineAndAvailable(player))
         {
+            _logger.LogDebug(
+                "Removing player {PlayerId} from active list (Available={Available}, HideInUi={HideInUi}).",
+                player.PlayerId,
+                player.Available,
+                player.HideInUi);
             OnPlayerRemoved(player.PlayerId);
             return;
         }
@@ -671,6 +683,19 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         if (needsGroupRefresh)
         {
             RefreshGroupStates();
+        }
+
+        if (SelectedPlayer is null)
+        {
+            var preferredId = !string.IsNullOrWhiteSpace(_preferredPlayerId)
+                ? _preferredPlayerId
+                : _configService.Current.LastSelectedPlayerId;
+            if (!string.IsNullOrWhiteSpace(preferredId) &&
+                string.Equals(player.PlayerId, preferredId, StringComparison.OrdinalIgnoreCase))
+            {
+                _ = SelectPlayerAsync(vm);
+                return;
+            }
         }
 
         if (SelectedPlayer?.PlayerId == player.PlayerId)

@@ -1,4 +1,5 @@
 using SillyMIDI.Configuration;
+using SillyMIDI.MusicAssistant.Events;
 using SillyMIDI.MusicAssistant.Models;
 using SillyMIDI.MusicAssistant.Models.Enums;
 using SillyMIDI.Services;
@@ -224,5 +225,78 @@ public sealed class ViewModelTests
         Assert.Equal(track1InitialCalls, fake.WaveformCalls.Count(c => c.ItemId == "trk-1"));
         Assert.Equal(1, fake.WaveformCalls.Count(c => c.ItemId == "trk-2"));
         Assert.Equal([0.9, 0.6], vm.WaveformPeaks);
+    }
+
+    [Fact]
+    public void MusicAssistantService_DispatchWsEvent_IgnoresPlayerConfigUpdated_AndRoutesPlayerLifecycleEvents()
+    {
+        using var service = new MusicAssistantService();
+        var updated = new List<Player>();
+        var removed = new List<string>();
+        service.PlayerUpdated += p => updated.Add(p);
+        service.PlayerRemoved += id => removed.Add(id);
+
+        service.DispatchWsEvent(new PlayerEventResponse
+        {
+            EventName = EventType.PlayerConfigUpdated,
+            ObjectId = "p1",
+            Data = new Player { PlayerId = "p1", Available = false }
+        });
+
+        Assert.Empty(updated);
+        Assert.Empty(removed);
+
+        service.DispatchWsEvent(new PlayerEventResponse
+        {
+            EventName = EventType.PlayerAdded,
+            ObjectId = "p1",
+            Data = new Player { PlayerId = "p1", Available = true }
+        });
+        service.DispatchWsEvent(new PlayerEventResponse
+        {
+            EventName = EventType.PlayerUpdated,
+            ObjectId = "p1",
+            Data = new Player { PlayerId = "p1", Available = true }
+        });
+        service.DispatchWsEvent(new PlayerEventResponse
+        {
+            EventName = EventType.PlayerRemoved,
+            ObjectId = "p1"
+        });
+
+        Assert.Equal(2, updated.Count);
+        Assert.Equal(["p1"], removed);
+    }
+
+    [Fact]
+    public async Task PlaybackBarViewModel_AutoReselectsPreferredPlayer_WhenItReconnects()
+    {
+        var fake = new FakeMusicAssistantService
+        {
+            PlayersToReturn =
+            [
+                new Player { PlayerId = "p_sillymidi", DisplayName = "SillyMIDI", Available = true, HideInUi = false }
+            ]
+        };
+        using var artworkBytes = new ArtworkBytesService();
+        var dynamicColor = new DynamicColorService();
+        using var configService = CreateConfigService();
+        configService.Current.DynamicColorEnabled = false;
+        using var vm = new PlaybackBarViewModel(fake, artworkBytes, dynamicColor, configService);
+
+        await vm.LoadPlayersAsync("p_sillymidi");
+        Assert.True(vm.HasSelectedPlayer);
+        Assert.Equal("SillyMIDI", vm.SelectedPlayerLabel);
+
+        fake.RaisePlayerUpdated(new Player { PlayerId = "p_sillymidi", DisplayName = "SillyMIDI", Available = false, HideInUi = false });
+        Assert.False(vm.HasSelectedPlayer);
+        Assert.Equal("No player", vm.SelectedPlayerLabel);
+
+        fake.RaisePlayerUpdated(new Player { PlayerId = "p_sillymidi", DisplayName = "SillyMIDI", Available = true, HideInUi = false });
+        await Task.Delay(30);
+
+        Assert.True(vm.HasSelectedPlayer);
+        Assert.Equal("p_sillymidi", vm.SelectedPlayer?.PlayerId);
+        Assert.Equal("SillyMIDI", vm.SelectedPlayerLabel);
     }
 }
