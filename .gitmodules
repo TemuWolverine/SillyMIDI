@@ -1,0 +1,3 @@
+[submodule "src/SillyMIDI.MusicAssistant"]
+	path = src/SillyMIDI.MusicAssistant
+	url = https://github.com/TemuWolverine/SillyMIDI.MusicAssistant.git
