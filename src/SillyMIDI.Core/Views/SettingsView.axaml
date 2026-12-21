@@ -408,6 +408,52 @@
         </Border>
       </StackPanel>
 
+      <!-- Desktop Section -->
+      <StackPanel Spacing="10">
+        <TextBlock Classes="LabelLarge"
+                   Text="Desktop"
+                   Foreground="{DynamicResource Primary}"
+                   Margin="4,0,0,0" />
+
+        <Border CornerRadius="20"
+                Background="{DynamicResource SurfaceContainer}"
+                Padding="20">
+          <StackPanel Spacing="14">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Classes="TitleSmall" Text="Minimize to tray" />
+                <TextBlock Classes="BodySmall"
+                           Text="Hide the window to the system tray when minimized."
+                           Foreground="{DynamicResource OnSurfaceVariant}"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1"
+                            IsChecked="{Binding MinimizeToTray}"
+                            OnContent=""
+                            OffContent=""
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="Minimize to tray" />
+            </Grid>
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Classes="TitleSmall" Text="Close to tray" />
+                <TextBlock Classes="BodySmall"
+                           Text="Keep SillyMIDI running in the system tray when closing the window."
+                           Foreground="{DynamicResource OnSurfaceVariant}"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1"
+                            IsChecked="{Binding CloseToTray}"
+                            OnContent=""
+                            OffContent=""
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="Close to tray" />
+            </Grid>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
       <!-- Keyboard Shortcuts Section -->
       <StackPanel Spacing="10">
         <TextBlock Classes="LabelLarge"

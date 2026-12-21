@@ -91,7 +91,7 @@
                    ToolTip.Tip="SillyMIDI"
                    AutomationProperties.Name="SillyMIDI" />
 
-            <!-- Bottom utility controls: Liked Tracks, Settings, Sign Out -->
+            <!-- Bottom utility controls: Liked Tracks, Settings -->
             <StackPanel DockPanel.Dock="Bottom"
                         Spacing="6"
                         Margin="0,8,0,14"
@@ -112,13 +112,6 @@
                   <PathIcon Data="{DynamicResource IconSettings}" Width="20" Height="20" />
                   <theme:Badge IsVisible="{Binding HasAvailableUpdate}" />
                 </theme:BadgedPanel>
-              </Button>
-
-              <Button Classes="RailUtility"
-                      Command="{Binding SignOutCommand}"
-                      ToolTip.Tip="Sign out / switch server"
-                      AutomationProperties.Name="Sign out">
-                <PathIcon Data="{DynamicResource IconLogout}" Width="20" Height="20" />
               </Button>
             </StackPanel>
 

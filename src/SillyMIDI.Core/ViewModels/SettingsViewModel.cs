@@ -91,6 +91,12 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
     private bool _dynamicColorEnabled = true;
 
     [ObservableProperty]
+    private bool _minimizeToTray;
+
+    [ObservableProperty]
+    private bool _closeToTray;
+
+    [ObservableProperty]
     private bool _autoCheckForUpdates = true;
 
     [ObservableProperty]
@@ -192,6 +198,22 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
         if (!_isSyncing)
         {
             _ = _configService.UpdateAsync(c => c.DynamicColorEnabled = value);
+        }
+    }
+
+    partial void OnMinimizeToTrayChanged(bool value)
+    {
+        if (!_isSyncing)
+        {
+            _ = _configService.UpdateAsync(c => c.MinimizeToTray = value);
+        }
+    }
+
+    partial void OnCloseToTrayChanged(bool value)
+    {
+        if (!_isSyncing)
+        {
+            _ = _configService.UpdateAsync(c => c.CloseToTray = value);
         }
     }
 
@@ -417,6 +439,8 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
         {
             ThemeMode = config.ThemeMode;
             DynamicColorEnabled = config.DynamicColorEnabled;
+            MinimizeToTray = config.MinimizeToTray;
+            CloseToTray = config.CloseToTray;
             AutoCheckForUpdates = config.AutoCheckForUpdates;
             LoggingEnabled = config.LoggingEnabled;
             FileLogLevel = config.FileLogLevel;

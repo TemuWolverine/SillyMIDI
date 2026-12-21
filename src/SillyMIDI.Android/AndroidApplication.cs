@@ -24,6 +24,7 @@ public sealed class AndroidApplication : AvaloniaAndroidApplication<App>
             services.AddSingleton<IPlatformPaths>(_ => new AndroidPlatformPaths(this));
             services.AddSingleton<IAudioPlaybackService>(sp => new AndroidAudioPlaybackService(this, sp.GetRequiredService<ILoggerFactory>()));
             services.AddSingleton<IUpdateService>(_ => NullUpdateService.Instance);
+            services.AddSingleton<ISystemMediaIntegration>(sp => new AndroidMediaSessionService(this, sp.GetRequiredService<ILogger<AndroidMediaSessionService>>()));
         });
 
         return base.CustomizeAppBuilder(builder)

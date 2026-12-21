@@ -37,6 +37,8 @@ internal static class Program
             services.AddSingleton<IUpdateService>(sp => new VelopackUpdateService(
                 UpdateConstants.GitHubRepositoryUrl,
                 logger: sp.GetRequiredService<ILogger<VelopackUpdateService>>()));
+            services.AddSingleton<ISystemMediaIntegration>(sp => new WindowsSystemMediaIntegration(
+                sp.GetRequiredService<ILogger<WindowsSystemMediaIntegration>>()));
         });
 
         return AppBuilder.Configure<App>()

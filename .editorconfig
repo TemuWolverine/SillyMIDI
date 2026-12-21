@@ -10,3 +10,4 @@ dotnet_diagnostic.IDE0305.severity = none
 # CRRSP08: CodeRush / spelling analyzer diagnostic
 dotnet_diagnostic.CRRSP08.severity = none
 dotnet_diagnostic.CRRSP09.severity = none
+dotnet_diagnostic.CA1873.severity = none

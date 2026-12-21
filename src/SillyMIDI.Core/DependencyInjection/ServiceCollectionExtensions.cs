@@ -23,6 +23,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IPlatformPaths>(_ => new DefaultPlatformPaths());
         services.TryAddSingleton<IAudioPlaybackService>(_ => new NullAudioPlaybackService());
         services.TryAddSingleton<IUpdateService>(_ => NullUpdateService.Instance);
+        services.TryAddSingleton<ISystemMediaIntegration>(_ => NullSystemMediaIntegration.Instance);
 
         // Logging (factory-level Trace allows dynamic runtime filtering via FileLoggerSettings).
         services.AddSingleton<FileLoggerSettings>(sp =>

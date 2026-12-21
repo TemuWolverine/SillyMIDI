@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private bool _pendingMaximize;
     private bool _hadScreensAtInit;
     private bool _wasMaximizedBeforeMinimize;
+    public bool AllowClose { get; set; }
     private double _lastNormalWidth = WindowPlacementHelper.DefaultWidth;
     private double _lastNormalHeight = WindowPlacementHelper.DefaultHeight;
     private PixelPoint? _lastNormalPosition;
@@ -74,6 +75,10 @@ public partial class MainWindow : Window
             {
                 _wasMaximizedBeforeMinimize = false;
                 CaptureNormalBounds();
+            }
+            else if (WindowState == WindowState.Minimized && _configService?.Current.MinimizeToTray == true)
+            {
+                Hide();
             }
 
             ScheduleDebouncedSave();
@@ -198,6 +203,13 @@ public partial class MainWindow : Window
 
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
+        if (!AllowClose && _configService?.Current.CloseToTray == true && e.CloseReason == WindowCloseReason.WindowClosing)
+        {
+            e.Cancel = true;
+            Hide();
+            return;
+        }
+
         _saveDebounceTimer?.Stop();
 
         if (_configService is null)
