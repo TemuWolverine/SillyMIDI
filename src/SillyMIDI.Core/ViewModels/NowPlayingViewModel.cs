@@ -255,6 +255,7 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
     public bool IsFavorite => _playbackBar.IsCurrentTrackFavorite;
     public bool CanToggleFavorite => _playbackBar.CanToggleCurrentFavorite;
     public bool CanControlPlayback => _playbackBar.CanControlPlayback;
+    public PlaybackBarViewModel PlaybackBar => _playbackBar;
 
     [RelayCommand]
     private Task ToggleFavoriteAsync() => _playbackBar.ToggleCurrentFavoriteCommand.ExecuteAsync(null);

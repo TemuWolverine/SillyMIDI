@@ -386,6 +386,9 @@ public sealed class HomeViewModelTests
         public Task RemovePlayerFromGroupAsync(string targetPlayerId, string memberPlayerId) => _inner.RemovePlayerFromGroupAsync(targetPlayerId, memberPlayerId);
         public Task SetShuffleAsync(string queueId, bool shuffleEnabled) => _inner.SetShuffleAsync(queueId, shuffleEnabled);
         public Task SetRepeatAsync(string queueId, RepeatMode repeatMode) => _inner.SetRepeatAsync(queueId, repeatMode);
+        public Task SetCrossfadeAsync(string queueId, bool enabled) => _inner.SetCrossfadeAsync(queueId, enabled);
+        public Task SetAutoplayAsync(string queueId, bool enabled) => _inner.SetAutoplayAsync(queueId, enabled);
+        public Task SetPlaybackSpeedAsync(string queueId, double speed) => _inner.SetPlaybackSpeedAsync(queueId, speed);
         public Task SetPowerAsync(string playerId, bool powered) => _inner.SetPowerAsync(playerId, powered);
         public Task<IReadOnlyList<Recommendation>> GetRecommendationsAsync() => Task.FromException<IReadOnlyList<Recommendation>>(new IOException("rec failed"));
         public Task<IReadOnlyList<Item>> GetRecommendationItemsAsync(string provider, string itemId, CancellationToken cancellationToken = default) => Task.FromException<IReadOnlyList<Item>>(new IOException("rec items failed"));

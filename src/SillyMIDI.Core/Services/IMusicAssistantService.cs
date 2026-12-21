@@ -43,6 +43,9 @@ public interface IMusicAssistantService
     Task RemovePlayerFromGroupAsync(string targetPlayerId, string memberPlayerId);
     Task SetShuffleAsync(string queueId, bool shuffleEnabled);
     Task SetRepeatAsync(string queueId, RepeatMode repeatMode);
+    Task SetCrossfadeAsync(string queueId, bool enabled);
+    Task SetAutoplayAsync(string queueId, bool enabled);
+    Task SetPlaybackSpeedAsync(string queueId, double speed);
     Task SetPowerAsync(string playerId, bool powered);
 
     // Core Music Library

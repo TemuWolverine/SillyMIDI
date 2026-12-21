@@ -35,6 +35,10 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     private readonly Lock _volumeThrottleLock = new();
     private readonly Dictionary<string, VolumeThrottleSlot> _volumeSlots = new(StringComparer.Ordinal);
     private DispatcherTimer? _progressTimer;
+    private DispatcherTimer? _sleepTimer;
+    private DateTimeOffset? _sleepDeadlineUtc;
+    private bool _sleepAtEndOfTrack;
+    private string? _sleepEndTrackKey;
     private bool _lastDynamicColorEnabled;
     private bool _isDisposed;
 
@@ -129,6 +133,28 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     private RepeatMode _repeatMode = RepeatMode.Off;
 
     [ObservableProperty]
+    private bool _crossfadeEnabled;
+
+    [ObservableProperty]
+    private bool _crossfadeAvailable;
+
+    [ObservableProperty]
+    private bool _autoplayEnabled;
+
+    [ObservableProperty]
+    private double _playbackSpeed = 1.0;
+
+    [ObservableProperty]
+    private bool _isSleepTimerActive;
+
+    [ObservableProperty]
+    private string _sleepTimerText = string.Empty;
+
+    public string PlaybackSpeedText => $"{PlaybackSpeed:0.##}×";
+
+    partial void OnPlaybackSpeedChanged(double value) => OnPropertyChanged(nameof(PlaybackSpeedText));
+
+    [ObservableProperty]
     private double _volumeLevel = 50;
 
     [ObservableProperty]
@@ -196,9 +222,15 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         (ActiveQueue is { Items: > 0 } ||
          ActiveQueue?.CurrentItem is not null ||
          SelectedPlayer?.Model.CurrentMedia is not null);
+    public bool CanAdjustPlaybackSpeed =>
+        ActiveQueue?.CurrentItem?.MediaItem?.MediaType is MediaType.Podcast or MediaType.PodcastEpisode or MediaType.Audiobook;
 
     partial void OnHasSelectedPlayerChanged(bool value) => OnPropertyChanged(nameof(CanControlPlayback));
-    partial void OnActiveQueueChanged(PlayerQueue? value) => OnPropertyChanged(nameof(CanControlPlayback));
+    partial void OnActiveQueueChanged(PlayerQueue? value)
+    {
+        OnPropertyChanged(nameof(CanControlPlayback));
+        OnPropertyChanged(nameof(CanAdjustPlaybackSpeed));
+    }
     partial void OnCurrentTrackNameChanged(string? value) => OnPropertyChanged(nameof(CanControlPlayback));
 
     partial void OnActiveGroupMemberCountChanged(int value)
@@ -716,6 +748,160 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    public async Task ToggleCrossfadeAsync()
+    {
+        var queueId = ActiveQueueId;
+        if (string.IsNullOrEmpty(queueId))
+        {
+            return;
+        }
+
+        try
+        {
+            var next = !CrossfadeEnabled;
+            await _service.SetCrossfadeAsync(queueId, next);
+            CrossfadeEnabled = next;
+        }
+        catch (Exception ex)
+        {
+            StatusError = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    public async Task ToggleAutoplayAsync()
+    {
+        var queueId = ActiveQueueId;
+        if (string.IsNullOrEmpty(queueId))
+        {
+            return;
+        }
+
+        try
+        {
+            var next = !AutoplayEnabled;
+            await _service.SetAutoplayAsync(queueId, next);
+            AutoplayEnabled = next;
+        }
+        catch (Exception ex)
+        {
+            StatusError = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    public async Task SetPlaybackSpeedAsync(double speed)
+    {
+        var queueId = ActiveQueueId;
+        if (string.IsNullOrEmpty(queueId) || !CanAdjustPlaybackSpeed)
+        {
+            return;
+        }
+
+        var clamped = Math.Clamp(speed, 0.5, 2.0);
+        try
+        {
+            await _service.SetPlaybackSpeedAsync(queueId, clamped);
+            PlaybackSpeed = clamped;
+        }
+        catch (Exception ex)
+        {
+            StatusError = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    public void SetSleepTimerMinutes(int minutes)
+    {
+        if (minutes <= 0)
+        {
+            CancelSleepTimer();
+            return;
+        }
+
+        _sleepAtEndOfTrack = false;
+        _sleepEndTrackKey = null;
+        _sleepDeadlineUtc = DateTimeOffset.UtcNow.AddMinutes(minutes);
+        IsSleepTimerActive = true;
+        UpdateSleepTimerText();
+        EnsureSleepTimerRunning();
+    }
+
+    [RelayCommand]
+    public void SetSleepTimerEndOfTrack()
+    {
+        _sleepDeadlineUtc = null;
+        _sleepAtEndOfTrack = true;
+        _sleepEndTrackKey = ActiveQueue?.CurrentItem?.QueueItemId ?? CurrentTrackName;
+        IsSleepTimerActive = true;
+        SleepTimerText = "End of track";
+        _sleepTimer?.Stop();
+    }
+
+    [RelayCommand]
+    public void CancelSleepTimer()
+    {
+        _sleepTimer?.Stop();
+        _sleepDeadlineUtc = null;
+        _sleepAtEndOfTrack = false;
+        _sleepEndTrackKey = null;
+        IsSleepTimerActive = false;
+        SleepTimerText = string.Empty;
+    }
+
+    private void EnsureSleepTimerRunning()
+    {
+        if (Application.Current is null)
+        {
+            return;
+        }
+
+        if (_sleepTimer is null)
+        {
+            _sleepTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _sleepTimer.Tick += OnSleepTimerTick;
+        }
+
+        _sleepTimer.Start();
+    }
+
+    private void OnSleepTimerTick(object? sender, EventArgs e)
+    {
+        if (_sleepDeadlineUtc is not { } deadline)
+        {
+            _sleepTimer?.Stop();
+            return;
+        }
+
+        var remaining = deadline - DateTimeOffset.UtcNow;
+        if (remaining <= TimeSpan.Zero)
+        {
+            CancelSleepTimer();
+            if (IsPlaying)
+            {
+                _ = StopAsync();
+            }
+            return;
+        }
+
+        UpdateSleepTimerText();
+    }
+
+    private void UpdateSleepTimerText()
+    {
+        if (_sleepDeadlineUtc is not { } deadline)
+        {
+            SleepTimerText = _sleepAtEndOfTrack ? "End of track" : string.Empty;
+            return;
+        }
+
+        var remaining = deadline - DateTimeOffset.UtcNow;
+        SleepTimerText = remaining > TimeSpan.Zero
+            ? TrackRowViewModel.FormatTime(remaining.TotalSeconds)
+            : "0:00";
+    }
+
+    [RelayCommand]
     private async Task NextAsync()
     {
         if (SelectedPlayer is null || !CanControlPlayback)
@@ -1040,6 +1226,23 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
         ShuffleEnabled = queue.ShuffleEnabled;
         RepeatMode = queue.RepeatMode ?? RepeatMode.Off;
+        CrossfadeEnabled = queue.CrossfadeEnabled;
+        CrossfadeAvailable = queue.CrossfadeAvailable;
+        AutoplayEnabled = queue.AutoplayEnabled;
+        PlaybackSpeed = queue.PlaybackSpeed is > 0 ? queue.PlaybackSpeed.Value : 1.0;
+
+        if (_sleepAtEndOfTrack)
+        {
+            var currentKey = queue.CurrentItem?.QueueItemId ?? CurrentTrackName;
+            if (!string.IsNullOrEmpty(_sleepEndTrackKey) && !string.Equals(_sleepEndTrackKey, currentKey, StringComparison.Ordinal))
+            {
+                CancelSleepTimer();
+                if (IsPlaying)
+                {
+                    _ = StopAsync();
+                }
+            }
+        }
 
         if (queue.CurrentItem is { } current)
         {
@@ -1882,6 +2085,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     {
         Interlocked.Increment(ref _playerSelectionVersion);
         _progressTimer?.Stop();
+        CancelSleepTimer();
         CancelAllVolumeThrottles();
         DetachAllPlayerHandlers();
         _playersById.Clear();
@@ -1956,6 +2160,12 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         {
             _progressTimer.Stop();
             _progressTimer.Tick -= OnProgressTick;
+        }
+
+        if (_sleepTimer is not null)
+        {
+            _sleepTimer.Stop();
+            _sleepTimer.Tick -= OnSleepTimerTick;
         }
 
         DetachAllPlayerHandlers();

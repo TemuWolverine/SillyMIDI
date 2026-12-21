@@ -129,4 +129,24 @@ public partial class NowPlayingView : UserControl
             _ = vm.SeekToLyricCommand.ExecuteAsync(line);
         }
     }
+
+    private void OnSleepTimerClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is NowPlayingViewModel vm &&
+            sender is Button { Tag: string raw } &&
+            int.TryParse(raw, out var minutes))
+        {
+            vm.PlaybackBar.SetSleepTimerMinutesCommand.Execute(minutes);
+        }
+    }
+
+    private void OnSpeedPresetClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is NowPlayingViewModel vm &&
+            sender is Button { Tag: string raw } &&
+            double.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var speed))
+        {
+            _ = vm.PlaybackBar.SetPlaybackSpeedCommand.ExecuteAsync(speed);
+        }
+    }
 }

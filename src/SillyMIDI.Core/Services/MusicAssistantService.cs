@@ -502,6 +502,21 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
         await RequireWs().PlayerQueuesRepeatAsync(queueId, repeatMode).ConfigureAwait(false);
     }
 
+    public async Task SetCrossfadeAsync(string queueId, bool enabled)
+    {
+        await RequireWs().PlayerQueuesCrossfadeAsync(queueId, enabled).ConfigureAwait(false);
+    }
+
+    public async Task SetAutoplayAsync(string queueId, bool enabled)
+    {
+        await RequireWs().PlayerQueuesAutoplayAsync(queueId, enabled).ConfigureAwait(false);
+    }
+
+    public async Task SetPlaybackSpeedAsync(string queueId, double speed)
+    {
+        await RequireWs().PlayerQueuesSetPlaybackSpeedAsync(queueId, Math.Clamp(speed, 0.5, 2.0)).ConfigureAwait(false);
+    }
+
     public async Task SetPowerAsync(string playerId, bool powered)
     {
         await RequireWs().PlayersCmdPowerAsync(playerId, powered).ConfigureAwait(false);

@@ -131,8 +131,14 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
         RemovedFromGroupCalls.Add((targetPlayerId, memberPlayerId));
         return Task.CompletedTask;
     }
+    public bool LastCrossfadeEnabled { get; private set; }
+    public bool LastAutoplayEnabled { get; private set; }
+    public double LastPlaybackSpeed { get; private set; } = 1.0;
     public Task SetShuffleAsync(string queueId, bool shuffleEnabled) => Task.CompletedTask;
     public Task SetRepeatAsync(string queueId, RepeatMode repeatMode) { LastRepeatMode = repeatMode; return Task.CompletedTask; }
+    public Task SetCrossfadeAsync(string queueId, bool enabled) { LastCrossfadeEnabled = enabled; return Task.CompletedTask; }
+    public Task SetAutoplayAsync(string queueId, bool enabled) { LastAutoplayEnabled = enabled; return Task.CompletedTask; }
+    public Task SetPlaybackSpeedAsync(string queueId, double speed) { LastPlaybackSpeed = speed; return Task.CompletedTask; }
     public Task SetPowerAsync(string playerId, bool powered) => Task.CompletedTask;
     public IReadOnlyList<Recommendation> RecommendationsToReturn { get; set; } = [];
     public int GetRecommendationsCallCount { get; private set; }

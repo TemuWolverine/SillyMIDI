@@ -58,6 +58,9 @@ public sealed class Phase1ResilienceTests
         public Task RemovePlayerFromGroupAsync(string targetPlayerId, string memberPlayerId) => _inner.RemovePlayerFromGroupAsync(targetPlayerId, memberPlayerId);
         public Task SetShuffleAsync(string queueId, bool shuffleEnabled) => _inner.SetShuffleAsync(queueId, shuffleEnabled);
         public Task SetRepeatAsync(string queueId, RepeatMode repeatMode) => _inner.SetRepeatAsync(queueId, repeatMode);
+        public Task SetCrossfadeAsync(string queueId, bool enabled) => _inner.SetCrossfadeAsync(queueId, enabled);
+        public Task SetAutoplayAsync(string queueId, bool enabled) => _inner.SetAutoplayAsync(queueId, enabled);
+        public Task SetPlaybackSpeedAsync(string queueId, double speed) => _inner.SetPlaybackSpeedAsync(queueId, speed);
         public Task SetPowerAsync(string playerId, bool powered) => _inner.SetPowerAsync(playerId, powered);
         public Task<IReadOnlyList<Recommendation>> GetRecommendationsAsync() => _inner.GetRecommendationsAsync();
         public Task<IReadOnlyList<Item>> GetRecommendationItemsAsync(string provider, string itemId, CancellationToken cancellationToken = default) => _inner.GetRecommendationItemsAsync(provider, itemId, cancellationToken);
@@ -146,6 +149,9 @@ public sealed class Phase1ResilienceTests
         public Task RemovePlayerFromGroupAsync(string targetPlayerId, string memberPlayerId) => _inner.RemovePlayerFromGroupAsync(targetPlayerId, memberPlayerId);
         public Task SetShuffleAsync(string queueId, bool shuffleEnabled) => _inner.SetShuffleAsync(queueId, shuffleEnabled);
         public Task SetRepeatAsync(string queueId, RepeatMode repeatMode) => _inner.SetRepeatAsync(queueId, repeatMode);
+        public Task SetCrossfadeAsync(string queueId, bool enabled) => _inner.SetCrossfadeAsync(queueId, enabled);
+        public Task SetAutoplayAsync(string queueId, bool enabled) => _inner.SetAutoplayAsync(queueId, enabled);
+        public Task SetPlaybackSpeedAsync(string queueId, double speed) => _inner.SetPlaybackSpeedAsync(queueId, speed);
         public Task SetPowerAsync(string playerId, bool powered) => _inner.SetPowerAsync(playerId, powered);
         public Task<Search> SearchAsync(string query, int limit = 25, bool libraryOnly = false) => _inner.SearchAsync(query, limit, libraryOnly);
         public Task<IReadOnlyList<Artist>> GetArtistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null) => _inner.GetArtistsAsync(limit, offset, favoriteOnly, order, genreIds, providers);
