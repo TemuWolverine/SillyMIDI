@@ -102,6 +102,12 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     private string _trackSubtitle = "Select a player to control playback";
 
     [ObservableProperty]
+    private string? _currentTrackName;
+
+    [ObservableProperty]
+    private string? _currentArtistName;
+
+    [ObservableProperty]
     private string? _artworkUrl;
 
     [ObservableProperty]
@@ -351,6 +357,10 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
             {
                 SelectedPlayer = null;
                 HasSelectedPlayer = false;
+                IsPlaying = false;
+                ActiveQueue = null;
+                CurrentTrackName = null;
+                CurrentArtistName = null;
                 SelectedPlayerLabel = "No players found";
                 RefreshGroupStates();
             }
@@ -403,6 +413,12 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
             item.IsSelected = item.PlayerId == player.PlayerId;
         }
 
+        var isDifferentPlayer = SelectedPlayer?.PlayerId != player.PlayerId;
+        if (isDifferentPlayer)
+        {
+            ActiveQueue = null;
+        }
+
         SelectedPlayer = player;
         HasSelectedPlayer = true;
         _preferredPlayerId = player.PlayerId;
@@ -413,7 +429,15 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         }
 
         RefreshGroupStates();
-        ApplyPlayerState(player.Model);
+        var leaderModel = ResolveActiveGroupLeader()?.Model;
+        var statePlayer = leaderModel is not null &&
+                          leaderModel.PlayerId != player.PlayerId &&
+                          (leaderModel.PlaybackState == PlaybackState.Playing || leaderModel.CurrentMedia is not null) &&
+                          player.Model.PlaybackState != PlaybackState.Playing &&
+                          player.Model.CurrentMedia is null
+            ? leaderModel
+            : player.Model;
+        ApplyPlayerState(statePlayer);
 
         try
         {
@@ -704,7 +728,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         }
         else if (ResolveActiveGroupLeader()?.PlayerId == player.PlayerId)
         {
-            SyncVolumeFromActiveLeader();
+            ApplyPlayerState(player);
         }
     }
 
@@ -720,6 +744,10 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         {
             SelectedPlayer = null;
             HasSelectedPlayer = false;
+            IsPlaying = false;
+            ActiveQueue = null;
+            CurrentTrackName = null;
+            CurrentArtistName = null;
             SelectedPlayerLabel = "No player";
             ClearWaveform();
         }
@@ -734,7 +762,9 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (queue.QueueId == ActiveQueue?.QueueId || queue.QueueId == SelectedPlayer.PlayerId)
+        if (queue.QueueId == ActiveQueue?.QueueId ||
+            queue.QueueId == SelectedPlayer.PlayerId ||
+            queue.QueueId == ResolveActiveGroupLeader()?.PlayerId)
         {
             ApplyQueueState(queue);
         }
@@ -762,6 +792,8 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
         if (player.CurrentMedia is { } media)
         {
+            CurrentTrackName = string.IsNullOrWhiteSpace(media.Title) ? null : media.Title.Trim();
+            CurrentArtistName = string.IsNullOrWhiteSpace(media.Artist) ? null : media.Artist.Trim();
             TrackTitle = string.IsNullOrWhiteSpace(media.Title) ? "Unknown track" : media.Title;
             var parts = new[] { media.Artist, media.Album }.Where(s => !string.IsNullOrWhiteSpace(s));
             TrackSubtitle = string.Join(" · ", parts);
@@ -787,6 +819,8 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         }
         else if (ActiveQueue?.CurrentItem is null)
         {
+            CurrentTrackName = null;
+            CurrentArtistName = null;
             TrackTitle = "Nothing playing";
             TrackSubtitle = player.DisplayName ?? player.Name ?? "Ready";
             DurationSeconds = 0;
@@ -811,6 +845,20 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         {
             if (current.MediaItem is { } mi)
             {
+                var queueTrackName = !string.IsNullOrWhiteSpace(mi.Name)
+                    ? mi.Name.Trim()
+                    : (!string.IsNullOrWhiteSpace(current.Name) ? current.Name.Trim() : null);
+                var queueArtist = mi.Artists is { Count: > 0 }
+                    ? string.Join(", ", mi.Artists.Select(a => a.Name).Where(n => !string.IsNullOrWhiteSpace(n)))
+                    : null;
+                if (string.IsNullOrWhiteSpace(queueArtist))
+                {
+                    queueArtist = SelectedPlayer?.Model.CurrentMedia?.Artist?.Trim();
+                }
+
+                CurrentTrackName = queueTrackName;
+                CurrentArtistName = string.IsNullOrWhiteSpace(queueArtist) ? null : queueArtist;
+
                 TrackTitle = string.IsNullOrWhiteSpace(mi.Name) ? (current.Name ?? "Unknown track") : mi.Name;
                 var artist = mi.Artists is { Count: > 0 } ? string.Join(", ", mi.Artists.Select(a => a.Name)) : null;
                 var album = mi.Album?.Name;
@@ -822,6 +870,9 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
             }
             else if (!string.IsNullOrWhiteSpace(current.Name))
             {
+                CurrentTrackName = current.Name.Trim();
+                var fallbackArtist = SelectedPlayer?.Model.CurrentMedia?.Artist?.Trim();
+                CurrentArtistName = string.IsNullOrWhiteSpace(fallbackArtist) ? null : fallbackArtist;
                 TrackTitle = current.Name;
             }
 
@@ -829,6 +880,11 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
             {
                 DurationSeconds = current.Duration.Value;
             }
+        }
+        else if ((ResolveActiveGroupLeader()?.Model.CurrentMedia ?? SelectedPlayer?.Model.CurrentMedia) is null)
+        {
+            CurrentTrackName = null;
+            CurrentArtistName = null;
         }
 
         if (!_isUserSeeking && queue.ElapsedTime is >= 0)

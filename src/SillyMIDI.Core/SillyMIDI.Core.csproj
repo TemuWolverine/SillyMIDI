@@ -12,6 +12,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <AvaloniaResource Include="..\..\Assets\logo.png" Link="Assets\logo.png" />
+    <AvaloniaResource Include="..\..\Assets\logo.ico" Link="Assets\logo.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="AsyncImageLoader.Avalonia" Version="4.0.0" />
     <PackageReference Include="Avalonia" Version="12.2.2" />
     <PackageReference Include="Avalonia.Skia" Version="12.2.2" />

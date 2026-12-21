@@ -14,6 +14,8 @@ namespace SillyMIDI.ViewModels;
 
 public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 {
+    public const string DefaultWindowTitle = "SillyMIDI";
+
     private readonly IAppConfigService _configService;
     private readonly IMusicAssistantService _service;
     private readonly IThemeService _themeService;
@@ -89,10 +91,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Settings.SignOutRequested += OnSignOutRequested;
         Settings.UpdateStateChanged += OnUpdateStateChanged;
         PlaybackBar.NowPlayingRequested += OnNowPlayingRequested;
+        PlaybackBar.PropertyChanged += OnPlaybackBarPropertyChanged;
         _navigation.StateChanged += OnNavigationStateChanged;
         ArtworkColors.PropertyChanged += OnArtworkColorsPropertyChanged;
         _configService.ConfigChanged += OnConfigChanged;
         UpdateShowArtworkGradient();
+        UpdateWindowTitle();
     }
 
     public LoginViewModel Login { get; }
@@ -133,6 +137,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private bool _showArtworkGradient;
+
+    [ObservableProperty]
+    private string _windowTitle = DefaultWindowTitle;
+
+    partial void OnIsAuthenticatedChanged(bool value) => UpdateWindowTitle();
 
     partial void OnSelectedNavIndexChanged(int value)
     {
@@ -383,12 +392,54 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ShowArtworkGradient = shouldShow;
     }
 
+    private void OnPlaybackBarPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(e.PropertyName) ||
+            e.PropertyName is nameof(PlaybackBarViewModel.IsPlaying)
+                or nameof(PlaybackBarViewModel.HasSelectedPlayer)
+                or nameof(PlaybackBarViewModel.CurrentTrackName)
+                or nameof(PlaybackBarViewModel.CurrentArtistName))
+        {
+            UpdateWindowTitle();
+        }
+    }
+
+    private string ComputeWindowTitle()
+    {
+        if (!IsAuthenticated || !PlaybackBar.HasSelectedPlayer || !PlaybackBar.IsPlaying)
+        {
+            return DefaultWindowTitle;
+        }
+
+        var track = PlaybackBar.CurrentTrackName?.Trim();
+        if (string.IsNullOrEmpty(track))
+        {
+            return DefaultWindowTitle;
+        }
+
+        var artist = PlaybackBar.CurrentArtistName?.Trim();
+        return string.IsNullOrEmpty(artist) ? track : $"{track} - {artist}";
+    }
+
+    private void UpdateWindowTitle()
+    {
+        var title = ComputeWindowTitle();
+        if (Application.Current is not null && !Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => WindowTitle = ComputeWindowTitle());
+            return;
+        }
+
+        WindowTitle = title;
+    }
+
     public void Dispose()
     {
         Login.Authenticated -= OnAuthenticated;
         Settings.SignOutRequested -= OnSignOutRequested;
         Settings.UpdateStateChanged -= OnUpdateStateChanged;
         PlaybackBar.NowPlayingRequested -= OnNowPlayingRequested;
+        PlaybackBar.PropertyChanged -= OnPlaybackBarPropertyChanged;
         _navigation.StateChanged -= OnNavigationStateChanged;
         ArtworkColors.PropertyChanged -= OnArtworkColorsPropertyChanged;
         _configService.ConfigChanged -= OnConfigChanged;

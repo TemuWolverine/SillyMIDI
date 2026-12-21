@@ -15,16 +15,12 @@
       <StackPanel Spacing="20">
         <!-- Brand Header -->
         <StackPanel Spacing="8" HorizontalAlignment="Center">
-          <Border Width="64"
-                  Height="64"
-                  CornerRadius="20"
-                  Background="{DynamicResource PrimaryContainer}"
-                  HorizontalAlignment="Center">
-            <PathIcon Data="{DynamicResource IconTrack}"
-                      Width="32"
-                      Height="32"
-                      Foreground="{DynamicResource OnPrimaryContainer}" />
-          </Border>
+          <Image Source="avares://SillyMIDI.Core/Assets/logo.png"
+                 Width="64"
+                 Height="64"
+                 HorizontalAlignment="Center"
+                 Stretch="Uniform"
+                 RenderOptions.BitmapInterpolationMode="HighQuality" />
           <TextBlock Classes="HeadlineMedium"
                      Text="SillyMIDI"
                      HorizontalAlignment="Center" />

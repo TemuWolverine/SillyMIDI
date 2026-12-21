@@ -14,6 +14,7 @@
     <StripSymbols>true</StripSymbols>
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\Assets\logo.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

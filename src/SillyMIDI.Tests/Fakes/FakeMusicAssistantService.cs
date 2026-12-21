@@ -264,6 +264,7 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
     public Task ToggleFavoriteAsync(MediaItemBase item) { item.Favorite = !item.Favorite; return Task.CompletedTask; }
 
     public void RaisePlayerUpdated(Player player) => PlayerUpdated?.Invoke(player);
+    public void RaisePlayerRemoved(string playerId) => PlayerRemoved?.Invoke(playerId);
     public void RaiseQueueUpdated(PlayerQueue queue) => QueueUpdated?.Invoke(queue);
     public void RaiseQueueItemsUpdated(string queueId) => QueueItemsUpdated?.Invoke(queueId);
     public void Suppress() { PlayerUpdated?.ToString(); PlayerRemoved?.ToString(); QueueUpdated?.ToString(); QueueItemsUpdated?.ToString(); QueueTimeUpdated?.ToString(); }
