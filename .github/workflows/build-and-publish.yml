@@ -1,0 +1,257 @@
+name: Publish Update
+
+on:
+  workflow_dispatch: {}
+  release:
+    types: [published]
+
+permissions:
+  id-token: write
+  contents: write
+
+jobs:
+  generate-version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.set_version.outputs.version }}
+      android-version-code: ${{ steps.set_version.outputs.android-version-code }}
+    steps:
+      - name: Set Version Variables
+        id: set_version
+        shell: bash
+        run: |
+          if [ -n "${{ github.event.release.tag_name }}" ]; then
+            VER="${{ github.event.release.tag_name }}"
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
+            VER="${{ github.ref_name }}"
+          else
+            VER="0.0.1"
+          fi
+          VER="${VER#v}"
+          BASE_VER="${VER%%-*}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$BASE_VER"
+          MAJOR="${MAJOR:-0}"
+          MINOR="${MINOR:-0}"
+          PATCH="${PATCH:-0}"
+          ANDROID_CODE=$(( 10#$MAJOR * 10000 + 10#$MINOR * 100 + 10#$PATCH ))
+          if [ "$ANDROID_CODE" -lt 1 ]; then
+            ANDROID_CODE=1
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "android-version-code=$ANDROID_CODE" >> "$GITHUB_OUTPUT"
+          echo "Resolved version=$VER, android-version-code=$ANDROID_CODE"
+
+  windowsbuild:
+    needs:
+      - generate-version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - name: Setup .NET 11.0.x
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '11.0.x'
+      - name: Restore dependencies
+        run: dotnet restore src/SillyMIDI.Windows/SillyMIDI.Windows.csproj
+      - name: Publish Windows x64
+        run: dotnet publish src/SillyMIDI.Windows/SillyMIDI.Windows.csproj -c Release -r win-x64 --self-contained true -p:Version=${{ needs.generate-version.outputs.version }} -o ./output/win-x64
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: win-x64-build
+          path: ./output/win-x64
+
+  linuxbuild:
+    needs:
+      - generate-version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - name: Install NativeAOT prerequisites
+        run: |
+          if ! command -v clang >/dev/null 2>&1 || [ ! -f /usr/include/zlib.h ]; then
+            sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+          fi
+      - name: Setup .NET 11.0.x
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '11.0.x'
+      - name: Restore dependencies
+        run: dotnet restore src/SillyMIDI.Linux/SillyMIDI.Linux.csproj
+      - name: Publish Linux x64
+        run: dotnet publish src/SillyMIDI.Linux/SillyMIDI.Linux.csproj -c Release -r linux-x64 --self-contained true -p:Version=${{ needs.generate-version.outputs.version }} -o ./output/linux-x64
+      - name: Set permissions
+        run: chmod +x ./output/linux-x64/SillyMIDI
+      - name: Upload Linux x64 artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64-build
+          path: ./output/linux-x64
+
+  linuxbuildarm64:
+    needs:
+      - generate-version
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - name: Install NativeAOT prerequisites
+        run: |
+          if ! command -v clang >/dev/null 2>&1 || [ ! -f /usr/include/zlib.h ]; then
+            sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+          fi
+      - name: Setup .NET 11.0.x
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '11.0.x'
+      - name: Restore dependencies
+        run: dotnet restore src/SillyMIDI.Linux/SillyMIDI.Linux.csproj
+      - name: Publish Linux arm64
+        run: dotnet publish src/SillyMIDI.Linux/SillyMIDI.Linux.csproj -c Release -r linux-arm64 --self-contained true -p:Version=${{ needs.generate-version.outputs.version }} -o ./output/linux-arm64
+      - name: Set permissions
+        run: chmod +x ./output/linux-arm64/SillyMIDI
+      - name: Upload Linux arm64 artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-arm64-build
+          path: ./output/linux-arm64
+
+  androidbuild:
+    needs:
+      - generate-version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - name: Setup .NET 11.0.x
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '11.0.x'
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - name: Install .NET Android workload
+        run: dotnet workload install android
+      - name: Install Android SDK dependencies
+        run: |
+          dotnet build src/SillyMIDI.Android/SillyMIDI.Android.csproj \
+            -t:InstallAndroidDependencies \
+            -f net11.0-android \
+            -p:AndroidSdkDirectory="$ANDROID_HOME" \
+            -p:JavaSdkDirectory="$JAVA_HOME" \
+            -p:AcceptAndroidSDKLicenses=true
+      - name: Publish Android APK
+        run: |
+          dotnet publish src/SillyMIDI.Android/SillyMIDI.Android.csproj \
+            -c Release \
+            -f net11.0-android \
+            -p:AndroidPackageFormat=apk \
+            -p:ApplicationDisplayVersion=${{ needs.generate-version.outputs.version }} \
+            -p:ApplicationVersion=${{ needs.generate-version.outputs.android-version-code }} \
+            -p:AndroidSdkDirectory="$ANDROID_HOME" \
+            -p:JavaSdkDirectory="$JAVA_HOME" \
+            -o ./output/android
+      - name: Stage APK artifact
+        shell: bash
+        run: |
+          mkdir -p ./output/android-release
+          APK_PATH="$(find ./output/android -maxdepth 1 -name '*-Signed.apk' | head -n 1)"
+          if [ -z "$APK_PATH" ]; then
+            APK_PATH="$(find ./output/android -maxdepth 1 -name '*.apk' | head -n 1)"
+          fi
+          if [ -z "$APK_PATH" ]; then
+            echo "Error: No APK found in ./output/android" >&2
+            ls -la ./output/android || true
+            exit 1
+          fi
+          DEST="./output/android-release/SillyMIDI-${{ needs.generate-version.outputs.version }}-android.apk"
+          cp "$APK_PATH" "$DEST"
+          echo "Staged $APK_PATH -> $DEST"
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: ./output/android-release
+
+  velopack:
+    needs:
+      - generate-version
+      - windowsbuild
+      - linuxbuild
+      - linuxbuildarm64
+      - androidbuild
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install Velopack
+        run: |
+          dotnet tool install -g vpk
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+
+      - uses: actions/checkout@v6
+
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: win-x64-build
+          path: win-x64
+
+      - name: Download Linux x64 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-x64-build
+          path: linux-x64
+
+      - name: Download Linux arm64 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-arm64-build
+          path: linux-arm64
+
+      - name: Set permissions
+        run: |
+          chmod +x "${{ github.workspace }}/linux-x64/SillyMIDI"
+          chmod +x "${{ github.workspace }}/linux-arm64/SillyMIDI"
+
+      - name: Get last release
+        run: |
+          mkdir -p ./releases
+          vpk download github --repoUrl "https://github.com/${{ github.repository }}" --token "${{ secrets.GITHUB_TOKEN }}" -c win-x64 -o ./releases || true
+          vpk download github --repoUrl "https://github.com/${{ github.repository }}" --token "${{ secrets.GITHUB_TOKEN }}" -c linux-x64 -o ./releases || true
+          vpk download github --repoUrl "https://github.com/${{ github.repository }}" --token "${{ secrets.GITHUB_TOKEN }}" -c linux-arm64 -o ./releases || true
+
+      - name: Create Velopack Release
+        working-directory: ${{ github.workspace }}
+        run: |
+          vpk [win] pack --packId SillyMIDI --packTitle SillyMIDI --runtime win-x64 --channel win-x64 --packVersion "${{ needs.generate-version.outputs.version }}" --packDir "${{ github.workspace }}/win-x64" --exclude '(.dbg|.pdb)$' --mainExe SillyMIDI.exe --icon Assets/logo.ico --outputDir ./releases
+          vpk [linux] pack --packId SillyMIDI --packTitle SillyMIDI --runtime linux-x64 --channel linux-x64 --packVersion "${{ needs.generate-version.outputs.version }}" --packDir "${{ github.workspace }}/linux-x64" --exclude '(.dbg|.pdb)$' --mainExe SillyMIDI --icon Assets/logo.png --outputDir ./releases
+          vpk [linux] pack --packId SillyMIDI --packTitle SillyMIDI --runtime linux-arm64 --channel linux-arm64 --packVersion "${{ needs.generate-version.outputs.version }}" --packDir "${{ github.workspace }}/linux-arm64" --exclude '(.dbg|.pdb)$' --mainExe SillyMIDI --icon Assets/logo.png --outputDir ./releases
+
+      - name: Download Android APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+          path: releases
+
+      - name: Upload assets to published Release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            releases/*.*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload release artifact (workflow_dispatch)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-packages
+          path: releases
