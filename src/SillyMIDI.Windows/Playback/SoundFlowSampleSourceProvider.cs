@@ -1,3 +1,4 @@
+using System.Numerics;
 using Sendspin.SDK.Audio;
 using SoundFlow.Enums;
 using SoundFlow.Interfaces;
@@ -75,7 +76,18 @@ public sealed class SoundFlowSampleSourceProvider : ISoundDataProvider, IDisposa
             }
             else if (Math.Abs(gain - 1f) > 0.0001f)
             {
-                for (var i = 0; i < read; i++)
+                var i = 0;
+                if (Vector.IsHardwareAccelerated && read >= Vector<float>.Count)
+                {
+                    var gainVec = new Vector<float>(gain);
+                    var simdEnd = read - (read % Vector<float>.Count);
+                    for (; i < simdEnd; i += Vector<float>.Count)
+                    {
+                        (new Vector<float>(_scratchBuffer, i) * gainVec).CopyTo(buffer.Slice(i, Vector<float>.Count));
+                    }
+                }
+
+                for (; i < read; i++)
                 {
                     buffer[i] = _scratchBuffer[i] * gain;
                 }

@@ -44,7 +44,10 @@ public static class ServiceCollectionExtensions
 
         // Infrastructure singletons (explicit lambdas for NativeAOT safety).
         services.AddSingleton<IImageByteCache>(sp =>
-            new DiskImageByteCache(sp.GetRequiredService<IPlatformPaths>().GetImageCacheDirectory()));
+        {
+            var cacheDir = sp.GetRequiredService<IPlatformPaths>().GetImageCacheDirectory();
+            return new BoundedDiskImageByteCache(new DiskImageByteCache(cacheDir), cacheDir);
+        });
 
         services.AddSingleton<CoalescingHttpImageTransport>(_ => new CoalescingHttpImageTransport());
 

@@ -16,6 +16,9 @@ public abstract partial class LibraryPageViewModelBase : PageViewModelBase
     private bool _hasAttemptedFilterLoad;
     private bool _suppressReload;
     private int _loadVersion;
+    private CancellationTokenSource? _filterDebounceCts;
+
+    internal TimeSpan FilterReloadDebounceDelay { get; set; } = TimeSpan.FromMilliseconds(120);
 
     protected LibraryPageViewModelBase(IMusicAssistantService service, INavigationService nav, string title)
     {
@@ -25,12 +28,12 @@ public abstract partial class LibraryPageViewModelBase : PageViewModelBase
 
         AlbumTypeOptions =
         [
-            new FilterCheckOptionViewModel("album", "Album", OnFilterCheckboxChanged, albumType: AlbumType.Album),
-            new FilterCheckOptionViewModel("single", "Single", OnFilterCheckboxChanged, albumType: AlbumType.Single),
-            new FilterCheckOptionViewModel("ep", "EP", OnFilterCheckboxChanged, albumType: AlbumType.Ep),
-            new FilterCheckOptionViewModel("compilation", "Compilation", OnFilterCheckboxChanged, albumType: AlbumType.Compilation),
-            new FilterCheckOptionViewModel("live", "Live", OnFilterCheckboxChanged, albumType: AlbumType.Live),
-            new FilterCheckOptionViewModel("soundtrack", "Soundtrack", OnFilterCheckboxChanged, albumType: AlbumType.Soundtrack)
+            new FilterCheckOptionViewModel("album", "Album", OnAlbumTypeCheckboxChanged, albumType: AlbumType.Album),
+            new FilterCheckOptionViewModel("single", "Single", OnAlbumTypeCheckboxChanged, albumType: AlbumType.Single),
+            new FilterCheckOptionViewModel("ep", "EP", OnAlbumTypeCheckboxChanged, albumType: AlbumType.Ep),
+            new FilterCheckOptionViewModel("compilation", "Compilation", OnAlbumTypeCheckboxChanged, albumType: AlbumType.Compilation),
+            new FilterCheckOptionViewModel("live", "Live", OnAlbumTypeCheckboxChanged, albumType: AlbumType.Live),
+            new FilterCheckOptionViewModel("soundtrack", "Soundtrack", OnAlbumTypeCheckboxChanged, albumType: AlbumType.Soundtrack)
         ];
     }
 
@@ -167,7 +170,7 @@ public abstract partial class LibraryPageViewModelBase : PageViewModelBase
         NotifyFilterStateChanged();
         if (!_suppressReload)
         {
-            _ = ReloadAsync();
+            ScheduleFilterReload();
         }
     }
 
@@ -179,6 +182,7 @@ public abstract partial class LibraryPageViewModelBase : PageViewModelBase
         }
 
         OnPropertyChanged(nameof(CurrentOrderBy));
+        CancelPendingFilterReload();
         _ = ReloadAsync();
     }
 
@@ -225,12 +229,81 @@ public abstract partial class LibraryPageViewModelBase : PageViewModelBase
         OnPropertyChanged(nameof(ShowNoMatchingGenresMessage));
     }
 
+    private void OnAlbumTypeCheckboxChanged()
+    {
+        if (!SupportsAlbumTypeFilter)
+        {
+            return;
+        }
+
+        OnFilterCheckboxChanged();
+    }
+
     private void OnFilterCheckboxChanged()
     {
         NotifyFilterStateChanged();
         if (!_suppressReload)
         {
+            ScheduleFilterReload();
+        }
+    }
+
+    private void ScheduleFilterReload()
+    {
+        var delay = FilterReloadDebounceDelay;
+        if (delay <= TimeSpan.Zero)
+        {
+            CancelPendingFilterReload();
             _ = ReloadAsync();
+            return;
+        }
+
+        var oldCts = Interlocked.Exchange(ref _filterDebounceCts, new CancellationTokenSource());
+        if (oldCts is not null)
+        {
+            try { oldCts.Cancel(); } catch { }
+            oldCts.Dispose();
+        }
+
+        var cts = _filterDebounceCts;
+        if (cts is null)
+        {
+            return;
+        }
+
+        _ = DebounceReloadAsync(cts, delay);
+    }
+
+    private async Task DebounceReloadAsync(CancellationTokenSource cts, TimeSpan delay)
+    {
+        try
+        {
+            await Task.Delay(delay, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (ObjectDisposedException)
+        {
+            return;
+        }
+
+        if (cts.IsCancellationRequested)
+        {
+            return;
+        }
+
+        await ReloadAsync();
+    }
+
+    private void CancelPendingFilterReload()
+    {
+        var oldCts = Interlocked.Exchange(ref _filterDebounceCts, null);
+        if (oldCts is not null)
+        {
+            try { oldCts.Cancel(); } catch { }
+            oldCts.Dispose();
         }
     }
 
@@ -275,6 +348,7 @@ public abstract partial class LibraryPageViewModelBase : PageViewModelBase
         }
 
         NotifyFilterStateChanged();
+        CancelPendingFilterReload();
         _ = ReloadAsync();
     }
 
@@ -338,7 +412,6 @@ public abstract partial class LibraryPageViewModelBase : PageViewModelBase
             OnPropertyChanged(nameof(HasSourceOptions));
             OnPropertyChanged(nameof(ShowNoGenresMessage));
             OnPropertyChanged(nameof(ShowNoSourcesMessage));
-            OnPropertyChanged(nameof(GenreSummaryText));
             NotifyFilterStateChanged();
         }
         catch

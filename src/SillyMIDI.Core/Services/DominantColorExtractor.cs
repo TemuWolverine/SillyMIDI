@@ -1,4 +1,6 @@
+using System.Buffers;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Avalonia.Media;
 using SkiaSharp;
 
@@ -63,6 +65,22 @@ public static class DominantColorExtractor
             if (decodeDims.Width <= 0 || decodeDims.Height <= 0)
             {
                 decodeDims = new SKSizeI(origWidth, origHeight);
+            }
+
+            if (decodeDims.Width > targetMaxDim || decodeDims.Height > targetMaxDim)
+            {
+                if (TryExtractViaScanlines(
+                    codec,
+                    origWidth,
+                    origHeight,
+                    sampleSize,
+                    minContrastRatio,
+                    colorSimilarityThreshold,
+                    maxColors,
+                    out var streamedSet))
+                {
+                    return streamedSet;
+                }
             }
 
             var info = new SKImageInfo(decodeDims.Width, decodeDims.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
@@ -210,6 +228,119 @@ public static class DominantColorExtractor
             }
         }
 
+        return BuildPaletteFromBuckets(bucketCounts, totalR, totalG, totalB, totalCount, colorSimilarityThreshold, minContrastRatio, maxColors);
+    }
+
+    private static bool TryExtractViaScanlines(
+        SKCodec codec,
+        int origWidth,
+        int origHeight,
+        int sampleSize,
+        double minContrastRatio,
+        int colorSimilarityThreshold,
+        int maxColors,
+        out ArtworkColorSet? result)
+    {
+        result = null;
+        var rowInfo = new SKImageInfo(origWidth, origHeight, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+        if (codec.StartScanlineDecode(rowInfo) != SKCodecResult.Success)
+        {
+            return false;
+        }
+
+        // Only stream top-down sequential scanlines; interlaced/bottom-up images fall back cleanly.
+        if (codec.ScanlineOrder != SKCodecScanlineOrder.TopDown)
+        {
+            return false;
+        }
+
+        var rowBytes = origWidth * 4;
+        var rowBuffer = ArrayPool<byte>.Shared.Rent(rowBytes);
+        var handle = GCHandle.Alloc(rowBuffer, GCHandleType.Pinned);
+        try
+        {
+            var ptr = handle.AddrOfPinnedObject();
+            var sampleStep = Math.Max(1, (int)Math.Sqrt((double)origWidth * origHeight / sampleSize));
+            Span<int> bucketCounts = stackalloc int[512];
+            double totalR = 0;
+            double totalG = 0;
+            double totalB = 0;
+            var totalCount = 0;
+
+            var y = 0;
+            while (y < origHeight)
+            {
+                var linesRead = codec.GetScanlines(ptr, 1, rowBytes);
+                if (linesRead <= 0)
+                {
+                    break;
+                }
+
+                for (var x = 0; x < origWidth; x += sampleStep)
+                {
+                    var offset = x << 2;
+                    var a = rowBuffer[offset + 3];
+                    if (a < 128)
+                    {
+                        continue;
+                    }
+
+                    var r = rowBuffer[offset];
+                    var g = rowBuffer[offset + 1];
+                    var b = rowBuffer[offset + 2];
+
+                    totalR += r;
+                    totalG += g;
+                    totalB += b;
+                    totalCount++;
+                    bucketCounts[QuantizeColor(r, g, b)]++;
+                }
+
+                y++;
+                var remaining = origHeight - y;
+                var toSkip = Math.Min(sampleStep - 1, remaining);
+                if (toSkip > 0)
+                {
+                    if (!codec.SkipScanlines(toSkip))
+                    {
+                        // Fall back to reading and discarding if skipping isn't supported for this frame.
+                        for (var s = 0; s < toSkip; s++)
+                        {
+                            if (codec.GetScanlines(ptr, 1, rowBytes) <= 0)
+                            {
+                                y = origHeight;
+                                break;
+                            }
+                            y++;
+                        }
+                    }
+                    else
+                    {
+                        y += toSkip;
+                    }
+                }
+            }
+
+            result = BuildPaletteFromBuckets(bucketCounts, totalR, totalG, totalB, totalCount, colorSimilarityThreshold, minContrastRatio, maxColors);
+            return true;
+        }
+        finally
+        {
+            handle.Free();
+            ArrayPool<byte>.Shared.Return(rowBuffer);
+        }
+    }
+
+    private static ArtworkColorSet? BuildPaletteFromBuckets(
+        ReadOnlySpan<int> bucketCounts,
+        double totalR,
+        double totalG,
+        double totalB,
+        int totalCount,
+        int colorSimilarityThreshold,
+        double minContrastRatio,
+        int maxColors)
+    {
         if (totalCount == 0)
         {
             return null;

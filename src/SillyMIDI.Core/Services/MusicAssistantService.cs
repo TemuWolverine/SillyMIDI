@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Threading;
@@ -16,10 +17,14 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
 {
     private static readonly TimeSpan DisconnectDisposeTimeout = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan ShutdownDisposeTimeout = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan MetadataCacheTtl = TimeSpan.FromMinutes(5);
 
     private readonly ILogger<MusicAssistantService> _logger;
     private readonly ILoggerFactory _loggerFactory;
     private readonly SemaphoreSlim _connectionGate = new(1, 1);
+    private readonly Lock _metadataCacheLock = new();
+    private readonly ConcurrentDictionary<int, (DateTimeOffset ExpiresUtc, IReadOnlyList<Genre> Items)> _genresCache = new();
+    private (DateTimeOffset ExpiresUtc, IReadOnlyList<LibrarySource> Items)? _librarySourcesCache;
     private MusicAssistantClient? _client;
     private MusicAssistantClientWs? _subscribedWs;
     private IDisposable? _eventSubscription;
@@ -230,6 +235,7 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
     private async Task DisconnectCoreAsync()
     {
         _isConnected = false;
+        ClearMetadataCaches();
         UnsubscribeEvents();
 
         var client = Interlocked.Exchange(ref _client, null);
@@ -303,9 +309,19 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
         DispatchToUi(() => Disconnected?.Invoke(ex?.Message));
     }
 
+    private void ClearMetadataCaches()
+    {
+        _genresCache.Clear();
+        lock (_metadataCacheLock)
+        {
+            _librarySourcesCache = null;
+        }
+    }
+
     private void OnWsReconnected()
     {
         _logger.LogInformation("Music Assistant WebSocket reconnected.");
+        ClearMetadataCaches();
         DispatchToUi(() => Reconnected?.Invoke());
     }
 
@@ -589,6 +605,13 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
 
     public async Task<IReadOnlyList<Genre>> GetGenresAsync(MediaType? mediaType = null, CancellationToken cancellationToken = default)
     {
+        var cacheKey = mediaType.HasValue ? (int)mediaType.Value : -1;
+        var now = DateTimeOffset.UtcNow;
+        if (_genresCache.TryGetValue(cacheKey, out var cached) && now < cached.ExpiresUtc)
+        {
+            return cached.Items;
+        }
+
         var ws = RequireWs();
         try
         {
@@ -598,7 +621,9 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
                 hideEmpty: true,
                 mediaType: mediaType,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
-            return response.Result ?? [];
+            var items = response.Result ?? [];
+            _genresCache[cacheKey] = (DateTimeOffset.UtcNow + MetadataCacheTtl, items);
+            return items;
         }
         catch (MusicAssistantException ex) when (mediaType is not null)
         {
@@ -616,7 +641,9 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
                 limit: 500,
                 orderBy: "name",
                 cancellationToken: cancellationToken).ConfigureAwait(false);
-            return fallback.Result ?? [];
+            var items = fallback.Result ?? [];
+            _genresCache[cacheKey] = (DateTimeOffset.UtcNow + MetadataCacheTtl, items);
+            return items;
         }
         catch (MusicAssistantException ex)
         {
@@ -627,11 +654,25 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
 
     public async Task<IReadOnlyList<LibrarySource>> GetLibrarySourcesAsync(CancellationToken cancellationToken = default)
     {
+        var now = DateTimeOffset.UtcNow;
+        lock (_metadataCacheLock)
+        {
+            if (_librarySourcesCache is { } cached && now < cached.ExpiresUtc)
+            {
+                return cached.Items;
+            }
+        }
+
         var ws = RequireWs();
         try
         {
             var response = await ws.ProvidersAsync(ProviderType.Music, cancellationToken).ConfigureAwait(false);
-            return ParseMusicProvidersJsonElement(response.Result);
+            var sources = ParseMusicProvidersJsonElement(response.Result);
+            lock (_metadataCacheLock)
+            {
+                _librarySourcesCache = (DateTimeOffset.UtcNow + MetadataCacheTtl, sources);
+            }
+            return sources;
         }
         catch (MusicAssistantException ex)
         {
@@ -674,6 +715,10 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
             }
 
             sources.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.DisplayName, b.DisplayName));
+            lock (_metadataCacheLock)
+            {
+                _librarySourcesCache = (DateTimeOffset.UtcNow + MetadataCacheTtl, sources);
+            }
             return sources;
         }
         catch (MusicAssistantException ex)

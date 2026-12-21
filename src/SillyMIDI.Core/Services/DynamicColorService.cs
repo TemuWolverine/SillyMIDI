@@ -78,13 +78,14 @@ public sealed class DynamicColorService : IDynamicColorService
         }
 
         CurrentSeedColor = palette.Seed;
-        var dictionary = BuildOverrideDictionary(palette);
 
         var app = Application.Current;
         if (app is null)
         {
             return;
         }
+
+        var dictionary = BuildOverrideDictionary(palette);
 
         var merged = app.Resources.MergedDictionaries;
         if (_activeOverrides is not null)

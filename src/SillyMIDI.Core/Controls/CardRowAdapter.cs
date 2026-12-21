@@ -6,15 +6,18 @@ namespace SillyMIDI.Controls;
 public sealed class CardRowAdapter
 {
     private readonly double _itemWidth;
+    private readonly double _scrollbarReserve;
     private BulkObservableCollection<MediaCardViewModel>? _source;
     private int _lastKnownSourceCount;
 
-    public CardRowAdapter(double itemWidth, int defaultColumns = 4)
+    public CardRowAdapter(double itemWidth, int defaultColumns = 4, double scrollbarReserve = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(itemWidth);
         ArgumentOutOfRangeException.ThrowIfLessThan(defaultColumns, 1);
+        ArgumentOutOfRangeException.ThrowIfNegative(scrollbarReserve);
 
         _itemWidth = itemWidth;
+        _scrollbarReserve = scrollbarReserve;
         ColumnCount = defaultColumns;
     }
 
@@ -66,7 +69,8 @@ public sealed class CardRowAdapter
             return;
         }
 
-        var cols = Math.Max(1, (int)Math.Floor(availableWidth / _itemWidth));
+        var effectiveWidth = Math.Max(1, availableWidth - _scrollbarReserve);
+        var cols = Math.Max(1, (int)Math.Floor(effectiveWidth / _itemWidth));
         if (cols == ColumnCount)
         {
             return;

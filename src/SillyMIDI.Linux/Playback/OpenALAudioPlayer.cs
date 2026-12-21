@@ -23,6 +23,7 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
     private nint _context;
     private uint _source;
     private uint[] _buffers = [];
+    private readonly uint[] _singleBuffer = new uint[1];
 
     private AudioFormat? _format;
     private IAudioSampleSource? _sampleSource;
@@ -387,8 +388,15 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
         var samplesPerBuffer = _format.SampleRate * BufferSizeMs / 1000 * _format.Channels;
         var bytesPerBuffer = samplesPerBuffer * 2;
 
-        _floatBuffer = new float[samplesPerBuffer];
-        _byteBuffer = new byte[bytesPerBuffer];
+        if (_floatBuffer.Length != samplesPerBuffer)
+        {
+            _floatBuffer = new float[samplesPerBuffer];
+        }
+
+        if (_byteBuffer.Length != bytesPerBuffer)
+        {
+            _byteBuffer = new byte[bytesPerBuffer];
+        }
 
         try
         {
@@ -404,15 +412,15 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
 
             _al.SourcePlay(_source);
 
-            var unqueueBuf = new uint[1];
             while (!ct.IsCancellationRequested)
             {
                 _al.GetSourceProperty(_source, GetSourceInteger.BuffersProcessed, out var processed);
+                var hadProcessed = processed > 0;
 
                 while (processed-- > 0 && !ct.IsCancellationRequested)
                 {
-                    _al.SourceUnqueueBuffers(_source, unqueueBuf);
-                    FillAndQueueBuffer(unqueueBuf[0], _floatBuffer, _byteBuffer);
+                    _al.SourceUnqueueBuffers(_source, _singleBuffer);
+                    FillAndQueueBuffer(_singleBuffer[0], _floatBuffer, _byteBuffer);
                 }
 
                 _al.GetSourceProperty(_source, GetSourceInteger.SourceState, out var state);
@@ -425,7 +433,10 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
                     }
                 }
 
-                Thread.Sleep(5);
+                if (!hadProcessed)
+                {
+                    Thread.Sleep(10);
+                }
             }
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
@@ -442,11 +453,7 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
             return;
         }
 
-        IAudioSampleSource? source;
-        lock (_lock)
-        {
-            source = _sampleSource;
-        }
+        var source = Volatile.Read(ref _sampleSource);
 
         var samplesRead = source?.Read(floatData, 0, floatData.Length) ?? 0;
         if (samplesRead == 0)
@@ -460,7 +467,8 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
 
         var alFormat = _format.Channels == 2 ? BufferFormat.Stereo16 : BufferFormat.Mono16;
         _al.BufferData(buffer, alFormat, byteData, _format.SampleRate);
-        _al.SourceQueueBuffers(_source, [buffer]);
+        _singleBuffer[0] = buffer;
+        _al.SourceQueueBuffers(_source, _singleBuffer);
     }
 
     private static void ConvertFloatToInt16(float[] source, byte[] dest, int sampleCount)
@@ -487,12 +495,11 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
         }
 
         _al.GetSourceProperty(_source, GetSourceInteger.BuffersQueued, out var queued);
-        var buf = new uint[1];
         while (queued-- > 0)
         {
             try
             {
-                _al.SourceUnqueueBuffers(_source, buf);
+                _al.SourceUnqueueBuffers(_source, _singleBuffer);
             }
             catch
             {

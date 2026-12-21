@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net;
 using AsyncImageLoader.Core.Pipeline;
 using AsyncImageLoader.Core.Transport;
 
@@ -7,20 +8,84 @@ namespace SillyMIDI.Services;
 /// <summary>
 /// Shared HTTP image transport that coalesces concurrent in-flight requests for the same URL
 /// so AsyncImageLoader and off-UI dynamic color extraction never download the same artwork twice.
+/// Enforces a response size cap and cancels the underlying HTTP download when all waiters cancel.
 /// </summary>
 public sealed class CoalescingHttpImageTransport : IImageTransport, IDisposable
 {
+    public const long DefaultMaxResponseBytes = 16L * 1024 * 1024;
+
+    private sealed class InFlightDownload
+    {
+        private readonly Lock _waiterLock = new();
+        private int _waiters;
+        private int _cancelled;
+
+        public CancellationTokenSource Cts { get; } = new();
+        public Task<byte[]?> Task { get; set; } = System.Threading.Tasks.Task.FromResult<byte[]?>(null);
+
+        public void AddWaiter()
+        {
+            lock (_waiterLock)
+            {
+                _waiters++;
+            }
+        }
+
+        public void RemoveWaiter()
+        {
+            var shouldCancel = false;
+            lock (_waiterLock)
+            {
+                _waiters--;
+                if (_waiters <= 0 && !Task.IsCompleted && _cancelled == 0)
+                {
+                    _cancelled = 1;
+                    shouldCancel = true;
+                }
+            }
+
+            if (shouldCancel)
+            {
+                try
+                {
+                    Cts.Cancel();
+                }
+                catch (ObjectDisposedException)
+                {
+                    // Download already finished and disposed CTS.
+                }
+            }
+        }
+
+        public void DisposeCts()
+        {
+            try
+            {
+                Cts.Dispose();
+            }
+            catch
+            {
+                // Ignore double-dispose races.
+            }
+        }
+    }
+
     private readonly HttpClient _httpClient;
     private readonly bool _disposeClient;
-    private readonly ConcurrentDictionary<string, Lazy<Task<byte[]?>>> _inFlight = new(StringComparer.Ordinal);
+    private readonly long _maxResponseBytes;
+    private readonly ConcurrentDictionary<string, Lazy<InFlightDownload>> _inFlight = new(StringComparer.Ordinal);
     private int _disposed;
 
-    public CoalescingHttpImageTransport()
+    public CoalescingHttpImageTransport(long maxResponseBytes = DefaultMaxResponseBytes)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxResponseBytes);
+        _maxResponseBytes = maxResponseBytes;
+
         var handler = new SocketsHttpHandler
         {
             PooledConnectionLifetime = TimeSpan.FromMinutes(10),
-            MaxConnectionsPerServer = 8
+            MaxConnectionsPerServer = 8,
+            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli
         };
         _httpClient = new HttpClient(handler, disposeHandler: true)
         {
@@ -29,11 +94,16 @@ public sealed class CoalescingHttpImageTransport : IImageTransport, IDisposable
         _disposeClient = true;
     }
 
-    public CoalescingHttpImageTransport(HttpClient httpClient, bool disposeHttpClient = false)
+    public CoalescingHttpImageTransport(
+        HttpClient httpClient,
+        bool disposeHttpClient = false,
+        long maxResponseBytes = DefaultMaxResponseBytes)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxResponseBytes);
         _httpClient = httpClient;
         _disposeClient = disposeHttpClient;
+        _maxResponseBytes = maxResponseBytes;
     }
 
     public async Task<byte[]?> FetchBytesAsync(string url, CancellationToken cancellationToken = default)
@@ -45,19 +115,39 @@ public sealed class CoalescingHttpImageTransport : IImageTransport, IDisposable
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        var entry = _inFlight.GetOrAdd(
-            url,
-            static (key, self) =>
-            {
-                Lazy<Task<byte[]?>>? created = null;
-                created = new Lazy<Task<byte[]?>>(
-                    () => self.DownloadAndRemoveAsync(key, created!),
-                    LazyThreadSafetyMode.ExecutionAndPublication);
-                return created;
-            },
-            this);
+        InFlightDownload download;
+        while (true)
+        {
+            var entry = _inFlight.GetOrAdd(
+                url,
+                static (key, self) =>
+                {
+                    Lazy<InFlightDownload>? created = null;
+                    created = new Lazy<InFlightDownload>(
+                        () =>
+                        {
+                            var state = new InFlightDownload();
+                            state.Task = self.DownloadAndRemoveAsync(key, created!, state);
+                            return state;
+                        },
+                        LazyThreadSafetyMode.ExecutionAndPublication);
+                    return created;
+                },
+                this);
 
-        return await entry.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
+            download = entry.Value;
+            download.AddWaiter();
+            break;
+        }
+
+        try
+        {
+            return await download.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            download.RemoveWaiter();
+        }
     }
 
     public async Task<Stream?> GetAsync(ImageLoadRequest request, CancellationToken cancellationToken)
@@ -66,7 +156,7 @@ public sealed class CoalescingHttpImageTransport : IImageTransport, IDisposable
         return bytes is { Length: > 0 } ? new MemoryStream(bytes, writable: false) : null;
     }
 
-    private async Task<byte[]?> DownloadAndRemoveAsync(string url, Lazy<Task<byte[]?>> entry)
+    private async Task<byte[]?> DownloadAndRemoveAsync(string url, Lazy<InFlightDownload> entry, InFlightDownload state)
     {
         try
         {
@@ -75,14 +165,43 @@ public sealed class CoalescingHttpImageTransport : IImageTransport, IDisposable
                 return null;
             }
 
-            using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+            using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, state.Cts.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
                 return null;
             }
 
-            var bytes = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
-            return bytes.Length > 0 ? bytes : null;
+            if (response.Content.Headers.ContentLength is long contentLength && contentLength > _maxResponseBytes)
+            {
+                return null;
+            }
+
+            await using var stream = await response.Content.ReadAsStreamAsync(state.Cts.Token).ConfigureAwait(false);
+            var initialCapacity = response.Content.Headers.ContentLength is long len && len > 0 && len <= _maxResponseBytes
+                ? (int)len
+                : 0;
+            using var ms = new MemoryStream(initialCapacity);
+            var buffer = new byte[16 * 1024];
+            long totalRead = 0;
+
+            while (true)
+            {
+                var read = await stream.ReadAsync(buffer, state.Cts.Token).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    break;
+                }
+
+                totalRead += read;
+                if (totalRead > _maxResponseBytes)
+                {
+                    return null;
+                }
+
+                ms.Write(buffer, 0, read);
+            }
+
+            return ms.Length > 0 ? ms.ToArray() : null;
         }
         catch
         {
@@ -90,7 +209,8 @@ public sealed class CoalescingHttpImageTransport : IImageTransport, IDisposable
         }
         finally
         {
-            _inFlight.TryRemove(new KeyValuePair<string, Lazy<Task<byte[]?>>>(url, entry));
+            _inFlight.TryRemove(new KeyValuePair<string, Lazy<InFlightDownload>>(url, entry));
+            state.DisposeCts();
         }
     }
 

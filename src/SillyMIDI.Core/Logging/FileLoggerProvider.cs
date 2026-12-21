@@ -11,12 +11,15 @@ public sealed class FileLoggerProvider : ILoggerProvider
 
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
     private static readonly int NewLineByteCount = Utf8NoBom.GetByteCount(Environment.NewLine);
+    private static readonly TimeSpan WriterIdleCloseTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan RotationRetryCooldown = TimeSpan.FromSeconds(30);
 
     private readonly FileLoggerSettings _settings;
     private readonly long _maxFileBytes;
     private readonly ConcurrentDictionary<string, FileLogger> _loggers = new(StringComparer.Ordinal);
     private readonly Channel<LogEntry> _channel;
     private readonly Task _writerTask;
+    private DateTime _nextRotationAttemptUtc = DateTime.MinValue;
     private int _disposed;
 
     public FileLoggerProvider(FileLoggerSettings settings, long maxFileBytes = 5 * 1024 * 1024)
@@ -133,8 +136,32 @@ public sealed class FileLoggerProvider : ILoggerProvider
         try
         {
             var reader = _channel.Reader;
-            while (await reader.WaitToReadAsync().ConfigureAwait(false))
+            while (true)
             {
+                bool hasData;
+                if (writer is not null)
+                {
+                    using var idleCts = new CancellationTokenSource(WriterIdleCloseTimeout);
+                    try
+                    {
+                        hasData = await reader.WaitToReadAsync(idleCts.Token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (idleCts.IsCancellationRequested)
+                    {
+                        CloseWriter();
+                        continue;
+                    }
+                }
+                else
+                {
+                    hasData = await reader.WaitToReadAsync().ConfigureAwait(false);
+                }
+
+                if (!hasData)
+                {
+                    break;
+                }
+
                 while (reader.TryRead(out var entry))
                 {
                     if (entry.FlushSignal is not null)
@@ -153,11 +180,19 @@ public sealed class FileLoggerProvider : ILoggerProvider
                         var logPath = _settings.LogFilePath;
                         EnsureWriter(logPath);
 
-                        if (_maxFileBytes > 0 && currentBytes >= _maxFileBytes)
+                        if (_maxFileBytes > 0 && currentBytes >= _maxFileBytes && DateTime.UtcNow >= _nextRotationAttemptUtc)
                         {
                             CloseWriter();
                             var backupPath = logPath + ".1";
-                            File.Move(logPath, backupPath, overwrite: true);
+                            try
+                            {
+                                File.Move(logPath, backupPath, overwrite: true);
+                                _nextRotationAttemptUtc = DateTime.MinValue;
+                            }
+                            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                            {
+                                _nextRotationAttemptUtc = DateTime.UtcNow + RotationRetryCooldown;
+                            }
                             EnsureWriter(logPath);
                         }
 
@@ -172,7 +207,21 @@ public sealed class FileLoggerProvider : ILoggerProvider
 
                 if (writer is not null)
                 {
-                    CloseWriter();
+                    if (pendingFlushes.Count > 0)
+                    {
+                        CloseWriter();
+                    }
+                    else
+                    {
+                        try
+                        {
+                            writer.Flush();
+                        }
+                        catch
+                        {
+                            CloseWriter();
+                        }
+                    }
                 }
 
                 CompleteFlushes();

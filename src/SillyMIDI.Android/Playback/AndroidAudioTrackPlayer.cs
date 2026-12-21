@@ -114,22 +114,25 @@ public sealed class AndroidAudioTrackPlayer : IAudioPlayer
                 bufferBytes = minBufferBytes;
             }
 
-            var attributes = new AudioAttributes.Builder()!
+            using var attributesBuilder = new AudioAttributes.Builder()!;
+            attributesBuilder
                 .SetUsage(AudioUsageKind.Media)!
-                .SetContentType(AudioContentType.Music)!
-                .Build()!;
+                .SetContentType(AudioContentType.Music);
+            using var attributes = attributesBuilder.Build()!;
 
-            var androidFormat = new global::Android.Media.AudioFormat.Builder()!
+            using var formatBuilder = new global::Android.Media.AudioFormat.Builder()!;
+            formatBuilder
                 .SetEncoding(Encoding.PcmFloat)!
                 .SetSampleRate(format.SampleRate)!
-                .SetChannelMask(channelMask)!
-                .Build()!;
+                .SetChannelMask(channelMask);
+            using var androidFormat = formatBuilder.Build()!;
 
-            var builder = new AudioTrack.Builder()!
+            using var builder = new AudioTrack.Builder()!;
+            builder
                 .SetAudioAttributes(attributes)!
                 .SetAudioFormat(androidFormat)!
                 .SetTransferMode(AudioTrackMode.Stream)!
-                .SetBufferSizeInBytes(bufferBytes)!;
+                .SetBufferSizeInBytes(bufferBytes);
 
             if (OperatingSystem.IsAndroidVersionAtLeast(26))
             {
@@ -285,13 +288,11 @@ public sealed class AndroidAudioTrackPlayer : IAudioPlayer
 
         try
         {
+            global::Android.OS.Process.SetThreadPriority(global::Android.OS.ThreadPriority.UrgentAudio);
+
             while (!ct.IsCancellationRequested)
             {
-                IAudioSampleSource? source;
-                lock (_lock)
-                {
-                    source = _sampleSource;
-                }
+                var source = Volatile.Read(ref _sampleSource);
 
                 var read = source?.Read(floatBuffer, 0, floatBuffer.Length) ?? 0;
                 if (read < floatBuffer.Length)

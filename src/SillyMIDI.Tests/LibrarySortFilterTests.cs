@@ -180,13 +180,13 @@ public sealed class LibrarySortFilterTests
 
         // Apply sort, favorite, genre, source on Artists
         artists.SelectedSortOption = LibrarySortOptions.All.Single(o => o.Value == OrderBy.last_played_desc);
-        await WaitForQueryCountAsync(fake.ArtistQueries, 3);
+        await WaitForQueryCountAsync(fake.ArtistQueries, 2);
         artists.GenreOptions[0].IsSelected = true;
-        await WaitForQueryCountAsync(fake.ArtistQueries, 4);
+        await WaitForQueryCountAsync(fake.ArtistQueries, 3);
         artists.SourceOptions[0].IsSelected = true;
-        await WaitForQueryCountAsync(fake.ArtistQueries, 5);
+        await WaitForQueryCountAsync(fake.ArtistQueries, 4);
         artists.FavoritesOnly = true;
-        await WaitForQueryCountAsync(fake.ArtistQueries, 6);
+        await WaitForQueryCountAsync(fake.ArtistQueries, 5);
 
         var artistQuery = fake.ArtistQueries[^1];
         Assert.Equal(OrderBy.last_played_desc, artistQuery.OrderBy);

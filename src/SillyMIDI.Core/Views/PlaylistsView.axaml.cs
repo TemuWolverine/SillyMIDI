@@ -7,7 +7,7 @@ namespace SillyMIDI.Views;
 
 public partial class PlaylistsView : UserControl
 {
-    private readonly CardRowAdapter _rowAdapter = new(itemWidth: 178);
+    private readonly CardRowAdapter _rowAdapter = new(itemWidth: 178, scrollbarReserve: 16);
 
     public PlaylistsView()
     {
@@ -38,12 +38,11 @@ public partial class PlaylistsView : UserControl
     {
         if (e.NewSize.Width > 0)
         {
-            _rowAdapter.UpdateViewportWidth(e.NewSize.Width);
-            AttachToCurrentDataContext();
+            AttachToCurrentDataContext(e.NewSize.Width);
         }
     }
 
-    private void AttachToCurrentDataContext()
+    private void AttachToCurrentDataContext(double? viewportWidth = null)
     {
         if (DataContext is not PlaylistsViewModel vm)
         {
@@ -51,12 +50,13 @@ public partial class PlaylistsView : UserControl
             return;
         }
 
-        if (CardsListBox.Bounds.Width <= 0)
+        var width = viewportWidth ?? CardsListBox.Bounds.Width;
+        if (width <= 0)
         {
             return;
         }
 
-        _rowAdapter.UpdateViewportWidth(CardsListBox.Bounds.Width);
+        _rowAdapter.UpdateViewportWidth(width);
         _rowAdapter.Attach(vm.Playlists);
     }
 

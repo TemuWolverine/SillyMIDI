@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Logging;
 
@@ -40,8 +41,8 @@ internal sealed class FileLogger : ILogger
             return;
         }
 
-        var builder = new StringBuilder();
-        builder.Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff"));
+        var builder = new StringBuilder(64 + _categoryName.Length + message.Length);
+        builder.Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture));
         builder.Append(" [");
         builder.Append(ToShortLevel(logLevel));
         builder.Append("] ");
