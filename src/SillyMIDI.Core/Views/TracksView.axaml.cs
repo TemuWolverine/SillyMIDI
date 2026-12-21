@@ -76,4 +76,13 @@ public partial class TracksView : UserControl
             vm.ClearSelectionCommand.Execute(null);
         }
     }
+
+    private void OnAddSelectedToPlaylistClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is TracksViewModel vm && sender is Control anchor && vm.SelectedTracks.Count > 0)
+        {
+            var items = vm.SelectedTracks.Select(r => r.Item).ToList();
+            SillyMIDI.Behaviors.PlaylistPickerHelper.OpenAddToPlaylistFlyout(anchor, items);
+        }
+    }
 }

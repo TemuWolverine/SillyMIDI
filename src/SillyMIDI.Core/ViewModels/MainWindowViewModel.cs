@@ -109,6 +109,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public NowPlayingViewModel NowPlaying { get; }
     public IArtworkColorService ArtworkColors { get; }
     public INavigationService Navigation => _navigation;
+    public IMusicAssistantService MusicAssistantService => _service;
 
     public event Action? SearchFocusRequested;
 

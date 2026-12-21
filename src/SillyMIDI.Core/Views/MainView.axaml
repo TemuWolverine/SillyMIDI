@@ -308,7 +308,7 @@
                     Background="{DynamicResource SurfaceContainerHigh}"
                     BoxShadow="0 8 24 0 #40000000">
               <Grid RowDefinitions="Auto,*" RowSpacing="10" DataContext="{Binding NowPlaying}">
-                <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="4">
                   <StackPanel Grid.Column="0" Spacing="1" VerticalAlignment="Center">
                     <TextBlock Classes="TitleMedium" Text="Queue" />
                     <TextBlock Classes="BodySmall"
@@ -316,7 +316,25 @@
                                Foreground="{DynamicResource OnSurfaceVariant}"
                                TextTrimming="CharacterEllipsis" />
                   </StackPanel>
-                  <Button Grid.Column="1"
+                  <Button x:Name="DrawerSaveQueueButton"
+                          Grid.Column="1"
+                          Classes="TransportIcon"
+                          Width="32" Height="32"
+                          IsEnabled="{Binding HasQueueItems}"
+                          ToolTip.Tip="Save queue as playlist"
+                          AutomationProperties.Name="Save queue as playlist">
+                    <PathIcon Data="{DynamicResource IconSave}" Width="16" Height="16" />
+                    <Button.Flyout>
+                      <Flyout Placement="BottomEdgeAlignedRight">
+                        <StackPanel Width="240" Spacing="10" Margin="4">
+                          <TextBlock Classes="TitleSmall" Text="Save queue as playlist" />
+                          <TextBox Text="{Binding SaveQueuePlaylistName}" PlaceholderText="Playlist name..." />
+                          <Button Classes="Filled" Content="Save" HorizontalAlignment="Right" Click="OnDrawerSaveQueueClick" />
+                        </StackPanel>
+                      </Flyout>
+                    </Button.Flyout>
+                  </Button>
+                  <Button Grid.Column="2"
                           Classes="TransportIcon"
                           Width="32" Height="32"
                           Command="{Binding ClearQueueCommand}"
@@ -325,7 +343,7 @@
                           AutomationProperties.Name="Clear queue">
                     <PathIcon Data="{DynamicResource IconDelete}" Width="16" Height="16" />
                   </Button>
-                  <Button Grid.Column="2"
+                  <Button Grid.Column="3"
                           Classes="TransportIcon"
                           Width="32" Height="32"
                           Command="{Binding RefreshQueueCommand}"
@@ -333,7 +351,7 @@
                           AutomationProperties.Name="Refresh queue">
                     <PathIcon Data="{DynamicResource IconRefresh}" Width="16" Height="16" />
                   </Button>
-                  <Button Grid.Column="3"
+                  <Button Grid.Column="4"
                           Classes="TransportIcon"
                           Width="32" Height="32"
                           Click="OnCloseQueueDrawerClick"

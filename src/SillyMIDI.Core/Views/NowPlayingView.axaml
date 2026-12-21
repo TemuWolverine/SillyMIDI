@@ -91,24 +91,28 @@
           </Button>
           <Button Classes="TransportIcon"
                   Command="{Binding StartRadioCommand}"
+                  IsEnabled="{Binding CanControlPlayback}"
                   ToolTip.Tip="Start radio"
                   AutomationProperties.Name="Start radio from current track">
             <PathIcon Data="{DynamicResource IconRadio}" Width="20" Height="20" />
           </Button>
           <Button Classes="TransportIcon"
                   Command="{Binding SkipBack10Command}"
+                  IsEnabled="{Binding CanControlPlayback}"
                   ToolTip.Tip="Back 10 seconds"
                   AutomationProperties.Name="Skip back 10 seconds">
             <PathIcon Data="{DynamicResource IconReplay10}" Width="20" Height="20" />
           </Button>
           <Button Classes="TransportIcon"
                   Command="{Binding StopPlaybackCommand}"
+                  IsEnabled="{Binding CanControlPlayback}"
                   ToolTip.Tip="Stop playback"
                   AutomationProperties.Name="Stop playback">
             <PathIcon Data="{DynamicResource IconStop}" Width="20" Height="20" />
           </Button>
           <Button Classes="TransportIcon"
                   Command="{Binding SkipForward10Command}"
+                  IsEnabled="{Binding CanControlPlayback}"
                   ToolTip.Tip="Forward 10 seconds"
                   AutomationProperties.Name="Skip forward 10 seconds">
             <PathIcon Data="{DynamicResource IconForward10}" Width="20" Height="20" />
@@ -223,6 +227,22 @@
                     Spacing="4"
                     IsVisible="{Binding ShowQueue}"
                     VerticalAlignment="Center">
+          <Button x:Name="SaveQueueButton"
+                  Classes="TransportIcon"
+                  IsEnabled="{Binding HasQueueItems}"
+                  ToolTip.Tip="Save queue as playlist"
+                  AutomationProperties.Name="Save queue as playlist">
+            <PathIcon Data="{DynamicResource IconSave}" Width="18" Height="18" />
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <StackPanel Width="250" Spacing="10" Margin="4">
+                  <TextBlock Classes="TitleSmall" Text="Save queue as playlist" />
+                  <TextBox Text="{Binding SaveQueuePlaylistName}" PlaceholderText="Playlist name..." />
+                  <Button Classes="Filled" Content="Save" HorizontalAlignment="Right" Click="OnSaveQueueAsPlaylistClick" />
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
           <Button Classes="TransportIcon"
                   Command="{Binding ClearQueueCommand}"
                   IsEnabled="{Binding HasQueueItems}"

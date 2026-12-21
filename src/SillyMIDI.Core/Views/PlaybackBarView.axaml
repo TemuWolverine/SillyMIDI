@@ -67,6 +67,7 @@
 
           <Button Classes="TransportIcon"
                   Command="{Binding PreviousCommand}"
+                  IsEnabled="{Binding CanControlPlayback}"
                   ToolTip.Tip="Previous track"
                   AutomationProperties.Name="Previous track">
             <PathIcon Data="{DynamicResource IconSkipPrevious}" Width="22" Height="22" />
@@ -75,6 +76,7 @@
           <Button Classes="PlayPauseHero"
                   Classes.Playing="{Binding IsPlaying}"
                   Command="{Binding PlayPauseCommand}"
+                  IsEnabled="{Binding CanControlPlayback}"
                   ToolTip.Tip="Play / Pause"
                   AutomationProperties.Name="Play or pause">
             <Panel>
@@ -91,6 +93,7 @@
 
           <Button Classes="TransportIcon"
                   Command="{Binding NextCommand}"
+                  IsEnabled="{Binding CanControlPlayback}"
                   ToolTip.Tip="Next track"
                   AutomationProperties.Name="Next track">
             <PathIcon Data="{DynamicResource IconSkipNext}" Width="22" Height="22" />
@@ -126,6 +129,7 @@
                                         Grid.Column="1"
                                         Height="28"
                                         Resolution="3"
+                                        IsEnabled="{Binding CanControlPlayback}"
                                         Peaks="{Binding WaveformPeaks}"
                                         Progress="{Binding ProgressPercent, Mode=TwoWay}"
                                         PlayedBrush="{DynamicResource Primary}"

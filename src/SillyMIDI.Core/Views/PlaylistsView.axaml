@@ -9,7 +9,33 @@
   <Grid RowDefinitions="Auto,*,Auto" Margin="24,16,24,16" RowSpacing="12">
     <!-- Row 0: Header + Error -->
     <StackPanel Grid.Row="0" Spacing="12">
-      <controls:LibraryFilterBar />
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <controls:LibraryFilterBar Grid.Column="0" />
+        <Button x:Name="NewPlaylistButton"
+                Grid.Column="1"
+                Classes="FilledTonal"
+                VerticalAlignment="Center"
+                ToolTip.Tip="Create new playlist"
+                AutomationProperties.Name="New playlist">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{DynamicResource IconAdd}" Width="18" Height="18" />
+            <TextBlock Text="New playlist" VerticalAlignment="Center" />
+          </StackPanel>
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedRight">
+              <StackPanel Width="260" Spacing="10" Margin="4">
+                <TextBlock Classes="TitleSmall" Text="New playlist" />
+                <TextBox Text="{Binding NewPlaylistName}" PlaceholderText="Playlist name..." />
+                <Button Classes="Filled"
+                        Content="Create"
+                        HorizontalAlignment="Right"
+                        Click="OnCreatePlaylistClick"
+                        IsEnabled="{Binding !IsCreatingPlaylist}" />
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+      </Grid>
 
       <Border IsVisible="{Binding HasError}" CornerRadius="16" Padding="18" Background="{DynamicResource ErrorContainer}">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">

@@ -333,6 +333,69 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
     }
     public Task ToggleFavoriteAsync(MediaItemBase item) { item.Favorite = !item.Favorite; return Task.CompletedTask; }
 
+    public List<string> CreatedPlaylists { get; } = [];
+    public List<string> DeletedPlaylists { get; } = [];
+    public List<(string PlaylistId, IReadOnlyList<string> Uris)> AddedPlaylistTracks { get; } = [];
+    public List<(string PlaylistId, IReadOnlyList<int> Positions)> RemovedPlaylistTracks { get; } = [];
+    public List<(string PlaylistId, int From, int To)> MovedPlaylistTracks { get; } = [];
+    public List<(string QueueId, string Name)> SavedQueuesAsPlaylist { get; } = [];
+    public List<MediaItemBase> AddedToLibrary { get; } = [];
+    public List<MediaItemBase> RemovedFromLibrary { get; } = [];
+
+    public Task<Playlist?> CreatePlaylistAsync(string name, CancellationToken cancellationToken = default)
+    {
+        CreatedPlaylists.Add(name);
+        return Task.FromResult<Playlist?>(new Playlist { ItemId = $"pl-new-{CreatedPlaylists.Count}", Name = name, Provider = "library", IsEditable = true, MediaType = MediaType.Playlist });
+    }
+
+    public Task<Playlist?> UpdatePlaylistAsync(Playlist playlist, string newName, string? description = null, CancellationToken cancellationToken = default)
+    {
+        playlist.Name = newName;
+        return Task.FromResult<Playlist?>(playlist);
+    }
+
+    public Task DeletePlaylistAsync(string itemId, CancellationToken cancellationToken = default)
+    {
+        DeletedPlaylists.Add(itemId);
+        return Task.CompletedTask;
+    }
+
+    public Task AddTracksToPlaylistAsync(string playlistId, IReadOnlyList<string> uris, CancellationToken cancellationToken = default)
+    {
+        AddedPlaylistTracks.Add((playlistId, uris));
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveTracksFromPlaylistAsync(string playlistId, IReadOnlyList<int> positions, CancellationToken cancellationToken = default)
+    {
+        RemovedPlaylistTracks.Add((playlistId, positions));
+        return Task.CompletedTask;
+    }
+
+    public Task MovePlaylistTrackAsync(string playlistId, int fromPosition, int toPosition, string? uri = null, CancellationToken cancellationToken = default)
+    {
+        MovedPlaylistTracks.Add((playlistId, fromPosition, toPosition));
+        return Task.CompletedTask;
+    }
+
+    public Task SaveQueueAsPlaylistAsync(string queueId, string name, CancellationToken cancellationToken = default)
+    {
+        SavedQueuesAsPlaylist.Add((queueId, name));
+        return Task.CompletedTask;
+    }
+
+    public Task AddToLibraryAsync(MediaItemBase item, CancellationToken cancellationToken = default)
+    {
+        AddedToLibrary.Add(item);
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveFromLibraryAsync(MediaItemBase item, CancellationToken cancellationToken = default)
+    {
+        RemovedFromLibrary.Add(item);
+        return Task.CompletedTask;
+    }
+
     public void RaisePlayerUpdated(Player player) => PlayerUpdated?.Invoke(player);
     public void RaisePlayerRemoved(string playerId) => PlayerRemoved?.Invoke(playerId);
     public void RaiseQueueUpdated(PlayerQueue queue) => QueueUpdated?.Invoke(queue);

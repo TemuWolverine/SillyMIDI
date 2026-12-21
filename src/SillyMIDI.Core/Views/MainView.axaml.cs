@@ -59,4 +59,13 @@ public partial class MainView : UserControl
             _ = vm.NowPlaying.RemoveQueueItemCommand.ExecuteAsync(item);
         }
     }
+
+    private void OnDrawerSaveQueueClick(object? sender, RoutedEventArgs e)
+    {
+        DrawerSaveQueueButton.Flyout?.Hide();
+        if (DataContext is MainWindowViewModel vm)
+        {
+            _ = vm.NowPlaying.SaveQueueAsPlaylistCommand.ExecuteAsync(null);
+        }
+    }
 }

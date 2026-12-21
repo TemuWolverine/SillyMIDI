@@ -83,6 +83,15 @@ public sealed class Phase1ResilienceTests
         public Task<IReadOnlyList<double>?> GetWaveformAsync(string itemId, string providerInstanceIdOrDomain, CancellationToken cancellationToken = default) => _inner.GetWaveformAsync(itemId, providerInstanceIdOrDomain, cancellationToken);
         public Task<bool> PairSendspinPlayerAsync(string pairingToken, CancellationToken cancellationToken = default) => _inner.PairSendspinPlayerAsync(pairingToken, cancellationToken);
         public Task ToggleFavoriteAsync(MediaItemBase item) => _inner.ToggleFavoriteAsync(item);
+        public Task<Playlist?> CreatePlaylistAsync(string name, CancellationToken cancellationToken = default) => _inner.CreatePlaylistAsync(name, cancellationToken);
+        public Task<Playlist?> UpdatePlaylistAsync(Playlist playlist, string newName, string? description = null, CancellationToken cancellationToken = default) => _inner.UpdatePlaylistAsync(playlist, newName, description, cancellationToken);
+        public Task DeletePlaylistAsync(string itemId, CancellationToken cancellationToken = default) => _inner.DeletePlaylistAsync(itemId, cancellationToken);
+        public Task AddTracksToPlaylistAsync(string playlistId, IReadOnlyList<string> uris, CancellationToken cancellationToken = default) => _inner.AddTracksToPlaylistAsync(playlistId, uris, cancellationToken);
+        public Task RemoveTracksFromPlaylistAsync(string playlistId, IReadOnlyList<int> positions, CancellationToken cancellationToken = default) => _inner.RemoveTracksFromPlaylistAsync(playlistId, positions, cancellationToken);
+        public Task MovePlaylistTrackAsync(string playlistId, int fromPosition, int toPosition, string? uri = null, CancellationToken cancellationToken = default) => _inner.MovePlaylistTrackAsync(playlistId, fromPosition, toPosition, uri, cancellationToken);
+        public Task SaveQueueAsPlaylistAsync(string queueId, string name, CancellationToken cancellationToken = default) => _inner.SaveQueueAsPlaylistAsync(queueId, name, cancellationToken);
+        public Task AddToLibraryAsync(MediaItemBase item, CancellationToken cancellationToken = default) => _inner.AddToLibraryAsync(item, cancellationToken);
+        public Task RemoveFromLibraryAsync(MediaItemBase item, CancellationToken cancellationToken = default) => _inner.RemoveFromLibraryAsync(item, cancellationToken);
     }
 
     private sealed class PartialFailingHomeService : IMusicAssistantService
@@ -154,6 +163,15 @@ public sealed class Phase1ResilienceTests
         public Task<IReadOnlyList<double>?> GetWaveformAsync(string itemId, string providerInstanceIdOrDomain, CancellationToken cancellationToken = default) => _inner.GetWaveformAsync(itemId, providerInstanceIdOrDomain, cancellationToken);
         public Task<bool> PairSendspinPlayerAsync(string pairingToken, CancellationToken cancellationToken = default) => _inner.PairSendspinPlayerAsync(pairingToken, cancellationToken);
         public Task ToggleFavoriteAsync(MediaItemBase item) => _inner.ToggleFavoriteAsync(item);
+        public Task<Playlist?> CreatePlaylistAsync(string name, CancellationToken cancellationToken = default) => _inner.CreatePlaylistAsync(name, cancellationToken);
+        public Task<Playlist?> UpdatePlaylistAsync(Playlist playlist, string newName, string? description = null, CancellationToken cancellationToken = default) => _inner.UpdatePlaylistAsync(playlist, newName, description, cancellationToken);
+        public Task DeletePlaylistAsync(string itemId, CancellationToken cancellationToken = default) => _inner.DeletePlaylistAsync(itemId, cancellationToken);
+        public Task AddTracksToPlaylistAsync(string playlistId, IReadOnlyList<string> uris, CancellationToken cancellationToken = default) => _inner.AddTracksToPlaylistAsync(playlistId, uris, cancellationToken);
+        public Task RemoveTracksFromPlaylistAsync(string playlistId, IReadOnlyList<int> positions, CancellationToken cancellationToken = default) => _inner.RemoveTracksFromPlaylistAsync(playlistId, positions, cancellationToken);
+        public Task MovePlaylistTrackAsync(string playlistId, int fromPosition, int toPosition, string? uri = null, CancellationToken cancellationToken = default) => _inner.MovePlaylistTrackAsync(playlistId, fromPosition, toPosition, uri, cancellationToken);
+        public Task SaveQueueAsPlaylistAsync(string queueId, string name, CancellationToken cancellationToken = default) => _inner.SaveQueueAsPlaylistAsync(queueId, name, cancellationToken);
+        public Task AddToLibraryAsync(MediaItemBase item, CancellationToken cancellationToken = default) => _inner.AddToLibraryAsync(item, cancellationToken);
+        public Task RemoveFromLibraryAsync(MediaItemBase item, CancellationToken cancellationToken = default) => _inner.RemoveFromLibraryAsync(item, cancellationToken);
     }
 
     [Fact]

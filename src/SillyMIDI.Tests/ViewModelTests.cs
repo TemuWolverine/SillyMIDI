@@ -53,7 +53,10 @@ public sealed class ViewModelTests : IDisposable
     [Fact]
     public async Task PlaybackBarViewModel_LoadsPlayers_AndSendsCommands()
     {
-        var fake = new FakeMusicAssistantService();
+        var fake = new FakeMusicAssistantService
+        {
+            ActiveQueueToReturn = new PlayerQueue { QueueId = "q1", Items = 1, ShuffleEnabled = false, RepeatMode = RepeatMode.Off }
+        };
         using var artworkBytes = new ArtworkBytesService();
         var dynamicColor = new DynamicColorService();
         using var configService = CreateConfigService();
@@ -61,6 +64,7 @@ public sealed class ViewModelTests : IDisposable
         using var vm = new PlaybackBarViewModel(fake, artworkBytes, dynamicColor, configService);
 
         await vm.LoadPlayersAsync();
+        Assert.True(vm.CanControlPlayback);
         await vm.PlayPauseCommand.ExecuteAsync(null);
         await vm.CycleRepeatCommand.ExecuteAsync(null);
 
@@ -68,6 +72,26 @@ public sealed class ViewModelTests : IDisposable
         Assert.Equal("Living Room", vm.SelectedPlayerLabel);
         Assert.True(fake.PlayPauseCalled);
         Assert.Equal(RepeatMode.All, fake.LastRepeatMode);
+    }
+
+    [Fact]
+    public async Task PlaybackBarViewModel_DisablesPlaybackCommands_WhenQueueIsEmpty()
+    {
+        var fake = new FakeMusicAssistantService
+        {
+            ActiveQueueToReturn = new PlayerQueue { QueueId = "q1", Items = 0, CurrentItem = null }
+        };
+        using var artworkBytes = new ArtworkBytesService();
+        var dynamicColor = new DynamicColorService();
+        using var configService = CreateConfigService();
+        configService.Current.DynamicColorEnabled = false;
+        using var vm = new PlaybackBarViewModel(fake, artworkBytes, dynamicColor, configService);
+
+        await vm.LoadPlayersAsync();
+        Assert.False(vm.CanControlPlayback);
+
+        await vm.PlayPauseCommand.ExecuteAsync(null);
+        Assert.False(fake.PlayPauseCalled);
     }
 
     [Fact]

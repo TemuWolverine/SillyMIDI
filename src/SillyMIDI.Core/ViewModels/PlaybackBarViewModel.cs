@@ -191,6 +191,15 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     public bool IsRepeatActive => RepeatMode is RepeatMode.One or RepeatMode.All;
     public bool IsRepeatOne => RepeatMode == RepeatMode.One;
     public string? ActiveQueueId => ActiveQueue?.QueueId ?? SelectedPlayer?.PlayerId;
+    public bool CanControlPlayback =>
+        HasSelectedPlayer &&
+        (ActiveQueue is { Items: > 0 } ||
+         ActiveQueue?.CurrentItem is not null ||
+         SelectedPlayer?.Model.CurrentMedia is not null);
+
+    partial void OnHasSelectedPlayerChanged(bool value) => OnPropertyChanged(nameof(CanControlPlayback));
+    partial void OnActiveQueueChanged(PlayerQueue? value) => OnPropertyChanged(nameof(CanControlPlayback));
+    partial void OnCurrentTrackNameChanged(string? value) => OnPropertyChanged(nameof(CanControlPlayback));
 
     partial void OnActiveGroupMemberCountChanged(int value)
     {
@@ -598,7 +607,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task PlayPauseAsync()
     {
-        if (SelectedPlayer is null)
+        if (SelectedPlayer is null || !CanControlPlayback)
         {
             return;
         }
@@ -616,7 +625,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public async Task StopAsync()
     {
-        if (SelectedPlayer is null)
+        if (SelectedPlayer is null || !CanControlPlayback)
         {
             return;
         }
@@ -634,7 +643,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public Task SkipBack10Async()
     {
-        if (ActiveQueueId is null)
+        if (ActiveQueueId is null || !CanControlPlayback)
         {
             return Task.CompletedTask;
         }
@@ -646,7 +655,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public Task SkipForward10Async()
     {
-        if (ActiveQueueId is null)
+        if (ActiveQueueId is null || !CanControlPlayback)
         {
             return Task.CompletedTask;
         }
@@ -709,7 +718,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task NextAsync()
     {
-        if (SelectedPlayer is null)
+        if (SelectedPlayer is null || !CanControlPlayback)
         {
             return;
         }
@@ -727,7 +736,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task PreviousAsync()
     {
-        if (SelectedPlayer is null)
+        if (SelectedPlayer is null || !CanControlPlayback)
         {
             return;
         }

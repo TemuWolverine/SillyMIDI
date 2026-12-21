@@ -67,4 +67,13 @@ public partial class PlaylistsView : UserControl
             vm.OpenPlaylistCommand.Execute(card);
         }
     }
+
+    private void OnCreatePlaylistClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is PlaylistsViewModel vm)
+        {
+            NewPlaylistButton.Flyout?.Hide();
+            _ = vm.CreatePlaylistCommand.ExecuteAsync(null);
+        }
+    }
 }

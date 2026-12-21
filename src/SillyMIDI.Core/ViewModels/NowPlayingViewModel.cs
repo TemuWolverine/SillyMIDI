@@ -142,6 +142,9 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
     private string _playedSummaryText = string.Empty;
 
     [ObservableProperty]
+    private string _saveQueuePlaylistName = string.Empty;
+
+    [ObservableProperty]
     private bool _isLoadingLyrics;
 
     [ObservableProperty]
@@ -251,6 +254,7 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
 
     public bool IsFavorite => _playbackBar.IsCurrentTrackFavorite;
     public bool CanToggleFavorite => _playbackBar.CanToggleCurrentFavorite;
+    public bool CanControlPlayback => _playbackBar.CanControlPlayback;
 
     [RelayCommand]
     private Task ToggleFavoriteAsync() => _playbackBar.ToggleCurrentFavoriteCommand.ExecuteAsync(null);
@@ -501,6 +505,28 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
         }
     }
 
+    [RelayCommand]
+    private async Task SaveQueueAsPlaylistAsync()
+    {
+        var queueId = _playbackBar.ActiveQueueId;
+        var name = SaveQueuePlaylistName.Trim();
+        if (string.IsNullOrWhiteSpace(queueId) || string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
+        try
+        {
+            await _service.SaveQueueAsPlaylistAsync(queueId, name);
+            SaveQueuePlaylistName = string.Empty;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Failed to save queue {QueueId} as playlist {Name}.", queueId, name);
+            _playbackBar.StatusError = ex.Message;
+        }
+    }
+
     private void UpdateQueueSummaryText()
     {
         if (QueueItems.Count == 0)
@@ -585,6 +611,10 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
 
             case nameof(PlaybackBarViewModel.CanToggleCurrentFavorite):
                 OnPropertyChanged(nameof(CanToggleFavorite));
+                break;
+
+            case nameof(PlaybackBarViewModel.CanControlPlayback):
+                OnPropertyChanged(nameof(CanControlPlayback));
                 break;
 
             case nameof(PlaybackBarViewModel.ElapsedSeconds):

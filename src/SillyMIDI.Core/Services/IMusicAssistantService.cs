@@ -66,4 +66,15 @@ public interface IMusicAssistantService
     Task<IReadOnlyList<double>?> GetWaveformAsync(string itemId, string providerInstanceIdOrDomain, CancellationToken cancellationToken = default);
     Task<bool> PairSendspinPlayerAsync(string pairingToken, CancellationToken cancellationToken = default);
     Task ToggleFavoriteAsync(MediaItemBase item);
+
+    // Playlists & Library Management
+    Task<Playlist?> CreatePlaylistAsync(string name, CancellationToken cancellationToken = default);
+    Task<Playlist?> UpdatePlaylistAsync(Playlist playlist, string newName, string? description = null, CancellationToken cancellationToken = default);
+    Task DeletePlaylistAsync(string itemId, CancellationToken cancellationToken = default);
+    Task AddTracksToPlaylistAsync(string playlistId, IReadOnlyList<string> uris, CancellationToken cancellationToken = default);
+    Task RemoveTracksFromPlaylistAsync(string playlistId, IReadOnlyList<int> positions, CancellationToken cancellationToken = default);
+    Task MovePlaylistTrackAsync(string playlistId, int fromPosition, int toPosition, string? uri = null, CancellationToken cancellationToken = default);
+    Task SaveQueueAsPlaylistAsync(string queueId, string name, CancellationToken cancellationToken = default);
+    Task AddToLibraryAsync(MediaItemBase item, CancellationToken cancellationToken = default);
+    Task RemoveFromLibraryAsync(MediaItemBase item, CancellationToken cancellationToken = default);
 }

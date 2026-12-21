@@ -1040,6 +1040,100 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
         }
     }
 
+    public async Task<Playlist?> CreatePlaylistAsync(string name, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        var response = await RequireWs().MusicPlaylistsCreatePlaylistAsync(name.Trim(), cancellationToken: cancellationToken).ConfigureAwait(false);
+        return response.Result;
+    }
+
+    public async Task<Playlist?> UpdatePlaylistAsync(Playlist playlist, string newName, string? description = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(playlist);
+        ArgumentException.ThrowIfNullOrWhiteSpace(newName);
+
+        var id = playlist.ItemId;
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            throw new InvalidOperationException("Playlist does not have an item ID.");
+        }
+
+        playlist.Name = newName.Trim();
+        if (description is not null)
+        {
+            playlist.Metadata ??= new Metadata();
+            playlist.Metadata.Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+        }
+
+        var response = await RequireWs().MusicPlaylistsUpdateAsync(id, playlist, cancellationToken: cancellationToken).ConfigureAwait(false);
+        return response.Result ?? playlist;
+    }
+
+    public async Task DeletePlaylistAsync(string itemId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(itemId);
+        await RequireWs().MusicPlaylistsRemoveAsync(itemId, cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task AddTracksToPlaylistAsync(string playlistId, IReadOnlyList<string> uris, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(playlistId);
+        if (uris.Count == 0)
+        {
+            return;
+        }
+
+        await RequireWs().MusicPlaylistsAddPlaylistTracksAsync(playlistId, uris.ToList(), cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task RemoveTracksFromPlaylistAsync(string playlistId, IReadOnlyList<int> positions, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(playlistId);
+        if (positions.Count == 0)
+        {
+            return;
+        }
+
+        await RequireWs().MusicPlaylistsRemovePlaylistTracksAsync(playlistId, positions.ToList(), cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task MovePlaylistTrackAsync(string playlistId, int fromPosition, int toPosition, string? uri = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(playlistId);
+        await RequireWs().MusicPlaylistsMovePlaylistTrackAsync(playlistId, fromPosition, toPosition, uri, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task SaveQueueAsPlaylistAsync(string queueId, string name, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(queueId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        await RequireWs().PlayerQueuesSaveAsPlaylistAsync(queueId, name.Trim(), cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task AddToLibraryAsync(MediaItemBase item, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (string.IsNullOrWhiteSpace(item.Uri))
+        {
+            throw new InvalidOperationException("Media item does not have a URI to add to the library.");
+        }
+
+        var escaped = System.Text.Json.JsonEncodedText.Encode(item.Uri).ToString();
+        using var doc = System.Text.Json.JsonDocument.Parse($"\"{escaped}\"");
+        await RequireWs().MusicLibraryAddItemAsync(doc.RootElement.Clone(), cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task RemoveFromLibraryAsync(MediaItemBase item, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (string.IsNullOrWhiteSpace(item.ItemId))
+        {
+            throw new InvalidOperationException("Media item does not have an item ID to remove from the library.");
+        }
+
+        await RequireWs().MusicLibraryRemoveItemAsync(item.MediaType, item.ItemId, cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
     public void Dispose()
     {
         UnsubscribeEvents();

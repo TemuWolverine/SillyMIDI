@@ -21,14 +21,24 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase
         OwnerText = string.IsNullOrWhiteSpace(playlist.Owner) ? "Playlist" : playlist.Owner;
         ImageUrl = ImageUrlHelper.ResolveMediaImageUrl(playlist, service.CurrentServerUrl, 512);
         _isFavorite = playlist.Favorite ?? false;
+        _editName = playlist.Name ?? string.Empty;
+        _editDescription = playlist.Metadata?.Description ?? string.Empty;
+        IsEditable = playlist.IsEditable == true;
     }
 
     public Playlist Playlist { get; }
     public string OwnerText { get; }
     public string? ImageUrl { get; }
+    public bool IsEditable { get; }
 
     [ObservableProperty]
     private bool _isFavorite;
+
+    [ObservableProperty]
+    private string _editName = string.Empty;
+
+    [ObservableProperty]
+    private string _editDescription = string.Empty;
 
     public BulkObservableCollection<TrackRowViewModel> Tracks { get; } = [];
     public BulkObservableCollection<TrackRowViewModel> SelectedTracks { get; } = [];
@@ -172,5 +182,130 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase
         if (row is null) return;
         await _nav.ToggleFavoriteAsync(row.Item);
         row.IsFavorite = row.Item.Favorite ?? false;
+    }
+
+    [RelayCommand]
+    private async Task SavePlaylistDetailsAsync()
+    {
+        if (!IsEditable || string.IsNullOrWhiteSpace(EditName))
+        {
+            return;
+        }
+
+        ErrorMessage = null;
+        try
+        {
+            var updated = await _service.UpdatePlaylistAsync(Playlist, EditName, EditDescription);
+            if (updated is not null)
+            {
+                Title = updated.Name ?? EditName.Trim();
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Failed to update playlist: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task DeletePlaylistAsync()
+    {
+        var id = Playlist.ItemId;
+        if (!IsEditable || string.IsNullOrWhiteSpace(id))
+        {
+            return;
+        }
+
+        ErrorMessage = null;
+        try
+        {
+            await _service.DeletePlaylistAsync(id);
+            _nav.GoBack();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Failed to delete playlist: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task RemoveTrackAsync(TrackRowViewModel? row)
+    {
+        var id = Playlist.ItemId;
+        if (!IsEditable || row is null || string.IsNullOrWhiteSpace(id))
+        {
+            return;
+        }
+
+        var pos = Tracks.IndexOf(row);
+        if (pos < 0)
+        {
+            return;
+        }
+
+        ErrorMessage = null;
+        try
+        {
+            await _service.RemoveTracksFromPlaylistAsync(id, [pos]);
+            await InitializeAsync();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Failed to remove track: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task MoveTrackUpAsync(TrackRowViewModel? row)
+    {
+        var id = Playlist.ItemId;
+        if (!IsEditable || row is null || string.IsNullOrWhiteSpace(id))
+        {
+            return;
+        }
+
+        var pos = Tracks.IndexOf(row);
+        if (pos <= 0)
+        {
+            return;
+        }
+
+        ErrorMessage = null;
+        try
+        {
+            await _service.MovePlaylistTrackAsync(id, pos, pos - 1, row.Item.Uri);
+            await InitializeAsync();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Failed to reorder track: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task MoveTrackDownAsync(TrackRowViewModel? row)
+    {
+        var id = Playlist.ItemId;
+        if (!IsEditable || row is null || string.IsNullOrWhiteSpace(id))
+        {
+            return;
+        }
+
+        var pos = Tracks.IndexOf(row);
+        if (pos < 0 || pos >= Tracks.Count - 1)
+        {
+            return;
+        }
+
+        ErrorMessage = null;
+        try
+        {
+            await _service.MovePlaylistTrackAsync(id, pos, pos + 1, row.Item.Uri);
+            await InitializeAsync();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Failed to reorder track: {ex.Message}";
+        }
     }
 }

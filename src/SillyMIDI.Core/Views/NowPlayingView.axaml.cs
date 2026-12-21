@@ -112,6 +112,15 @@ public partial class NowPlayingView : UserControl
         }
     }
 
+    private void OnSaveQueueAsPlaylistClick(object? sender, RoutedEventArgs e)
+    {
+        SaveQueueButton.Flyout?.Hide();
+        if (DataContext is NowPlayingViewModel vm)
+        {
+            _ = vm.SaveQueueAsPlaylistCommand.ExecuteAsync(null);
+        }
+    }
+
     private void OnLyricLineClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is NowPlayingViewModel vm &&

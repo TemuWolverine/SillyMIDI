@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SillyMIDI.MusicAssistant.Models;
 using SillyMIDI.MusicAssistant.Models.Enums;
@@ -13,6 +14,43 @@ public sealed partial class PlaylistsViewModel : LibraryPageViewModelBase
     }
 
     public BulkObservableCollection<MediaCardViewModel> Playlists { get; } = [];
+
+    [ObservableProperty]
+    private string _newPlaylistName = string.Empty;
+
+    [ObservableProperty]
+    private bool _isCreatingPlaylist;
+
+    [RelayCommand]
+    private async Task CreatePlaylistAsync()
+    {
+        var name = NewPlaylistName.Trim();
+        if (string.IsNullOrEmpty(name) || IsCreatingPlaylist)
+        {
+            return;
+        }
+
+        IsCreatingPlaylist = true;
+        ErrorMessage = null;
+        try
+        {
+            var created = await Service.CreatePlaylistAsync(name);
+            NewPlaylistName = string.Empty;
+            await ReloadCommand.ExecuteAsync(null);
+            if (created is not null)
+            {
+                Navigation.OpenPlaylist(created);
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Failed to create playlist: {ex.Message}";
+        }
+        finally
+        {
+            IsCreatingPlaylist = false;
+        }
+    }
 
     protected override MediaType FilterMediaType => MediaType.Playlist;
 

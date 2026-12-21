@@ -49,6 +49,42 @@
                 <PathIcon Data="{DynamicResource IconHeart}" Width="20" Height="20" IsVisible="{Binding IsFavorite}" />
               </Panel>
             </Button>
+            <Button x:Name="EditPlaylistButton"
+                    Classes="TransportIcon"
+                    IsVisible="{Binding IsEditable}"
+                    ToolTip.Tip="Edit playlist"
+                    AutomationProperties.Name="Edit playlist">
+              <PathIcon Data="{DynamicResource IconEdit}" Width="20" Height="20" />
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedLeft">
+                  <StackPanel Width="280" Spacing="10" Margin="4">
+                    <TextBlock Classes="TitleSmall" Text="Edit playlist" />
+                    <TextBox Text="{Binding EditName}" PlaceholderText="Playlist name..." />
+                    <TextBox Text="{Binding EditDescription}" PlaceholderText="Description (optional)" AcceptsReturn="True" Height="64" TextWrapping="Wrap" />
+                    <Button Classes="Filled" Content="Save" HorizontalAlignment="Right" Click="OnSavePlaylistDetailsClick" />
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+            <Button x:Name="DeletePlaylistButton"
+                    Classes="TransportIcon"
+                    IsVisible="{Binding IsEditable}"
+                    ToolTip.Tip="Delete playlist"
+                    AutomationProperties.Name="Delete playlist">
+              <PathIcon Data="{DynamicResource IconDelete}" Width="20" Height="20" />
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedLeft">
+                  <StackPanel Width="240" Spacing="10" Margin="4">
+                    <TextBlock Classes="TitleSmall" Text="Delete this playlist?" />
+                    <TextBlock Classes="BodySmall" Text="This action cannot be undone." Foreground="{DynamicResource OnSurfaceVariant}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                      <Button Classes="Text" Content="Cancel" Click="OnCancelDeleteClick" />
+                      <Button Classes="Filled" Content="Delete" Click="OnConfirmDeleteClick" />
+                    </StackPanel>
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
           </StackPanel>
         </StackPanel>
       </Grid>
@@ -127,11 +163,12 @@
             CornerRadius="16"
             Padding="14,8"
             Background="{DynamicResource SecondaryContainer}">
-      <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
         <TextBlock Grid.Column="0" Classes="LabelLarge" Text="{Binding SelectedTracksSummary}" Foreground="{DynamicResource OnSecondaryContainer}" VerticalAlignment="Center" />
         <Button Grid.Column="1" Classes="FilledTonal" Content="Play next" Command="{Binding QueueSelectedNextCommand}" />
         <Button Grid.Column="2" Classes="Outlined" Content="Add to queue" Command="{Binding AddSelectedToQueueCommand}" />
-        <Button Grid.Column="3" Classes="Text" Content="Clear" Click="OnClearSelectionClick" />
+        <Button Grid.Column="3" Classes="Outlined" Content="Add to playlist" Click="OnAddSelectedToPlaylistClick" />
+        <Button Grid.Column="4" Classes="Text" Content="Clear" Click="OnClearSelectionClick" />
       </Grid>
     </Border>
   </Grid>

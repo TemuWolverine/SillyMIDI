@@ -89,6 +89,27 @@ public static class MediaContextMenuBehavior
             })
         };
 
+        if (anchor is Control trackAnchor && !string.IsNullOrWhiteSpace(row.Item.Uri))
+        {
+            items.Add(CreateMenuItem("Add to playlist...", () =>
+                PlaylistPickerHelper.OpenAddToPlaylistFlyout(trackAnchor, [row.Item])));
+        }
+
+        if (anchor is not null && ResolveMusicAssistantService(anchor) is { } service)
+        {
+            var isInLibrary = string.Equals(row.Item.Provider, "library", StringComparison.OrdinalIgnoreCase);
+            items.Add(CreateMenuItem(isInLibrary ? "Remove from library" : "Add to library", () =>
+                _ = ToggleLibraryMembershipAsync(row.Item, isInLibrary, service, anchor)));
+        }
+
+        if (anchor is not null && ResolveCurrentPlaylistViewModel(anchor) is { IsEditable: true } playlistVm)
+        {
+            items.Add(new Separator());
+            items.Add(CreateMenuItem("Move up in playlist", () => _ = playlistVm.MoveTrackUpCommand.ExecuteAsync(row)));
+            items.Add(CreateMenuItem("Move down in playlist", () => _ = playlistVm.MoveTrackDownCommand.ExecuteAsync(row)));
+            items.Add(CreateMenuItem("Remove from playlist", () => _ = playlistVm.RemoveTrackCommand.ExecuteAsync(row)));
+        }
+
         if (row.CanOpenArtist && row.PrimaryArtist is { } artist)
         {
             items.Add(CreateMenuItem("Go to artist", () => nav.OpenArtist(artist)));
@@ -125,11 +146,19 @@ public static class MediaContextMenuBehavior
             CreateMenuItem(isFav ? "Remove from favorites" : "Add to favorites", () =>
             {
                 _ = nav.ToggleFavoriteAsync(item);
-            }),
-            new Separator(),
-            CreateMenuItem("Copy info", () =>
-                _ = ClipboardHelper.TryCopyTextAsync(anchor, ClipboardHelper.FormatItemInfo(item)))
+            })
         };
+
+        if (anchor is not null && ResolveMusicAssistantService(anchor) is { } cardService)
+        {
+            var isInLibrary = string.Equals(item.Provider, "library", StringComparison.OrdinalIgnoreCase);
+            items.Add(CreateMenuItem(isInLibrary ? "Remove from library" : "Add to library", () =>
+                _ = ToggleLibraryMembershipAsync(item, isInLibrary, cardService, anchor)));
+        }
+
+        items.Add(new Separator());
+        items.Add(CreateMenuItem("Copy info", () =>
+            _ = ClipboardHelper.TryCopyTextAsync(anchor, ClipboardHelper.FormatItemInfo(item))));
 
         return new ContextMenu { ItemsSource = items };
     }
@@ -164,6 +193,12 @@ public static class MediaContextMenuBehavior
             var isFav = mediaItem.Favorite ?? false;
             items.Add(CreateMenuItem(isFav ? "Remove from favorites" : "Add to favorites", () =>
                 _ = nav.ToggleFavoriteAsync(mediaItem)));
+
+            if (anchor is Control queueAnchor && !string.IsNullOrWhiteSpace(mediaItem.Uri))
+            {
+                items.Add(CreateMenuItem("Add to playlist...", () =>
+                    PlaylistPickerHelper.OpenAddToPlaylistFlyout(queueAnchor, [mediaItem])));
+            }
 
             if (mediaItem.Artists?.FirstOrDefault() is { ItemId.Length: > 0, Provider.Length: > 0 } artist)
             {
@@ -225,6 +260,48 @@ public static class MediaContextMenuBehavior
         }
 
         return null;
+    }
+
+    private static IMusicAssistantService? ResolveMusicAssistantService(Visual visual)
+    {
+        if (TopLevel.GetTopLevel(visual)?.DataContext is MainWindowViewModel mainVm)
+        {
+            return mainVm.MusicAssistantService;
+        }
+
+        return null;
+    }
+
+    private static PlaylistDetailViewModel? ResolveCurrentPlaylistViewModel(Visual visual)
+    {
+        if (TopLevel.GetTopLevel(visual)?.DataContext is MainWindowViewModel mainVm)
+        {
+            return mainVm.CurrentPage as PlaylistDetailViewModel;
+        }
+
+        return null;
+    }
+
+    private static async Task ToggleLibraryMembershipAsync(MediaItemBase item, bool isInLibrary, IMusicAssistantService service, Visual visual)
+    {
+        try
+        {
+            if (isInLibrary)
+            {
+                await service.RemoveFromLibraryAsync(item);
+            }
+            else
+            {
+                await service.AddToLibraryAsync(item);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (TopLevel.GetTopLevel(visual)?.DataContext is MainWindowViewModel mainVm)
+            {
+                mainVm.PlaybackBar.StatusError = ex.Message;
+            }
+        }
     }
 
     private static void OnTrackMenuChanged(Control control, AvaloniaPropertyChangedEventArgs e)
