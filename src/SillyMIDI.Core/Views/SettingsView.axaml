@@ -450,6 +450,55 @@
                             VerticalAlignment="Center"
                             AutomationProperties.Name="Close to tray" />
             </Grid>
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Classes="TitleSmall" Text="Always on top" />
+                <TextBlock Classes="BodySmall"
+                           Text="Keep the main window above other windows."
+                           Foreground="{DynamicResource OnSurfaceVariant}"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1"
+                            IsChecked="{Binding AlwaysOnTop}"
+                            OnContent=""
+                            OffContent=""
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="Always on top" />
+            </Grid>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <!-- Storage / Artwork Cache Section -->
+      <StackPanel Spacing="10" IsVisible="{Binding CanManageArtworkCache}">
+        <TextBlock Classes="LabelLarge"
+                   Text="Storage"
+                   Foreground="{DynamicResource Primary}"
+                   Margin="4,0,0,0" />
+
+        <Border CornerRadius="20"
+                Background="{DynamicResource SurfaceContainer}"
+                Padding="20">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Classes="TitleSmall" Text="Artwork cache" />
+                <TextBlock Classes="BodySmall"
+                           Text="{Binding ArtworkCacheSizeText, StringFormat='Disk usage: {0}'}"
+                           Foreground="{DynamicResource OnSurfaceVariant}" />
+              </StackPanel>
+              <Button Grid.Column="1"
+                      Classes="Outlined"
+                      Content="Clear cache"
+                      Command="{Binding ClearArtworkCacheCommand}"
+                      VerticalAlignment="Center"
+                      AutomationProperties.Name="Clear artwork cache" />
+            </Grid>
+            <TextBlock Classes="BodySmall"
+                       Text="{Binding CacheActionMessage}"
+                       IsVisible="{Binding HasCacheActionMessage}"
+                       Foreground="{DynamicResource OnSurfaceVariant}" />
           </StackPanel>
         </Border>
       </StackPanel>

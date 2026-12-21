@@ -319,9 +319,22 @@
           </Button>
         </StackPanel>
 
-        <Panel Grid.Column="2"
-               VerticalAlignment="Center"
-               IsVisible="{Binding ShowLyrics}">
+        <StackPanel Grid.Column="2"
+                    Orientation="Horizontal"
+                    Spacing="4"
+                    VerticalAlignment="Center"
+                    IsVisible="{Binding ShowLyrics}">
+          <Button Classes="Text" Padding="4,2" MinHeight="28" Command="{Binding AdjustLyricsOffsetEarlierCommand}" ToolTip.Tip="Lyrics earlier (-0.5s)" Content="-0.5s" IsVisible="{Binding IsSyncedLyrics}" />
+          <Button Classes="Text" Padding="4,2" MinHeight="28" Command="{Binding ResetLyricsOffsetCommand}" ToolTip.Tip="Reset timing offset" Content="{Binding LyricsOffsetText}" IsVisible="{Binding IsSyncedLyrics}" />
+          <Button Classes="Text" Padding="4,2" MinHeight="28" Command="{Binding AdjustLyricsOffsetLaterCommand}" ToolTip.Tip="Lyrics later (+0.5s)" Content="+0.5s" IsVisible="{Binding IsSyncedLyrics}" />
+          <Button Classes="TransportIcon"
+                  Width="32" Height="32"
+                  IsVisible="{Binding HasLyrics}"
+                  Click="OnCopyLyricsClick"
+                  ToolTip.Tip="Copy lyrics"
+                  AutomationProperties.Name="Copy lyrics">
+            <PathIcon Data="{DynamicResource IconCopy}" Width="16" Height="16" />
+          </Button>
           <Border CornerRadius="999"
                   Padding="10,4"
                   Background="{DynamicResource PrimaryContainer}"
@@ -330,7 +343,14 @@
                        Text="{Binding LyricsBadgeText}"
                        Foreground="{DynamicResource OnPrimaryContainer}" />
           </Border>
-        </Panel>
+          <Button Classes="TransportIcon"
+                  Width="32" Height="32"
+                  Click="OnToggleFullscreenClick"
+                  ToolTip.Tip="Toggle fullscreen"
+                  AutomationProperties.Name="Toggle fullscreen">
+            <PathIcon Data="{DynamicResource IconFullscreen}" Width="16" Height="16" />
+          </Button>
+        </StackPanel>
       </Grid>
 
       <!-- Content Surface Card -->

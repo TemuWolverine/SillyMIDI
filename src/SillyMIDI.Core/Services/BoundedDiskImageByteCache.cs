@@ -85,6 +85,35 @@ public sealed class BoundedDiskImageByteCache : IImageByteCache
         _inner.Clear();
     }
 
+    public long GetDiskUsageBytes()
+    {
+        try
+        {
+            if (!Directory.Exists(_cacheDirectory))
+            {
+                return 0;
+            }
+
+            long total = 0;
+            foreach (var file in Directory.EnumerateFiles(_cacheDirectory, "*", SearchOption.AllDirectories))
+            {
+                try
+                {
+                    total += new FileInfo(file).Length;
+                }
+                catch
+                {
+                    // Skip files removed concurrently.
+                }
+            }
+            return total;
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
     private void SchedulePrune()
     {
         if (Interlocked.CompareExchange(ref _pruning, 1, 0) != 0)

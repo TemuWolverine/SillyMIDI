@@ -24,6 +24,7 @@ public sealed class App : Application
     private IAppConfigService? _appConfig;
     private TrayIcon? _trayIcon;
     private NativeMenuItem? _trayTrackItem;
+    private MiniPlayerWindow? _miniPlayerWindow;
     private ILogger<App>? _logger;
 
     public static Action<IServiceCollection>? ConfiguredHostServices { get; private set; }
@@ -86,9 +87,12 @@ public sealed class App : Application
 
             desktop.MainWindow = new MainWindow(configService)
             {
-                DataContext = _mainViewModel
+                DataContext = _mainViewModel,
+                Topmost = configService.Current.AlwaysOnTop
             };
             desktop.ShutdownRequested += OnShutdownRequested;
+            configService.ConfigChanged += OnDesktopConfigChanged;
+            _mainViewModel.PlaybackBar.MiniPlayerRequested += OnMiniPlayerRequested;
             SetupDesktopTrayIcon(desktop, _mainViewModel.PlaybackBar);
 
             if (ConfiguredSingleInstance is { IsPrimaryInstance: true } guard)
@@ -152,6 +156,19 @@ public sealed class App : Application
         if (_mainViewModel is not null)
         {
             _mainViewModel.PlaybackBar.PropertyChanged -= OnPlaybackBarPropertyChangedForOs;
+            _mainViewModel.PlaybackBar.MiniPlayerRequested -= OnMiniPlayerRequested;
+        }
+
+        if (_appConfig is not null)
+        {
+            _appConfig.ConfigChanged -= OnDesktopConfigChanged;
+        }
+
+        if (_miniPlayerWindow is not null)
+        {
+            _miniPlayerWindow.RestoreRequested -= OnMiniPlayerRestoreRequested;
+            _miniPlayerWindow.Close();
+            _miniPlayerWindow = null;
         }
 
         if (_systemMedia is not null)
@@ -220,6 +237,55 @@ public sealed class App : Application
                 window.Topmost = previousTopmost;
             }
         });
+    }
+
+    private void OnDesktopConfigChanged(AppConfig config)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } window })
+            {
+                window.Topmost = config.AlwaysOnTop;
+            }
+        });
+    }
+
+    private void OnMiniPlayerRequested()
+    {
+        if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop || _mainViewModel is null)
+        {
+            return;
+        }
+
+        if (_miniPlayerWindow is null)
+        {
+            _miniPlayerWindow = new MiniPlayerWindow
+            {
+                DataContext = _mainViewModel.PlaybackBar
+            };
+            _miniPlayerWindow.RestoreRequested += OnMiniPlayerRestoreRequested;
+            _miniPlayerWindow.Closed += OnMiniPlayerClosed;
+        }
+
+        desktop.MainWindow?.Hide();
+        _miniPlayerWindow.Show();
+        _miniPlayerWindow.Activate();
+    }
+
+    private void OnMiniPlayerRestoreRequested()
+    {
+        if (_miniPlayerWindow is not null)
+        {
+            _miniPlayerWindow.Hide();
+        }
+
+        OnActivationRequested();
+    }
+
+    private void OnMiniPlayerClosed(object? sender, EventArgs e)
+    {
+        _miniPlayerWindow = null;
+        OnActivationRequested();
     }
 
     private void OnShutdownRequested(object? sender, ShutdownRequestedEventArgs e)

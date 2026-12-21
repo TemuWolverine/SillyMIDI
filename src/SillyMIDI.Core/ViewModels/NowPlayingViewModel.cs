@@ -162,6 +162,32 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
     [ObservableProperty]
     private int _activeLyricIndex = -1;
 
+    [ObservableProperty]
+    private double _lyricsOffsetSeconds;
+
+    public string LyricsOffsetText => LyricsOffsetSeconds == 0 ? "0.0s" : $"{LyricsOffsetSeconds:+0.0;-0.0}s";
+
+    partial void OnLyricsOffsetSecondsChanged(double value)
+    {
+        OnPropertyChanged(nameof(LyricsOffsetText));
+        if (IsSyncedLyrics && _parsedLines.Count > 0)
+        {
+            UpdateActiveLyricHighlight(_playbackBar.ElapsedSeconds);
+        }
+    }
+
+    [RelayCommand]
+    private void AdjustLyricsOffsetEarlier() => LyricsOffsetSeconds = Math.Round(LyricsOffsetSeconds - 0.5, 1);
+
+    [RelayCommand]
+    private void AdjustLyricsOffsetLater() => LyricsOffsetSeconds = Math.Round(LyricsOffsetSeconds + 0.5, 1);
+
+    [RelayCommand]
+    private void ResetLyricsOffset() => LyricsOffsetSeconds = 0;
+
+    public string GetLyricsPlainText()
+        => string.Join(Environment.NewLine, LyricLines.Select(l => l.Text));
+
     partial void OnSelectedTabChanged(NowPlayingTab value)
     {
         OnPropertyChanged(nameof(ShowQueue));
@@ -1018,7 +1044,8 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
             return;
         }
 
-        var nextIndex = LrcParser.FindActiveLineIndex(_parsedLines, TimeSpan.FromSeconds(Math.Max(0, elapsedSeconds)));
+        var adjusted = Math.Max(0, elapsedSeconds + LyricsOffsetSeconds);
+        var nextIndex = LrcParser.FindActiveLineIndex(_parsedLines, TimeSpan.FromSeconds(adjusted));
         var prev = ActiveLyricIndex;
         if (nextIndex == prev)
         {

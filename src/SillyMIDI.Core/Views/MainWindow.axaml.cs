@@ -390,6 +390,10 @@ public partial class MainWindow : Window
 
         switch (e.Key)
         {
+            case Key.Escape when WindowState == WindowState.FullScreen:
+                WindowState = WindowState.Normal;
+                e.Handled = true;
+                break;
             case Key.Space when !isInteractiveControl:
                 _ = vm.PlaybackBar.PlayPauseCommand.ExecuteAsync(null);
                 e.Handled = true;

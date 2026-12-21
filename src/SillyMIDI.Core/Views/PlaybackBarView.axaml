@@ -163,6 +163,14 @@
                   HorizontalAlignment="Right"
                   VerticalAlignment="Center">
 
+        <!-- Mini-player Toggle -->
+        <Button Classes="TransportIcon"
+                Command="{Binding OpenMiniPlayerCommand}"
+                ToolTip.Tip="Open mini player"
+                AutomationProperties.Name="Open mini player">
+          <PathIcon Data="{DynamicResource IconMiniPlayer}" Width="20" Height="20" />
+        </Button>
+
         <!-- Quick-access Queue Drawer Toggle -->
         <Button Classes="TransportIcon"
                 Command="{Binding ToggleQueueDrawerCommand}"

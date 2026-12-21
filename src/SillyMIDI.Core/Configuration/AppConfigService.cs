@@ -151,6 +151,7 @@ public sealed class AppConfigService : IAppConfigService, IDisposable
         ShowRemainingTime = source.ShowRemainingTime,
         MinimizeToTray = source.MinimizeToTray,
         CloseToTray = source.CloseToTray,
+        AlwaysOnTop = source.AlwaysOnTop,
         AutoCheckForUpdates = source.AutoCheckForUpdates,
         LoggingEnabled = source.LoggingEnabled,
         FileLogLevel = source.FileLogLevel,

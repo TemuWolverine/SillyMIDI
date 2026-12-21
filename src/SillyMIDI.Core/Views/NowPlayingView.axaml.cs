@@ -149,4 +149,22 @@ public partial class NowPlayingView : UserControl
             _ = vm.PlaybackBar.SetPlaybackSpeedCommand.ExecuteAsync(speed);
         }
     }
+
+    private void OnCopyLyricsClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is NowPlayingViewModel vm && vm.HasLyrics)
+        {
+            _ = SillyMIDI.Services.ClipboardHelper.TryCopyTextAsync(this, vm.GetLyricsPlainText());
+        }
+    }
+
+    private void OnToggleFullscreenClick(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is Window window)
+        {
+            window.WindowState = window.WindowState == WindowState.FullScreen
+                ? WindowState.Normal
+                : WindowState.FullScreen;
+        }
+    }
 }

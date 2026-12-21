@@ -44,11 +44,12 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<ILoggerFactory>().CreateLogger("SillyMIDI"));
 
         // Infrastructure singletons (explicit lambdas for NativeAOT safety).
-        services.AddSingleton<IImageByteCache>(sp =>
+        services.AddSingleton<BoundedDiskImageByteCache>(sp =>
         {
             var cacheDir = sp.GetRequiredService<IPlatformPaths>().GetImageCacheDirectory();
             return new BoundedDiskImageByteCache(new DiskImageByteCache(cacheDir), cacheDir);
         });
+        services.AddSingleton<IImageByteCache>(sp => sp.GetRequiredService<BoundedDiskImageByteCache>());
 
         services.AddSingleton<CoalescingHttpImageTransport>(_ => new CoalescingHttpImageTransport());
 
@@ -124,7 +125,8 @@ public static class ServiceCollectionExtensions
                 sp.GetRequiredService<ILogFileLauncher>(),
                 sp.GetRequiredService<ILogger<SettingsViewModel>>(),
                 sp.GetRequiredService<ISendspinPlaybackService>(),
-                sp.GetRequiredService<IMusicAssistantService>()));
+                sp.GetRequiredService<IMusicAssistantService>(),
+                sp.GetRequiredService<BoundedDiskImageByteCache>()));
 
         services.AddSingleton<NowPlayingViewModel>(sp =>
             new NowPlayingViewModel(

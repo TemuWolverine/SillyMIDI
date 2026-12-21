@@ -21,6 +21,7 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
     private readonly ILogFileLauncher _logFileLauncher;
     private readonly ISendspinPlaybackService? _sendspin;
     private readonly IMusicAssistantService? _musicAssistantService;
+    private readonly BoundedDiskImageByteCache? _imageCache;
     private readonly ILogger<SettingsViewModel> _logger;
 
     private bool _isSyncing;
@@ -33,7 +34,8 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
         ILogFileLauncher logFileLauncher,
         ILogger<SettingsViewModel>? logger = null,
         ISendspinPlaybackService? sendspin = null,
-        IMusicAssistantService? musicAssistantService = null)
+        IMusicAssistantService? musicAssistantService = null,
+        BoundedDiskImageByteCache? imageCache = null)
     {
         ArgumentNullException.ThrowIfNull(updateService);
         ArgumentNullException.ThrowIfNull(configService);
@@ -48,10 +50,12 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
         _logFileLauncher = logFileLauncher;
         _sendspin = sendspin;
         _musicAssistantService = musicAssistantService;
+        _imageCache = imageCache;
         _logger = logger ?? NullLogger<SettingsViewModel>.Instance;
 
         Title = "Settings";
         _statusSummary = GetInitialStatusSummary();
+        RefreshCacheSizeText();
 
         if (_sendspin is not null)
         {
@@ -95,6 +99,59 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
 
     [ObservableProperty]
     private bool _closeToTray;
+
+    [ObservableProperty]
+    private bool _alwaysOnTop;
+
+    [ObservableProperty]
+    private string _artworkCacheSizeText = "Unavailable";
+
+    [ObservableProperty]
+    private string? _cacheActionMessage;
+
+    public bool HasCacheActionMessage => !string.IsNullOrWhiteSpace(CacheActionMessage);
+
+    partial void OnCacheActionMessageChanged(string? value) => OnPropertyChanged(nameof(HasCacheActionMessage));
+
+    public bool CanManageArtworkCache => _imageCache is not null;
+
+    [RelayCommand]
+    private void RefreshCacheSizeText()
+    {
+        if (_imageCache is null)
+        {
+            ArtworkCacheSizeText = "Unavailable";
+            return;
+        }
+
+        var bytes = _imageCache.GetDiskUsageBytes();
+        ArtworkCacheSizeText = bytes switch
+        {
+            < 1024 => $"{bytes} B",
+            < 1024 * 1024 => $"{bytes / 1024.0:F1} KB",
+            _ => $"{bytes / (1024.0 * 1024.0):F1} MB"
+        };
+    }
+
+    [RelayCommand]
+    private void ClearArtworkCache()
+    {
+        if (_imageCache is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _imageCache.Clear();
+            RefreshCacheSizeText();
+            CacheActionMessage = "Artwork cache cleared.";
+        }
+        catch (Exception ex)
+        {
+            CacheActionMessage = $"Could not clear cache: {ex.Message}";
+        }
+    }
 
     [ObservableProperty]
     private bool _autoCheckForUpdates = true;
@@ -214,6 +271,14 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
         if (!_isSyncing)
         {
             _ = _configService.UpdateAsync(c => c.CloseToTray = value);
+        }
+    }
+
+    partial void OnAlwaysOnTopChanged(bool value)
+    {
+        if (!_isSyncing)
+        {
+            _ = _configService.UpdateAsync(c => c.AlwaysOnTop = value);
         }
     }
 
@@ -441,6 +506,7 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
             DynamicColorEnabled = config.DynamicColorEnabled;
             MinimizeToTray = config.MinimizeToTray;
             CloseToTray = config.CloseToTray;
+            AlwaysOnTop = config.AlwaysOnTop;
             AutoCheckForUpdates = config.AutoCheckForUpdates;
             LoggingEnabled = config.LoggingEnabled;
             FileLogLevel = config.FileLogLevel;
