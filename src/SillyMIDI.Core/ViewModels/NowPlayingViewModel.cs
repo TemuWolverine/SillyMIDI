@@ -59,6 +59,8 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
     public BulkObservableCollection<string> Genres { get; } = [];
     public BulkObservableCollection<string> QualityTags { get; } = [];
     public BulkObservableCollection<QueueTrackItemViewModel> QueueItems { get; } = [];
+    public BulkObservableCollection<QueueTrackItemViewModel> ActiveQueueItems { get; } = [];
+    public BulkObservableCollection<QueueTrackItemViewModel> PlayedQueueItems { get; } = [];
     public BulkObservableCollection<LyricLineViewModel> LyricLines { get; } = [];
 
     public event Action<int>? ActiveLyricIndexChanged;
@@ -102,10 +104,24 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
     [ObservableProperty]
     private bool _canOpenAlbum;
 
-    [ObservableProperty]
-    private bool _showLyrics;
+    public enum NowPlayingTab
+    {
+        Queue,
+        Played,
+        Lyrics
+    }
 
-    public bool ShowQueue => !ShowLyrics;
+    [ObservableProperty]
+    private NowPlayingTab _selectedTab = NowPlayingTab.Queue;
+
+    public bool ShowQueue => SelectedTab == NowPlayingTab.Queue;
+    public bool ShowPlayed => SelectedTab == NowPlayingTab.Played;
+
+    public bool ShowLyrics
+    {
+        get => SelectedTab == NowPlayingTab.Lyrics;
+        set => SelectedTab = value ? NowPlayingTab.Lyrics : NowPlayingTab.Queue;
+    }
 
     [ObservableProperty]
     private bool _isLoadingQueue;
@@ -114,7 +130,16 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
     private bool _hasQueueItems;
 
     [ObservableProperty]
+    private bool _hasActiveQueueItems;
+
+    [ObservableProperty]
+    private bool _hasPlayedItems;
+
+    [ObservableProperty]
     private string _queueSummaryText = string.Empty;
+
+    [ObservableProperty]
+    private string _playedSummaryText = string.Empty;
 
     [ObservableProperty]
     private bool _isLoadingLyrics;
@@ -134,10 +159,13 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
     [ObservableProperty]
     private int _activeLyricIndex = -1;
 
-    partial void OnShowLyricsChanged(bool value)
+    partial void OnSelectedTabChanged(NowPlayingTab value)
     {
         OnPropertyChanged(nameof(ShowQueue));
-        if (value)
+        OnPropertyChanged(nameof(ShowPlayed));
+        OnPropertyChanged(nameof(ShowLyrics));
+
+        if (value == NowPlayingTab.Lyrics)
         {
             EnsureLyricsLoaded();
             UpdateActiveLyricHighlight(_playbackBar.ElapsedSeconds);
@@ -195,10 +223,13 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
     }
 
     [RelayCommand]
-    private void SelectQueueTab() => ShowLyrics = false;
+    private void SelectQueueTab() => SelectedTab = NowPlayingTab.Queue;
 
     [RelayCommand]
-    private void SelectLyricsTab() => ShowLyrics = true;
+    private void SelectPlayedTab() => SelectedTab = NowPlayingTab.Played;
+
+    [RelayCommand]
+    private void SelectLyricsTab() => SelectedTab = NowPlayingTab.Lyrics;
 
     [RelayCommand]
     private void OpenArtist()
@@ -246,8 +277,13 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
         {
             _lastHighlightedQueueIndex = -1;
             QueueItems.Clear();
+            ActiveQueueItems.Clear();
+            PlayedQueueItems.Clear();
             HasQueueItems = false;
+            HasActiveQueueItems = false;
+            HasPlayedItems = false;
             QueueSummaryText = string.Empty;
+            PlayedSummaryText = string.Empty;
             _lastQueueId = null;
             IsLoadingQueue = false;
             return;
@@ -285,8 +321,8 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
                 _lastHighlightedQueueIndex = -1;
                 QueueItems.ReplaceAll(vms);
                 HasQueueItems = QueueItems.Count > 0;
-                QueueSummaryText = QueueItems.Count == 1 ? "1 track in queue" : $"{QueueItems.Count} tracks in queue";
                 UpdateQueueHighlight();
+                UpdateQueueSummaryText();
             });
         }
         catch (Exception ex)
@@ -301,8 +337,13 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
 
                 _lastHighlightedQueueIndex = -1;
                 QueueItems.Clear();
+                ActiveQueueItems.Clear();
+                PlayedQueueItems.Clear();
                 HasQueueItems = false;
+                HasActiveQueueItems = false;
+                HasPlayedItems = false;
                 QueueSummaryText = "Could not load queue";
+                PlayedSummaryText = string.Empty;
             });
         }
         finally
@@ -339,6 +380,160 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
             _logger.LogDebug(ex, "Failed to play queue item {Target} on queue {QueueId}.", target, queueId);
             _playbackBar.StatusError = ex.Message;
         }
+    }
+
+    public void EnsureQueueLoadedForDrawer()
+    {
+        if (_queueDirty || QueueItems.Count == 0 || !string.Equals(_lastQueueId, _playbackBar.ActiveQueueId, StringComparison.Ordinal))
+        {
+            _queueDirty = false;
+            _ = RefreshQueueAsync();
+        }
+    }
+
+    [RelayCommand]
+    private async Task RemoveQueueItemAsync(QueueTrackItemViewModel? item)
+    {
+        var queueId = _playbackBar.ActiveQueueId;
+        if (item is null || string.IsNullOrWhiteSpace(queueId))
+        {
+            return;
+        }
+
+        var target = !string.IsNullOrWhiteSpace(item.QueueItemId)
+            ? item.QueueItemId
+            : item.QueueIndex.ToString();
+
+        try
+        {
+            await _service.RemoveQueueItemAsync(queueId, target);
+            QueueItems.Remove(item);
+            HasQueueItems = QueueItems.Count > 0;
+            UpdateQueueHighlight();
+            UpdateQueueSummaryText();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Failed to remove queue item {Target} on queue {QueueId}.", target, queueId);
+            _playbackBar.StatusError = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task MoveQueueItemUpAsync(QueueTrackItemViewModel? item)
+    {
+        var queueId = _playbackBar.ActiveQueueId;
+        if (item is null || string.IsNullOrWhiteSpace(queueId) || string.IsNullOrWhiteSpace(item.QueueItemId))
+        {
+            return;
+        }
+
+        var index = QueueItems.IndexOf(item);
+        if (index <= 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await _service.MoveQueueItemAsync(queueId, item.QueueItemId, -1);
+            await RefreshQueueAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Failed to move queue item {ItemId} up on queue {QueueId}.", item.QueueItemId, queueId);
+            _playbackBar.StatusError = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task MoveQueueItemDownAsync(QueueTrackItemViewModel? item)
+    {
+        var queueId = _playbackBar.ActiveQueueId;
+        if (item is null || string.IsNullOrWhiteSpace(queueId) || string.IsNullOrWhiteSpace(item.QueueItemId))
+        {
+            return;
+        }
+
+        var index = QueueItems.IndexOf(item);
+        if (index < 0 || index >= QueueItems.Count - 1)
+        {
+            return;
+        }
+
+        try
+        {
+            await _service.MoveQueueItemAsync(queueId, item.QueueItemId, 1);
+            await RefreshQueueAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Failed to move queue item {ItemId} down on queue {QueueId}.", item.QueueItemId, queueId);
+            _playbackBar.StatusError = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ClearQueueAsync()
+    {
+        var queueId = _playbackBar.ActiveQueueId;
+        if (string.IsNullOrWhiteSpace(queueId))
+        {
+            return;
+        }
+
+        try
+        {
+            await _service.ClearQueueAsync(queueId);
+            _lastHighlightedQueueIndex = -1;
+            QueueItems.Clear();
+            ActiveQueueItems.Clear();
+            PlayedQueueItems.Clear();
+            HasQueueItems = false;
+            HasActiveQueueItems = false;
+            HasPlayedItems = false;
+            UpdateQueueSummaryText();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Failed to clear queue {QueueId}.", queueId);
+            _playbackBar.StatusError = ex.Message;
+        }
+    }
+
+    private void UpdateQueueSummaryText()
+    {
+        if (QueueItems.Count == 0)
+        {
+            QueueSummaryText = "Queue is empty";
+            PlayedSummaryText = "No played tracks";
+            return;
+        }
+
+        if (ActiveQueueItems.Count == 0)
+        {
+            QueueSummaryText = "Queue is empty";
+        }
+        else
+        {
+            var remainingSeconds = 0.0;
+            foreach (var item in ActiveQueueItems)
+            {
+                remainingSeconds += item.DurationSeconds;
+            }
+
+            var countLabel = ActiveQueueItems.Count == 1 ? "1 track in queue" : $"{ActiveQueueItems.Count} tracks in queue";
+            QueueSummaryText = remainingSeconds > 0
+                ? $"{countLabel} · {TrackRowViewModel.FormatTime(remainingSeconds)} remaining"
+                : countLabel;
+        }
+
+        PlayedSummaryText = PlayedQueueItems.Count switch
+        {
+            0 => "No played tracks",
+            1 => "1 played track",
+            _ => $"{PlayedQueueItems.Count} played tracks"
+        };
     }
 
     [RelayCommand]
@@ -862,55 +1057,120 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
         if (QueueItems.Count == 0)
         {
             _lastHighlightedQueueIndex = -1;
+            ActiveQueueItems.Clear();
+            PlayedQueueItems.Clear();
+            HasActiveQueueItems = false;
+            HasPlayedItems = false;
+            UpdateQueueSummaryText();
             return;
         }
 
         var activeQueue = _playbackBar.ActiveQueue;
         var currentItemId = activeQueue?.CurrentItem?.QueueItemId;
+        var nextItemId = activeQueue?.NextItem?.QueueItemId;
         var currentIndex = activeQueue?.CurrentIndex;
+        var ended = activeQueue?.Ended ?? false;
 
-        if (currentIndex is { } curIdxLong &&
-            curIdxLong is >= 0 and <= int.MaxValue &&
-            _lastHighlightedQueueIndex >= 0 &&
-            _lastHighlightedQueueIndex < QueueItems.Count)
+        // Pass 1: locate the currently playing item inside QueueItems by QueueItemId first,
+        // then fall back to QueueIndex == currentIndex.
+        var matchedIndex = -1;
+        if (!ended)
         {
-            var curIdx = (int)curIdxLong;
-            if (curIdx == _lastHighlightedQueueIndex + 1 && curIdx < QueueItems.Count)
+            if (!string.IsNullOrEmpty(currentItemId))
             {
-                var nextRow = QueueItems[curIdx];
-                var matchesNext = nextRow.QueueIndex == curIdx &&
-                                  (string.IsNullOrEmpty(currentItemId) ||
-                                   string.Equals(nextRow.QueueItemId, currentItemId, StringComparison.Ordinal));
-                if (matchesNext)
+                for (var i = 0; i < QueueItems.Count; i++)
                 {
-                    var prevRow = QueueItems[_lastHighlightedQueueIndex];
-                    prevRow.IsCurrent = false;
-                    prevRow.IsPlayed = true;
-                    nextRow.IsCurrent = true;
-                    nextRow.IsPlayed = false;
-                    _lastHighlightedQueueIndex = curIdx;
-                    return;
+                    if (string.Equals(QueueItems[i].QueueItemId, currentItemId, StringComparison.Ordinal))
+                    {
+                        matchedIndex = i;
+                        break;
+                    }
+                }
+            }
+
+            if (matchedIndex < 0 && currentIndex.HasValue)
+            {
+                for (var i = 0; i < QueueItems.Count; i++)
+                {
+                    if (QueueItems[i].QueueIndex == currentIndex.Value)
+                    {
+                        matchedIndex = i;
+                        break;
+                    }
                 }
             }
         }
 
-        var matchedIndex = -1;
+        // Pass 2: derive IsCurrent / IsPlayed / IsNext from list position relative to matchedIndex.
+        // Using list position avoids misclassifying upcoming tracks as played when item.Index is missing or 0.
+        var firstPlayedIndex = -1;
+        var firstUpNextIndex = -1;
+
         for (var i = 0; i < QueueItems.Count; i++)
         {
             var row = QueueItems[i];
-            var isCurrent = !string.IsNullOrEmpty(currentItemId)
-                ? string.Equals(row.QueueItemId, currentItemId, StringComparison.Ordinal)
-                : currentIndex.HasValue && row.QueueIndex == currentIndex.Value;
+            var isCurrent = !ended && i == matchedIndex;
+            var isPlayed = ended || (matchedIndex >= 0
+                ? i < matchedIndex
+                : currentIndex.HasValue && row.QueueIndex < currentIndex.Value);
+
+            var isNext = !ended && !isCurrent && !isPlayed && (
+                (!string.IsNullOrEmpty(nextItemId) && string.Equals(row.QueueItemId, nextItemId, StringComparison.Ordinal)) ||
+                (string.IsNullOrEmpty(nextItemId) && matchedIndex >= 0 && i == matchedIndex + 1));
 
             row.IsCurrent = isCurrent;
-            row.IsPlayed = currentIndex.HasValue && row.QueueIndex < currentIndex.Value && !isCurrent;
-            if (isCurrent)
+            row.IsPlayed = isPlayed;
+            row.IsNext = isNext;
+            row.ShowPlayedHeader = false;
+            row.ShowNowPlayingHeader = false;
+            row.ShowUpNextHeader = false;
+
+            if (isPlayed && firstPlayedIndex < 0)
             {
-                matchedIndex = i;
+                firstPlayedIndex = i;
+            }
+            else if (!isCurrent && !isPlayed && firstUpNextIndex < 0)
+            {
+                firstUpNextIndex = i;
             }
         }
 
+        if (firstPlayedIndex >= 0)
+        {
+            QueueItems[firstPlayedIndex].ShowPlayedHeader = true;
+        }
+
+        if (matchedIndex >= 0)
+        {
+            QueueItems[matchedIndex].ShowNowPlayingHeader = true;
+        }
+
+        if (firstUpNextIndex >= 0)
+        {
+            QueueItems[firstUpNextIndex].ShowUpNextHeader = true;
+        }
+
+        var active = new List<QueueTrackItemViewModel>(QueueItems.Count);
+        var played = new List<QueueTrackItemViewModel>();
+        foreach (var row in QueueItems)
+        {
+            if (row.IsPlayed)
+            {
+                played.Add(row);
+            }
+            else
+            {
+                active.Add(row);
+            }
+        }
+
+        ActiveQueueItems.ReplaceAll(active);
+        PlayedQueueItems.ReplaceAll(played);
+        HasActiveQueueItems = active.Count > 0;
+        HasPlayedItems = played.Count > 0;
+
         _lastHighlightedQueueIndex = matchedIndex;
+        UpdateQueueSummaryText();
     }
 
     private void UpdateCompositeTrackFlags()
@@ -1113,8 +1373,13 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
         QualityTags.Clear();
         HasQualityTags = false;
         QueueItems.Clear();
+        ActiveQueueItems.Clear();
+        PlayedQueueItems.Clear();
         HasQueueItems = false;
+        HasActiveQueueItems = false;
+        HasPlayedItems = false;
         QueueSummaryText = string.Empty;
+        PlayedSummaryText = string.Empty;
         ClearLyricsState("Select a playing track to view lyrics.");
     }
 

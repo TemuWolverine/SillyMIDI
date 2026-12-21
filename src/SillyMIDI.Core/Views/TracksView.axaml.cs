@@ -58,4 +58,22 @@ public partial class TracksView : UserControl
             SillyMIDI.Behaviors.MediaContextMenuBehavior.ShowTrackMenu(button, row);
         }
     }
+
+    private void OnTracksSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (DataContext is TracksViewModel vm && sender is ListBox listBox)
+        {
+            var selected = listBox.SelectedItems?.OfType<TrackRowViewModel>() ?? [];
+            vm.UpdateSelectedTracks(selected);
+        }
+    }
+
+    private void OnClearSelectionClick(object? sender, RoutedEventArgs e)
+    {
+        TracksListBox?.SelectedItems?.Clear();
+        if (DataContext is TracksViewModel vm)
+        {
+            vm.ClearSelectionCommand.Execute(null);
+        }
+    }
 }

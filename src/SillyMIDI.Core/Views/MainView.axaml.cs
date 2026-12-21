@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using SillyMIDI.ViewModels;
 
@@ -29,6 +30,33 @@ public partial class MainView : UserControl
         if (index >= 0 && index == vm.SelectedNavIndex)
         {
             vm.SelectNavDestination(index);
+        }
+    }
+
+    private void OnCloseQueueDrawerClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm)
+        {
+            vm.CloseQueueDrawerCommand.Execute(null);
+        }
+    }
+
+    private void OnDrawerQueueItemClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm &&
+            sender is Button { DataContext: QueueTrackItemViewModel item })
+        {
+            _ = vm.NowPlaying.PlayQueueItemCommand.ExecuteAsync(item);
+        }
+    }
+
+    private void OnDrawerQueueRemoveClick(object? sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (DataContext is MainWindowViewModel vm &&
+            sender is Button { DataContext: QueueTrackItemViewModel item })
+        {
+            _ = vm.NowPlaying.RemoveQueueItemCommand.ExecuteAsync(item);
         }
     }
 }

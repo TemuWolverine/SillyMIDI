@@ -152,12 +152,20 @@
         </Grid>
       </StackPanel>
 
-      <!-- Right: Player Picker & Volume -->
+      <!-- Right: Queue Drawer Toggle, Player Picker & Volume -->
       <StackPanel Grid.Column="2"
                   Orientation="Horizontal"
                   Spacing="10"
                   HorizontalAlignment="Right"
                   VerticalAlignment="Center">
+
+        <!-- Quick-access Queue Drawer Toggle -->
+        <Button Classes="TransportIcon"
+                Command="{Binding ToggleQueueDrawerCommand}"
+                ToolTip.Tip="Toggle queue"
+                AutomationProperties.Name="Toggle queue drawer">
+          <PathIcon Data="{DynamicResource IconQueueList}" Width="20" Height="20" />
+        </Button>
 
         <!-- Network Player Selector Flyout -->
         <Button x:Name="PlayerPickerButton"

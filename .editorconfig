@@ -3,9 +3,10 @@ root = true
 [*.cs]
 # IDE0290: Use primary constructor
 dotnet_diagnostic.IDE0290.severity = none
-
+dotnet_diagnostic.IDE0028.severity = none
 # IDE0305: Collection initialization can be simplified
 dotnet_diagnostic.IDE0305.severity = none
 
 # CRRSP08: CodeRush / spelling analyzer diagnostic
 dotnet_diagnostic.CRRSP08.severity = none
+dotnet_diagnostic.CRRSP09.severity = none

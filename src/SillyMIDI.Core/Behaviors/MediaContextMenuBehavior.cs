@@ -176,6 +176,15 @@ public static class MediaContextMenuBehavior
             }
         }
 
+        if (nowPlaying is not null)
+        {
+            items.Add(new Separator());
+            items.Add(CreateMenuItem("Move up", () => _ = nowPlaying.MoveQueueItemUpCommand.ExecuteAsync(itemVm)));
+            items.Add(CreateMenuItem("Move down", () => _ = nowPlaying.MoveQueueItemDownCommand.ExecuteAsync(itemVm)));
+            items.Add(CreateMenuItem("Remove from queue", () => _ = nowPlaying.RemoveQueueItemCommand.ExecuteAsync(itemVm)));
+            items.Add(CreateMenuItem("Clear queue", () => _ = nowPlaying.ClearQueueCommand.ExecuteAsync(null)));
+        }
+
         items.Add(new Separator());
         var copyText = mediaItem is not null
             ? ClipboardHelper.FormatItemInfo(mediaItem)

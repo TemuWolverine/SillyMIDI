@@ -48,6 +48,9 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
     public IReadOnlyList<QueuedItem> QueueItemsToReturn { get; set; } = [];
     public int GetQueueItemsCallCount { get; private set; }
     public List<(string QueueId, string IndexOrItemId)> PlayedQueueItems { get; } = [];
+    public List<(string QueueId, string ItemIdOrIndex)> RemovedQueueItems { get; } = [];
+    public List<string> ClearedQueues { get; } = [];
+    public List<(string QueueId, string QueueItemId, int PosShift)> MovedQueueItems { get; } = [];
     public Task<IReadOnlyList<QueuedItem>> GetQueueItemsAsync(string queueId, int limit = 200, int offset = 0)
     {
         GetQueueItemsCallCount++;
@@ -56,6 +59,21 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
     public Task PlayQueueItemAsync(string queueId, string indexOrItemId)
     {
         PlayedQueueItems.Add((queueId, indexOrItemId));
+        return Task.CompletedTask;
+    }
+    public Task RemoveQueueItemAsync(string queueId, string itemIdOrIndex)
+    {
+        RemovedQueueItems.Add((queueId, itemIdOrIndex));
+        return Task.CompletedTask;
+    }
+    public Task ClearQueueAsync(string queueId)
+    {
+        ClearedQueues.Add(queueId);
+        return Task.CompletedTask;
+    }
+    public Task MoveQueueItemAsync(string queueId, string queueItemId, int posShift)
+    {
+        MovedQueueItems.Add((queueId, queueItemId, posShift));
         return Task.CompletedTask;
     }
 

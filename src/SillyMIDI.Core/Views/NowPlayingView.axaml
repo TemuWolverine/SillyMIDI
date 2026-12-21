@@ -175,7 +175,7 @@
             <Button Classes="ThemeSegment"
                     Classes.Selected="{Binding ShowQueue}"
                     Command="{Binding SelectQueueTabCommand}"
-                    Padding="16,8"
+                    Padding="14,8"
                     MinHeight="36">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <PathIcon Data="{DynamicResource IconQueueList}" Width="16" Height="16" />
@@ -183,9 +183,19 @@
               </StackPanel>
             </Button>
             <Button Classes="ThemeSegment"
+                    Classes.Selected="{Binding ShowPlayed}"
+                    Command="{Binding SelectPlayedTabCommand}"
+                    Padding="14,8"
+                    MinHeight="36">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{DynamicResource IconCheckCircle}" Width="16" Height="16" />
+                <TextBlock Classes="LabelLarge" Text="Played" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Classes="ThemeSegment"
                     Classes.Selected="{Binding ShowLyrics}"
                     Command="{Binding SelectLyricsTabCommand}"
-                    Padding="16,8"
+                    Padding="14,8"
                     MinHeight="36">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <PathIcon Data="{DynamicResource IconLyrics}" Width="16" Height="16" />
@@ -195,22 +205,38 @@
           </StackPanel>
         </Border>
 
-        <TextBlock Grid.Column="1"
-                   Classes="BodySmall"
-                   Text="{Binding QueueSummaryText}"
-                   Foreground="{DynamicResource OnSurfaceVariant}"
-                   IsVisible="{Binding ShowQueue}"
-                   VerticalAlignment="Center"
-                   TextTrimming="CharacterEllipsis" />
+        <Panel Grid.Column="1" VerticalAlignment="Center">
+          <TextBlock Classes="BodySmall"
+                     Text="{Binding QueueSummaryText}"
+                     Foreground="{DynamicResource OnSurfaceVariant}"
+                     IsVisible="{Binding ShowQueue}"
+                     TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="BodySmall"
+                     Text="{Binding PlayedSummaryText}"
+                     Foreground="{DynamicResource OnSurfaceVariant}"
+                     IsVisible="{Binding ShowPlayed}"
+                     TextTrimming="CharacterEllipsis" />
+        </Panel>
 
-        <Button Grid.Column="2"
-                Classes="TransportIcon"
-                IsVisible="{Binding ShowQueue}"
-                Command="{Binding RefreshQueueCommand}"
-                ToolTip.Tip="Refresh queue"
-                AutomationProperties.Name="Refresh queue">
-          <PathIcon Data="{DynamicResource IconRefresh}" Width="18" Height="18" />
-        </Button>
+        <StackPanel Grid.Column="2"
+                    Orientation="Horizontal"
+                    Spacing="4"
+                    IsVisible="{Binding ShowQueue}"
+                    VerticalAlignment="Center">
+          <Button Classes="TransportIcon"
+                  Command="{Binding ClearQueueCommand}"
+                  IsEnabled="{Binding HasQueueItems}"
+                  ToolTip.Tip="Clear queue"
+                  AutomationProperties.Name="Clear queue">
+            <PathIcon Data="{DynamicResource IconDelete}" Width="18" Height="18" />
+          </Button>
+          <Button Classes="TransportIcon"
+                  Command="{Binding RefreshQueueCommand}"
+                  ToolTip.Tip="Refresh queue"
+                  AutomationProperties.Name="Refresh queue">
+            <PathIcon Data="{DynamicResource IconRefresh}" Width="18" Height="18" />
+          </Button>
+        </StackPanel>
 
         <Panel Grid.Column="2"
                VerticalAlignment="Center"
@@ -236,7 +262,7 @@
           <!-- Queue Tab -->
           <Panel IsVisible="{Binding ShowQueue}">
             <ListBox Classes="VirtualizedList"
-                     ItemsSource="{Binding QueueItems}"
+                     ItemsSource="{Binding ActiveQueueItems}"
                      IsVisible="{Binding !IsLoadingQueue}"
                      behaviors:ScrollPositionBehavior.RememberPosition="True"
                      behaviors:ScrollPositionBehavior.Key="queue">
@@ -247,44 +273,123 @@
               </ListBox.ItemsPanel>
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:QueueTrackItemViewModel">
-                  <Button Background="Transparent"
-                          BorderThickness="0"
-                          Padding="0"
-                          Margin="0,1"
-                          HorizontalAlignment="Stretch"
-                          HorizontalContentAlignment="Stretch"
-                          Click="OnQueueItemClick"
-                          behaviors:MediaContextMenuBehavior.QueueItemMenu="True">
-                    <Border Classes="QueueTrackRow"
-                            Classes.Current="{Binding IsCurrent}"
-                            Classes.Played="{Binding IsPlayed}">
-                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                        <controls:AsyncArtworkImage Grid.Column="0"
-                                                    Width="42"
-                                                    Height="42"
-                                                    DecodeWidth="96"
-                                                    ArtworkCornerRadius="10"
-                                                    ImageUrl="{Binding ImageUrl}" />
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                          <TextBlock Classes="BodyLarge QueueTitle"
-                                     Text="{Binding Title}"
-                                     TextTrimming="CharacterEllipsis"
-                                     MaxLines="1" />
-                          <TextBlock Classes="BodySmall"
-                                     Text="{Binding Subtitle}"
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="LabelSmall"
+                               Text="PLAYED"
+                               IsVisible="{Binding ShowPlayedHeader}"
+                               Foreground="{DynamicResource OnSurfaceVariant}"
+                               Opacity="0.7"
+                               Margin="10,6,0,2" />
+                    <TextBlock Classes="LabelSmall"
+                               Text="NOW PLAYING"
+                               IsVisible="{Binding ShowNowPlayingHeader}"
+                               Foreground="{DynamicResource Primary}"
+                               FontWeight="SemiBold"
+                               Margin="10,10,0,2" />
+                    <TextBlock Classes="LabelSmall"
+                               Text="UP NEXT"
+                               IsVisible="{Binding ShowUpNextHeader}"
+                               Foreground="{DynamicResource OnSurfaceVariant}"
+                               FontWeight="SemiBold"
+                               Margin="10,10,0,2" />
+                    <Button Background="Transparent"
+                            BorderThickness="0"
+                            Padding="0"
+                            Margin="0,1"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            Click="OnQueueItemClick"
+                            behaviors:MediaContextMenuBehavior.QueueItemMenu="True">
+                      <Border Classes="QueueTrackRow"
+                              Classes.Current="{Binding IsCurrent}"
+                              Classes.Played="{Binding IsPlayed}"
+                              Classes.Unavailable="{Binding IsUnavailable}">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="6">
+                          <Panel Grid.Column="0" Width="42" Height="42">
+                            <controls:AsyncArtworkImage Width="42"
+                                                        Height="42"
+                                                        DecodeWidth="96"
+                                                        ArtworkCornerRadius="10"
+                                                        ImageUrl="{Binding ImageUrl}" />
+                            <Border IsVisible="{Binding IsCurrent}"
+                                    CornerRadius="10"
+                                    Background="#88000000">
+                              <PathIcon Data="{DynamicResource IconPlay}" Width="18" Height="18" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <Border IsVisible="{Binding IsPlayed}"
+                                    CornerRadius="10"
+                                    Background="#66000000">
+                              <PathIcon Data="{DynamicResource IconCheckCircle}" Width="16" Height="16" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                          </Panel>
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                              <TextBlock Classes="BodyLarge QueueTitle"
+                                         Text="{Binding Title}"
+                                         TextTrimming="CharacterEllipsis"
+                                         MaxLines="1" />
+                              <Border IsVisible="{Binding IsNext}"
+                                      CornerRadius="6"
+                                      Padding="5,1"
+                                      VerticalAlignment="Center"
+                                      Background="{DynamicResource SecondaryContainer}">
+                                <TextBlock Classes="LabelSmall" Text="NEXT" Foreground="{DynamicResource OnSecondaryContainer}" FontSize="9" />
+                              </Border>
+                              <Border IsVisible="{Binding IsAutoplay}"
+                                      CornerRadius="6"
+                                      Padding="5,1"
+                                      VerticalAlignment="Center"
+                                      Background="{DynamicResource SurfaceContainerHighest}">
+                                <TextBlock Classes="LabelSmall" Text="AUTOPLAY" Foreground="{DynamicResource OnSurfaceVariant}" FontSize="9" />
+                              </Border>
+                              <Border IsVisible="{Binding IsUnavailable}"
+                                      CornerRadius="6"
+                                      Padding="5,1"
+                                      VerticalAlignment="Center"
+                                      Background="{DynamicResource ErrorContainer}">
+                                <TextBlock Classes="LabelSmall" Text="UNAVAILABLE" Foreground="{DynamicResource OnErrorContainer}" FontSize="9" />
+                              </Border>
+                            </StackPanel>
+                            <TextBlock Classes="BodySmall"
+                                       Text="{Binding Subtitle}"
+                                       Foreground="{DynamicResource OnSurfaceVariant}"
+                                       TextTrimming="CharacterEllipsis"
+                                       MaxLines="1" />
+                          </StackPanel>
+                          <TextBlock Grid.Column="2"
+                                     Classes="BodySmall"
+                                     Text="{Binding DurationText}"
                                      Foreground="{DynamicResource OnSurfaceVariant}"
-                                     TextTrimming="CharacterEllipsis"
-                                     MaxLines="1" />
-                        </StackPanel>
-                        <TextBlock Grid.Column="2"
-                                   Classes="BodySmall"
-                                   Text="{Binding DurationText}"
-                                   Foreground="{DynamicResource OnSurfaceVariant}"
-                                   VerticalAlignment="Center"
-                                   Margin="6,0" />
-                      </Grid>
-                    </Border>
-                  </Button>
+                                     VerticalAlignment="Center"
+                                     Margin="6,0" />
+                          <Button Grid.Column="3"
+                                  Classes="TransportIcon"
+                                  Width="28" Height="28"
+                                  Click="OnQueueMoveUpClick"
+                                  ToolTip.Tip="Move up"
+                                  AutomationProperties.Name="Move queue item up">
+                            <PathIcon Data="{DynamicResource IconChevronUp}" Width="16" Height="16" />
+                          </Button>
+                          <Button Grid.Column="4"
+                                  Classes="TransportIcon"
+                                  Width="28" Height="28"
+                                  Click="OnQueueMoveDownClick"
+                                  ToolTip.Tip="Move down"
+                                  AutomationProperties.Name="Move queue item down">
+                            <PathIcon Data="{DynamicResource IconChevronDown}" Width="16" Height="16" />
+                          </Button>
+                          <Button Grid.Column="5"
+                                  Classes="TransportIcon"
+                                  Width="28" Height="28"
+                                  Click="OnQueueRemoveClick"
+                                  ToolTip.Tip="Remove from queue"
+                                  AutomationProperties.Name="Remove queue item">
+                            <PathIcon Data="{DynamicResource IconClose}" Width="16" Height="16" />
+                          </Button>
+                        </Grid>
+                      </Border>
+                    </Button>
+                  </StackPanel>
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
@@ -305,6 +410,104 @@
                 <PathIcon Data="{DynamicResource IconQueueList}" Width="36" Height="36" Foreground="{DynamicResource OnSurfaceVariant}" Opacity="0.6" />
                 <TextBlock Classes="TitleMedium" Text="Queue is empty" HorizontalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariant}" />
               </StackPanel>
+            </StackPanel>
+            <StackPanel Spacing="8"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+              <StackPanel.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="!IsLoadingQueue" />
+                  <Binding Path="!HasActiveQueueItems" />
+                </MultiBinding>
+              </StackPanel.IsVisible>
+              <PathIcon Data="{DynamicResource IconQueueList}" Width="36" Height="36" Foreground="{DynamicResource OnSurfaceVariant}" Opacity="0.6" />
+              <TextBlock Classes="TitleMedium" Text="Nothing upcoming in queue" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Panel>
+
+          <!-- Played Tab -->
+          <Panel IsVisible="{Binding ShowPlayed}">
+            <ListBox Classes="VirtualizedList"
+                     ItemsSource="{Binding PlayedQueueItems}"
+                     IsVisible="{Binding HasPlayedItems}"
+                     behaviors:ScrollPositionBehavior.RememberPosition="True"
+                     behaviors:ScrollPositionBehavior.Key="played">
+              <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+              </ListBox.ItemsPanel>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:QueueTrackItemViewModel">
+                  <Button Background="Transparent"
+                          BorderThickness="0"
+                          Padding="0"
+                          Margin="0,1"
+                          HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Stretch"
+                          Click="OnQueueItemClick"
+                          behaviors:MediaContextMenuBehavior.QueueItemMenu="True">
+                    <Border Classes="QueueTrackRow"
+                            Classes.Played="{Binding IsPlayed}"
+                            Classes.Unavailable="{Binding IsUnavailable}">
+                      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                        <Panel Grid.Column="0" Width="42" Height="42">
+                          <controls:AsyncArtworkImage Width="42"
+                                                      Height="42"
+                                                      DecodeWidth="96"
+                                                      ArtworkCornerRadius="10"
+                                                      ImageUrl="{Binding ImageUrl}" />
+                          <Border CornerRadius="10" Background="#66000000">
+                            <PathIcon Data="{DynamicResource IconCheckCircle}" Width="16" Height="16" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                          </Border>
+                        </Panel>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Classes="BodyLarge QueueTitle"
+                                       Text="{Binding Title}"
+                                       TextTrimming="CharacterEllipsis"
+                                       MaxLines="1" />
+                            <Border IsVisible="{Binding IsAutoplay}"
+                                    CornerRadius="6"
+                                    Padding="5,1"
+                                    VerticalAlignment="Center"
+                                    Background="{DynamicResource SurfaceContainerHighest}">
+                              <TextBlock Classes="LabelSmall" Text="AUTOPLAY" Foreground="{DynamicResource OnSurfaceVariant}" FontSize="9" />
+                            </Border>
+                          </StackPanel>
+                          <TextBlock Classes="BodySmall"
+                                     Text="{Binding Subtitle}"
+                                     Foreground="{DynamicResource OnSurfaceVariant}"
+                                     TextTrimming="CharacterEllipsis"
+                                     MaxLines="1" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="2"
+                                   Classes="BodySmall"
+                                   Text="{Binding DurationText}"
+                                   Foreground="{DynamicResource OnSurfaceVariant}"
+                                   VerticalAlignment="Center"
+                                   Margin="6,0" />
+                        <Button Grid.Column="3"
+                                Classes="TransportIcon"
+                                Width="28" Height="28"
+                                Click="OnQueueRemoveClick"
+                                ToolTip.Tip="Remove from queue"
+                                AutomationProperties.Name="Remove queue item">
+                          <PathIcon Data="{DynamicResource IconClose}" Width="16" Height="16" />
+                        </Button>
+                      </Grid>
+                    </Border>
+                  </Button>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+
+            <StackPanel IsVisible="{Binding !HasPlayedItems}"
+                        Spacing="8"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+              <PathIcon Data="{DynamicResource IconCheckCircle}" Width="36" Height="36" Foreground="{DynamicResource OnSurfaceVariant}" Opacity="0.6" />
+              <TextBlock Classes="TitleMedium" Text="No played tracks yet" HorizontalAlignment="Center" />
             </StackPanel>
           </Panel>
 

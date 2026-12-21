@@ -92,6 +92,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Settings.SignOutRequested += OnSignOutRequested;
         Settings.UpdateStateChanged += OnUpdateStateChanged;
         PlaybackBar.NowPlayingRequested += OnNowPlayingRequested;
+        PlaybackBar.QueueDrawerToggleRequested += OnQueueDrawerToggleRequested;
         PlaybackBar.PropertyChanged += OnPlaybackBarPropertyChanged;
         _service.Reconnected += OnServiceReconnected;
         _navigation.StateChanged += OnNavigationStateChanged;
@@ -122,6 +123,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private bool _isSettingsSelected;
+
+    [ObservableProperty]
+    private bool _isQueueDrawerOpen;
 
     [ObservableProperty]
     private PageViewModelBase? _currentPage;
@@ -406,6 +410,26 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ShowUpdateBanner = false;
     }
 
+    [RelayCommand]
+    private void ToggleQueueDrawer()
+    {
+        if (!IsAuthenticated)
+        {
+            return;
+        }
+
+        IsQueueDrawerOpen = !IsQueueDrawerOpen;
+        if (IsQueueDrawerOpen)
+        {
+            NowPlaying.EnsureQueueLoadedForDrawer();
+        }
+    }
+
+    [RelayCommand]
+    private void CloseQueueDrawer() => IsQueueDrawerOpen = false;
+
+    private void OnQueueDrawerToggleRequested() => ToggleQueueDrawer();
+
     private void OnNowPlayingRequested()
     {
         if (!IsAuthenticated || _navigation.CurrentPage == NowPlaying)
@@ -540,6 +564,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _navigation.Clear();
         ResetLibraryViewModels();
         IsSettingsSelected = false;
+        IsQueueDrawerOpen = false;
         IsAuthenticated = false;
         Settings.UpdateConnectionInfo(null, null);
 
@@ -622,6 +647,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Settings.SignOutRequested -= OnSignOutRequested;
         Settings.UpdateStateChanged -= OnUpdateStateChanged;
         PlaybackBar.NowPlayingRequested -= OnNowPlayingRequested;
+        PlaybackBar.QueueDrawerToggleRequested -= OnQueueDrawerToggleRequested;
         PlaybackBar.PropertyChanged -= OnPlaybackBarPropertyChanged;
         _service.Reconnected -= OnServiceReconnected;
         _navigation.StateChanged -= OnNavigationStateChanged;

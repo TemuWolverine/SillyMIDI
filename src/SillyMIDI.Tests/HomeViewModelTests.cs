@@ -369,6 +369,9 @@ public sealed class HomeViewModelTests
         public Task<PlayerQueue?> GetActiveQueueAsync(string playerId) => _inner.GetActiveQueueAsync(playerId);
         public Task<IReadOnlyList<QueuedItem>> GetQueueItemsAsync(string queueId, int limit = 200, int offset = 0) => _inner.GetQueueItemsAsync(queueId, limit, offset);
         public Task PlayQueueItemAsync(string queueId, string indexOrItemId) => _inner.PlayQueueItemAsync(queueId, indexOrItemId);
+        public Task RemoveQueueItemAsync(string queueId, string itemIdOrIndex) => _inner.RemoveQueueItemAsync(queueId, itemIdOrIndex);
+        public Task ClearQueueAsync(string queueId) => _inner.ClearQueueAsync(queueId);
+        public Task MoveQueueItemAsync(string queueId, string queueItemId, int posShift) => _inner.MoveQueueItemAsync(queueId, queueItemId, posShift);
         public Task PlayMediaAsync(string queueId, MediaItemBase item, PlayMode mode = PlayMode.Play, bool radioMode = false) => _inner.PlayMediaAsync(queueId, item, mode, radioMode);
         public Task PlayPauseAsync(string playerId) => _inner.PlayPauseAsync(playerId);
         public Task StopAsync(string playerId) => _inner.StopAsync(playerId);

@@ -328,4 +328,47 @@ public sealed class NowPlayingViewModelTests
             }
         }
     }
+
+    [Fact]
+    public async Task NowPlayingViewModel_SplitsQueueByPositionRelativeToCurrentItem_EvenWhenItemIndexesAreZero()
+    {
+        var service = new FakeMusicAssistantService();
+        var currentItem = new QueuedItem { QueueItemId = "q-2", Name = "Current", Index = 0 };
+        service.ActiveQueueToReturn = new PlayerQueue
+        {
+            QueueId = "q1",
+            CurrentIndex = 5,
+            CurrentItem = currentItem
+        };
+        service.QueueItemsToReturn =
+        [
+            new QueuedItem { QueueItemId = "q-1", Name = "Played 1", Index = 0 },
+            currentItem,
+            new QueuedItem { QueueItemId = "q-3", Name = "Up Next 1", Index = 0 },
+            new QueuedItem { QueueItemId = "q-4", Name = "Up Next 2", Index = 0 }
+        ];
+
+        using var configService = new AppConfigService(new AppConfigStore(Path.Combine(Path.GetTempPath(), $"sillymidi-test-{Guid.NewGuid():N}.json")));
+        using var artwork = new ArtworkBytesService();
+        using var playbackBar = new PlaybackBarViewModel(service, artwork, new DynamicColorService(), configService);
+        await playbackBar.LoadPlayersAsync();
+
+        var nav = new FakeNavigationService();
+        using var vm = new NowPlayingViewModel(service, playbackBar, nav);
+        await vm.InitializeAsync();
+
+        Assert.Single(vm.PlayedQueueItems);
+        Assert.Equal("q-1", vm.PlayedQueueItems[0].QueueItemId);
+        Assert.True(vm.PlayedQueueItems[0].IsPlayed);
+
+        Assert.Equal(3, vm.ActiveQueueItems.Count);
+        Assert.Equal("q-2", vm.ActiveQueueItems[0].QueueItemId);
+        Assert.True(vm.ActiveQueueItems[0].IsCurrent);
+        Assert.False(vm.ActiveQueueItems[0].IsPlayed);
+        Assert.Equal("q-3", vm.ActiveQueueItems[1].QueueItemId);
+        Assert.False(vm.ActiveQueueItems[1].IsPlayed);
+        Assert.True(vm.ActiveQueueItems[1].IsNext);
+        Assert.Equal("q-4", vm.ActiveQueueItems[2].QueueItemId);
+        Assert.False(vm.ActiveQueueItems[2].IsPlayed);
+    }
 }

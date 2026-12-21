@@ -80,9 +80,13 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     }
 
     public event Action? NowPlayingRequested;
+    public event Action? QueueDrawerToggleRequested;
 
     [RelayCommand]
     private void OpenNowPlaying() => NowPlayingRequested?.Invoke();
+
+    [RelayCommand]
+    private void ToggleQueueDrawer() => QueueDrawerToggleRequested?.Invoke();
 
     public IArtworkColorService ArtworkColors => _artworkColors;
 

@@ -26,6 +26,9 @@ public interface IMusicAssistantService
     Task<PlayerQueue?> GetActiveQueueAsync(string playerId);
     Task<IReadOnlyList<QueuedItem>> GetQueueItemsAsync(string queueId, int limit = 200, int offset = 0);
     Task PlayQueueItemAsync(string queueId, string indexOrItemId);
+    Task RemoveQueueItemAsync(string queueId, string itemIdOrIndex);
+    Task ClearQueueAsync(string queueId);
+    Task MoveQueueItemAsync(string queueId, string queueItemId, int posShift);
     Task PlayMediaAsync(string queueId, MediaItemBase item, PlayMode mode = PlayMode.Play, bool radioMode = false);
     Task PlayPauseAsync(string playerId);
     Task StopAsync(string playerId);

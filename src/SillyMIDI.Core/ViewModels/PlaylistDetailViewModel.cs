@@ -31,6 +31,47 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase
     private bool _isFavorite;
 
     public BulkObservableCollection<TrackRowViewModel> Tracks { get; } = [];
+    public BulkObservableCollection<TrackRowViewModel> SelectedTracks { get; } = [];
+
+    public bool HasSelectedTracks => SelectedTracks.Count > 0;
+    public string SelectedTracksSummary => SelectedTracks.Count == 1 ? "1 track selected" : $"{SelectedTracks.Count} tracks selected";
+
+    public void UpdateSelectedTracks(IEnumerable<TrackRowViewModel> selected)
+    {
+        SelectedTracks.ReplaceAll(selected.ToList());
+        OnPropertyChanged(nameof(HasSelectedTracks));
+        OnPropertyChanged(nameof(SelectedTracksSummary));
+    }
+
+    [RelayCommand]
+    private void ClearSelection()
+    {
+        SelectedTracks.Clear();
+        OnPropertyChanged(nameof(HasSelectedTracks));
+        OnPropertyChanged(nameof(SelectedTracksSummary));
+    }
+
+    [RelayCommand]
+    private async Task QueueSelectedNextAsync()
+    {
+        var items = SelectedTracks.ToList();
+        for (var i = items.Count - 1; i >= 0; i--)
+        {
+            await _nav.PlayItemAsync(items[i].Item, PlayMode.Next);
+        }
+        ClearSelection();
+    }
+
+    [RelayCommand]
+    private async Task AddSelectedToQueueAsync()
+    {
+        var items = SelectedTracks.ToList();
+        foreach (var row in items)
+        {
+            await _nav.PlayItemAsync(row.Item, PlayMode.Add);
+        }
+        ClearSelection();
+    }
 
     public override async Task InitializeAsync()
     {

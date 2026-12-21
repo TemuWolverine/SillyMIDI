@@ -28,10 +28,14 @@ public sealed partial class QueueTrackItemViewModel : ObservableObject
         Subtitle = string.Join(" · ", parts);
 
         var duration = model.Duration ?? mi?.Duration ?? 0;
+        DurationSeconds = duration > 0 ? duration : 0;
         DurationText = duration > 0 ? TrackRowViewModel.FormatTime(duration) : string.Empty;
 
         ImageUrl = ImageUrlHelper.ResolveMediaImageUrl(mi, serverUrl, 128)
                    ?? ImageUrlHelper.ResolveImage(model.Image, serverUrl, 128);
+
+        IsAutoplay = model.AddedByAutoplay;
+        IsUnavailable = !model.Available;
     }
 
     public QueuedItem Model { get; }
@@ -41,12 +45,27 @@ public sealed partial class QueueTrackItemViewModel : ObservableObject
     public string ArtistName { get; }
     public string AlbumName { get; }
     public string Subtitle { get; }
+    public double DurationSeconds { get; }
     public string DurationText { get; }
     public string? ImageUrl { get; }
+    public bool IsAutoplay { get; }
+    public bool IsUnavailable { get; }
 
     [ObservableProperty]
     private bool _isCurrent;
 
     [ObservableProperty]
     private bool _isPlayed;
+
+    [ObservableProperty]
+    private bool _isNext;
+
+    [ObservableProperty]
+    private bool _showPlayedHeader;
+
+    [ObservableProperty]
+    private bool _showNowPlayingHeader;
+
+    [ObservableProperty]
+    private bool _showUpNextHeader;
 }

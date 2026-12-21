@@ -414,6 +414,21 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
         await RequireWs().PlayerQueuesPlayIndexAsync(queueId, indexOrItemId).ConfigureAwait(false);
     }
 
+    public async Task RemoveQueueItemAsync(string queueId, string itemIdOrIndex)
+    {
+        await RequireWs().PlayerQueuesDeleteItemAsync(queueId, itemIdOrIndex).ConfigureAwait(false);
+    }
+
+    public async Task ClearQueueAsync(string queueId)
+    {
+        await RequireWs().PlayerQueuesClearAsync(queueId).ConfigureAwait(false);
+    }
+
+    public async Task MoveQueueItemAsync(string queueId, string queueItemId, int posShift)
+    {
+        await RequireWs().PlayerQueuesMoveItemAsync(queueId, queueItemId, posShift).ConfigureAwait(false);
+    }
+
     public async Task PlayMediaAsync(string queueId, MediaItemBase item, PlayMode mode = PlayMode.Play, bool radioMode = false)
     {
         await RequireWs().PlayAsync(queueId, item, mode, radioMode).ConfigureAwait(false);
