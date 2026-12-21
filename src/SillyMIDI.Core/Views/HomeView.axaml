@@ -60,18 +60,73 @@
     </views:HomeSectionTemplateSelector>
   </UserControl.Resources>
   <Grid RowDefinitions="Auto,*" Margin="24,16,24,16" RowSpacing="16">
-    <!-- Row 0: Header + Error -->
+    <!-- Row 0: Header + Period Filter + Error -->
     <StackPanel Grid.Row="0" Spacing="12">
-      <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Grid.Column="0" Classes="HeadlineMedium" Text="Home" VerticalAlignment="Center" />
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <StackPanel Grid.Column="0" Spacing="2">
+          <TextBlock Classes="HeadlineMedium" Text="Home" />
+          <TextBlock Classes="BodyMedium"
+                     Text="{Binding GreetingSubtitle}"
+                     Foreground="{DynamicResource OnSurfaceVariant}"
+                     TextTrimming="CharacterEllipsis" />
+        </StackPanel>
         <Button Grid.Column="1"
                 Classes="Icon"
+                VerticalAlignment="Center"
                 Command="{Binding ReloadCommand}"
                 ToolTip.Tip="Refresh home feed"
                 AutomationProperties.Name="Refresh home feed">
           <PathIcon Data="{DynamicResource IconRefresh}" Width="20" Height="20" />
         </Button>
       </Grid>
+
+      <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <TextBlock Classes="LabelLarge"
+                   Text="Top plays"
+                   Foreground="{DynamicResource OnSurfaceVariant}"
+                   VerticalAlignment="Center"
+                   Margin="0,0,12,0" />
+        <Border CornerRadius="18"
+                Background="{DynamicResource SurfaceContainerHigh}"
+                Padding="4"
+                Margin="0,0,12,0">
+          <StackPanel Orientation="Horizontal" Spacing="2">
+            <Button Classes="HomePeriodSegment"
+                    Classes.Selected="{Binding IsTopPeriodWeek}"
+                    Command="{Binding SelectTopPeriodCommand}"
+                    CommandParameter="week"
+                    AutomationProperties.Name="Top plays this week">
+              <TextBlock Classes="LabelMedium" Text="Week" />
+            </Button>
+            <Button Classes="HomePeriodSegment"
+                    Classes.Selected="{Binding IsTopPeriodMonth}"
+                    Command="{Binding SelectTopPeriodCommand}"
+                    CommandParameter="month"
+                    AutomationProperties.Name="Top plays this month">
+              <TextBlock Classes="LabelMedium" Text="Month" />
+            </Button>
+            <Button Classes="HomePeriodSegment"
+                    Classes.Selected="{Binding IsTopPeriodYear}"
+                    Command="{Binding SelectTopPeriodCommand}"
+                    CommandParameter="year"
+                    AutomationProperties.Name="Top plays this year">
+              <TextBlock Classes="LabelMedium" Text="Year" />
+            </Button>
+            <Button Classes="HomePeriodSegment"
+                    Classes.Selected="{Binding IsTopPeriodAllTime}"
+                    Command="{Binding SelectTopPeriodCommand}"
+                    CommandParameter="all_time"
+                    AutomationProperties.Name="Top plays all time">
+              <TextBlock Classes="LabelMedium" Text="All time" />
+            </Button>
+          </StackPanel>
+        </Border>
+        <theme:CircularProgressIndicator IsIndeterminate="True"
+                                         IsVisible="{Binding IsTopItemsLoading}"
+                                         Width="18"
+                                         Height="18"
+                                         VerticalAlignment="Center" />
+      </WrapPanel>
 
       <Border IsVisible="{Binding HasError}"
               CornerRadius="16"
@@ -137,9 +192,9 @@
                   Height="40"
                   Foreground="{DynamicResource OnSurfaceVariant}"
                   Opacity="0.6" />
-        <TextBlock Classes="TitleMedium" Text="No recommendations yet" HorizontalAlignment="Center" />
+        <TextBlock Classes="TitleMedium" Text="Nothing on your home feed yet" HorizontalAlignment="Center" />
         <TextBlock Classes="BodyMedium"
-                   Text="Browse Artists, Albums, Tracks, or Playlists from the rail."
+                   Text="Play something or browse Artists, Albums, Tracks, or Playlists from the rail."
                    Foreground="{DynamicResource OnSurfaceVariant}" />
       </StackPanel>
     </Panel>

@@ -56,7 +56,9 @@ public sealed class Phase1ResilienceTests
         public Task SetRepeatAsync(string queueId, RepeatMode repeatMode) => _inner.SetRepeatAsync(queueId, repeatMode);
         public Task SetPowerAsync(string playerId, bool powered) => _inner.SetPowerAsync(playerId, powered);
         public Task<IReadOnlyList<Recommendation>> GetRecommendationsAsync() => _inner.GetRecommendationsAsync();
+        public Task<IReadOnlyList<Item>> GetRecommendationItemsAsync(string provider, string itemId, CancellationToken cancellationToken = default) => _inner.GetRecommendationItemsAsync(provider, itemId, cancellationToken);
         public Task<IReadOnlyList<Item>> GetRecentlyPlayedAsync(int limit = 20) => _inner.GetRecentlyPlayedAsync(limit);
+        public Task<IReadOnlyList<TopItemResult>> GetTopItemsAsync(MediaType mediaType, string period = "month", int limit = 12, CancellationToken cancellationToken = default) => _inner.GetTopItemsAsync(mediaType, period, limit, cancellationToken);
         public Task<Search> SearchAsync(string query, int limit = 25, bool libraryOnly = false) => _inner.SearchAsync(query, limit, libraryOnly);
         public Task<IReadOnlyList<Artist>> GetArtistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null)
             => _inner.GetArtistsAsync(limit, offset, favoriteOnly, order, genreIds, providers);
@@ -100,8 +102,12 @@ public sealed class Phase1ResilienceTests
 
         public Task<IReadOnlyList<Recommendation>> GetRecommendationsAsync()
             => FailRecommendations ? Task.FromException<IReadOnlyList<Recommendation>>(new IOException("boom")) : Task.FromResult(Recommendations);
+        public Task<IReadOnlyList<Item>> GetRecommendationItemsAsync(string provider, string itemId, CancellationToken cancellationToken = default)
+            => _inner.GetRecommendationItemsAsync(provider, itemId, cancellationToken);
         public Task<IReadOnlyList<Item>> GetRecentlyPlayedAsync(int limit = 20)
             => Task.FromResult<IReadOnlyList<Item>>(RecentlyPlayed.Take(limit).ToList());
+        public Task<IReadOnlyList<TopItemResult>> GetTopItemsAsync(MediaType mediaType, string period = "month", int limit = 12, CancellationToken cancellationToken = default)
+            => _inner.GetTopItemsAsync(mediaType, period, limit, cancellationToken);
 
         public Task<AuthResult> LoginWithCredentialsAsync(string serverUrl, string username, string password, CancellationToken cancellationToken = default) => _inner.LoginWithCredentialsAsync(serverUrl, username, password, cancellationToken);
         public Task<AuthResult> ConnectWithTokenAsync(string serverUrl, string token, CancellationToken cancellationToken = default) => _inner.ConnectWithTokenAsync(serverUrl, token, cancellationToken);

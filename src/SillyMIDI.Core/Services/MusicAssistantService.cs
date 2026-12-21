@@ -493,9 +493,53 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
         return response.Result ?? [];
     }
 
+    public async Task<IReadOnlyList<Item>> GetRecommendationItemsAsync(string provider, string itemId, CancellationToken cancellationToken = default)
+    {
+        var response = await RequireWs().MusicRecommendationsItemsAsync(provider, itemId, cancellationToken: cancellationToken).ConfigureAwait(false);
+        return ParseRecommendationItems(response.Result);
+    }
+
+    internal static IReadOnlyList<Item> ParseRecommendationItems(IReadOnlyList<JsonElement>? elements)
+    {
+        if (elements is null || elements.Count == 0)
+        {
+            return [];
+        }
+
+        var items = new List<Item>(elements.Count);
+        foreach (var element in elements)
+        {
+            if (element.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            try
+            {
+                var item = element.Deserialize(MusicAssistantJsonContext.Default.Item);
+                if (item is not null)
+                {
+                    items.Add(item);
+                }
+            }
+            catch (JsonException)
+            {
+                // Skip individual malformed or unexpected recommendation item payloads.
+            }
+        }
+
+        return items;
+    }
+
     public async Task<IReadOnlyList<Item>> GetRecentlyPlayedAsync(int limit = 20)
     {
         var response = await RequireWs().MusicRecentlyPlayedItemsAsync(limit: limit).ConfigureAwait(false);
+        return response.Result ?? [];
+    }
+
+    public async Task<IReadOnlyList<TopItemResult>> GetTopItemsAsync(MediaType mediaType, string period = "month", int limit = 12, CancellationToken cancellationToken = default)
+    {
+        var response = await RequireWs().StatisticsTopItemsAsync(mediaType, period: period, limit: limit, cancellationToken: cancellationToken).ConfigureAwait(false);
         return response.Result ?? [];
     }
 

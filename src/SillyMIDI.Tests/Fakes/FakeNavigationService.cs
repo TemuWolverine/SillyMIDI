@@ -58,19 +58,22 @@ internal sealed class FakeNavigationService : INavigationService
         StateChanged?.Invoke();
     }
 
-    public void OpenArtist(Artist artist)
-    {
-    }
+    public List<Artist> OpenedArtists { get; } = [];
+    public List<Album> OpenedAlbums { get; } = [];
+    public List<Playlist> OpenedPlaylists { get; } = [];
+    public List<(MediaItemBase Item, PlayMode Mode)> PlayedItems { get; } = [];
 
-    public void OpenAlbum(Album album)
-    {
-    }
+    public void OpenArtist(Artist artist) => OpenedArtists.Add(artist);
 
-    public void OpenPlaylist(Playlist playlist)
-    {
-    }
+    public void OpenAlbum(Album album) => OpenedAlbums.Add(album);
 
-    public Task PlayItemAsync(MediaItemBase item, PlayMode mode) => Task.CompletedTask;
+    public void OpenPlaylist(Playlist playlist) => OpenedPlaylists.Add(playlist);
+
+    public Task PlayItemAsync(MediaItemBase item, PlayMode mode)
+    {
+        PlayedItems.Add((item, mode));
+        return Task.CompletedTask;
+    }
 
     public Task ToggleFavoriteAsync(MediaItemBase item) => Task.CompletedTask;
 }

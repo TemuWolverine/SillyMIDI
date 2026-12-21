@@ -1,8 +1,10 @@
 <Solution>
   <Project Path="SillyMIDI.Core/SillyMIDI.Core.csproj" />
-  <Project Path="SillyMIDI.Windows/SillyMIDI.Windows.csproj" />
-  <Project Path="SillyMIDI.Linux/SillyMIDI.Linux.csproj" />
-  <Project Path="SillyMIDI.Android/SillyMIDI.Android.csproj" />
+  <Folder Name="/End Points/">
+    <Project Path="SillyMIDI.Android/SillyMIDI.Android.csproj" />
+    <Project Path="SillyMIDI.Linux/SillyMIDI.Linux.csproj" />
+    <Project Path="SillyMIDI.Windows/SillyMIDI.Windows.csproj" />
+  </Folder>
   <Project Path="SillyMIDI.Tests/SillyMIDI.Tests.csproj" />
   <Project Path="SillyMIDI.MusicAssistant/src/SillyMIDI.MusicAssistant/SillyMIDI.MusicAssistant.csproj" />
 </Solution>

@@ -6,6 +6,7 @@ using SillyMIDI.MusicAssistant.Models;
 using SillyMIDI.MusicAssistant.Models.Auth;
 using SillyMIDI.MusicAssistant.Models.Enums;
 using SillyMIDI.MusicAssistant.Responses;
+using SillyMIDI.Services;
 using Xunit;
 
 namespace SillyMIDI.Tests;
@@ -107,5 +108,59 @@ public sealed class AotSerializationTests
         Assert.Contains("\"library://track/1\"", json);
         Assert.Contains("\"radio_mode\":true", json);
         Assert.Contains("\"limit\":25", json);
+    }
+
+    [Fact]
+    public void TopItemResultListResponse_Deserializes_WithoutReflection()
+    {
+        const string json = """
+            {
+              "message_id": "42",
+              "result": [
+                {
+                  "play_count": 17,
+                  "item": {
+                    "item_id": "a1",
+                    "provider": "library",
+                    "name": "Animals",
+                    "media_type": "album",
+                    "year": 1977,
+                    "artists": [{ "item_id": "ar1", "provider": "library", "name": "Pink Floyd" }]
+                  }
+                }
+              ]
+            }
+            """;
+
+        var response = JsonSerializer.Deserialize(json, MusicAssistantJsonContext.Default.TopItemResultListResponse);
+        Assert.NotNull(response?.Result);
+        var top = Assert.Single(response!.Result!);
+        Assert.Equal(17, top.PlayCount);
+        Assert.Equal("Animals", top.Item?.Name);
+        Assert.Equal(MediaType.Album, top.Item?.MediaType);
+        Assert.Equal(1977, top.Item?.Year);
+        Assert.True(top.Item?.AdditionalProperties?.ContainsKey("artists"));
+    }
+
+    [Fact]
+    public void ParseRecommendationItems_DeserializesValidItems_AndSkipsMalformedElements_WithoutReflection()
+    {
+        const string json = """
+            [
+              {"item_id": "t1", "provider": "library", "name": "Valid Track", "media_type": "track", "artists": [{"name": "Artist 1"}]},
+              "not-an-object",
+              {"item_id": 12345, "name": "Wrong Type"},
+              {"item_id": "a1", "provider": "library", "name": "Valid Album", "media_type": "album"}
+            ]
+            """;
+
+        var elements = JsonSerializer.Deserialize(json, MusicAssistantJsonContext.Default.ListJsonElement);
+        var items = MusicAssistantService.ParseRecommendationItems(elements);
+
+        Assert.Equal(2, items.Count);
+        Assert.Equal("Valid Track", items[0].Name);
+        Assert.Equal(MediaType.Track, items[0].MediaType);
+        Assert.Equal("Valid Album", items[1].Name);
+        Assert.Equal(MediaType.Album, items[1].MediaType);
     }
 }

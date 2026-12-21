@@ -108,9 +108,50 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
     public Task SetRepeatAsync(string queueId, RepeatMode repeatMode) { LastRepeatMode = repeatMode; return Task.CompletedTask; }
     public Task SetPowerAsync(string playerId, bool powered) => Task.CompletedTask;
     public IReadOnlyList<Recommendation> RecommendationsToReturn { get; set; } = [];
-    public Task<IReadOnlyList<Recommendation>> GetRecommendationsAsync() => Task.FromResult(RecommendationsToReturn);
+    public int GetRecommendationsCallCount { get; private set; }
+    public Task<IReadOnlyList<Recommendation>> GetRecommendationsAsync()
+    {
+        GetRecommendationsCallCount++;
+        return Task.FromResult(RecommendationsToReturn);
+    }
+
+    public IReadOnlyList<Item> RecommendationItemsToReturn { get; set; } = [];
+    public Func<string, string, IReadOnlyList<Item>>? RecommendationItemsProvider { get; set; }
+    public List<(string Provider, string ItemId)> RecommendationItemCalls { get; } = [];
+    public Task<IReadOnlyList<Item>> GetRecommendationItemsAsync(string provider, string itemId, CancellationToken cancellationToken = default)
+    {
+        lock (_queryLock)
+        {
+            RecommendationItemCalls.Add((provider, itemId));
+        }
+
+        return Task.FromResult(RecommendationItemsProvider is not null
+            ? RecommendationItemsProvider(provider, itemId)
+            : RecommendationItemsToReturn);
+    }
+
     public IReadOnlyList<Item> RecentlyPlayedToReturn { get; set; } = [];
-    public Task<IReadOnlyList<Item>> GetRecentlyPlayedAsync(int limit = 20) => Task.FromResult<IReadOnlyList<Item>>(RecentlyPlayedToReturn.Take(limit).ToList());
+    public int GetRecentlyPlayedCallCount { get; private set; }
+    public Task<IReadOnlyList<Item>> GetRecentlyPlayedAsync(int limit = 20)
+    {
+        GetRecentlyPlayedCallCount++;
+        return Task.FromResult<IReadOnlyList<Item>>(RecentlyPlayedToReturn.Take(limit).ToList());
+    }
+
+    public IReadOnlyList<TopItemResult> TopItemsToReturn { get; set; } = [];
+    public Func<MediaType, string, int, IReadOnlyList<TopItemResult>>? TopItemsProvider { get; set; }
+    public List<(MediaType MediaType, string Period, int Limit)> TopItemCalls { get; } = [];
+    public Task<IReadOnlyList<TopItemResult>> GetTopItemsAsync(MediaType mediaType, string period = "month", int limit = 12, CancellationToken cancellationToken = default)
+    {
+        lock (_queryLock)
+        {
+            TopItemCalls.Add((mediaType, period, limit));
+        }
+
+        return Task.FromResult(TopItemsProvider is not null
+            ? TopItemsProvider(mediaType, period, limit)
+            : TopItemsToReturn);
+    }
     public Task<Search> SearchAsync(string query, int limit = 25, bool libraryOnly = false) => Task.FromResult(new Search());
     public sealed record RecordedLibraryQuery(
         int Limit,
