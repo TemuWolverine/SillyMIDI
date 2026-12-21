@@ -12,7 +12,8 @@
       <StackPanel Spacing="14">
         <TextBlock Classes="HeadlineMedium" Text="Search" />
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
-          <TextBox Grid.Column="0"
+          <TextBox x:Name="SearchInputBox"
+                   Grid.Column="0"
                    Classes="SearchPill"
                    Text="{Binding Query}"
                    PlaceholderText="Search artists, albums, tracks, playlists..." />
@@ -67,7 +68,7 @@
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:MediaCardViewModel">
-              <Button Classes="MediaCardButton" Width="156" Click="OnCardClick">
+              <Button Classes="MediaCardButton" Width="156" Click="OnCardClick" behaviors:MediaContextMenuBehavior.CardMenu="True">
                 <StackPanel Spacing="8" HorizontalAlignment="Center">
                   <controls:AsyncArtworkImage Width="132"
                                               Height="132"
@@ -95,7 +96,7 @@
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:MediaCardViewModel">
-              <Button Classes="MediaCardButton" Width="172" Click="OnCardClick">
+              <Button Classes="MediaCardButton" Width="172" Click="OnCardClick" behaviors:MediaContextMenuBehavior.CardMenu="True">
                 <StackPanel Spacing="8">
                   <controls:AsyncArtworkImage Width="152"
                                               Height="152"
@@ -119,8 +120,8 @@
         <ItemsControl ItemsSource="{Binding Tracks}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:TrackRowViewModel">
-              <Border Classes="TrackRow">
-                <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="12">
+              <Border Classes="TrackRow" behaviors:MediaContextMenuBehavior.TrackMenu="True">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
                   <controls:AsyncArtworkImage Grid.Column="0" Width="44" Height="44" DecodeWidth="96" ArtworkCornerRadius="10" ImageUrl="{Binding ImageUrl}" />
                   <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Classes="BodyLarge" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
@@ -135,6 +136,9 @@
                   </Button>
                   <Button Grid.Column="4" Classes="TransportIcon" Click="OnAddQueueClick" ToolTip.Tip="Add to queue" AutomationProperties.Name="Add to queue">
                     <PathIcon Data="{DynamicResource IconQueueAdd}" Width="18" Height="18" />
+                  </Button>
+                  <Button Grid.Column="5" Classes="TransportIcon" Click="OnMoreClick" ToolTip.Tip="More actions" AutomationProperties.Name="More track actions">
+                    <PathIcon Data="{DynamicResource IconMoreVert}" Width="18" Height="18" />
                   </Button>
                 </Grid>
               </Border>
@@ -152,7 +156,7 @@
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:MediaCardViewModel">
-              <Button Classes="MediaCardButton" Width="172" Click="OnCardClick">
+              <Button Classes="MediaCardButton" Width="172" Click="OnCardClick" behaviors:MediaContextMenuBehavior.CardMenu="True">
                 <StackPanel Spacing="8">
                   <controls:AsyncArtworkImage Width="152" Height="152" DecodeWidth="256" ArtworkCornerRadius="{Binding CornerRadius}" ImageUrl="{Binding ImageUrl}" />
                   <StackPanel Spacing="2">

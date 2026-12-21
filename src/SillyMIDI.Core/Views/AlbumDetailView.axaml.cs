@@ -34,4 +34,12 @@ public partial class AlbumDetailView : UserControl
             _ = vm.ToggleTrackFavoriteCommand.ExecuteAsync(row);
         }
     }
+
+    private void OnMoreClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: TrackRowViewModel row } button)
+        {
+            SillyMIDI.Behaviors.MediaContextMenuBehavior.ShowTrackMenu(button, row);
+        }
+    }
 }

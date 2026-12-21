@@ -42,4 +42,12 @@ public partial class PlaylistDetailView : UserControl
             vm.OpenTrackArtistCommand.Execute(row);
         }
     }
+
+    private void OnMoreClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: TrackRowViewModel row } button)
+        {
+            SillyMIDI.Behaviors.MediaContextMenuBehavior.ShowTrackMenu(button, row);
+        }
+    }
 }

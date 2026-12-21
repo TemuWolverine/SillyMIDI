@@ -81,7 +81,7 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:MediaCardViewModel">
-                  <Button Classes="MediaCardButton" Width="172" Click="OnAlbumClick">
+                  <Button Classes="MediaCardButton" Width="172" Click="OnAlbumClick" behaviors:MediaContextMenuBehavior.CardMenu="True">
                     <StackPanel Spacing="8">
                       <controls:AsyncArtworkImage Width="152" Height="152" DecodeWidth="256" ArtworkCornerRadius="16" ImageUrl="{Binding ImageUrl}" />
                       <StackPanel Spacing="2">
@@ -102,8 +102,8 @@
       </DataTemplate>
 
       <DataTemplate DataType="vm:TrackRowViewModel">
-        <Border Classes="TrackRow">
-          <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="12">
+        <Border Classes="TrackRow" behaviors:MediaContextMenuBehavior.TrackMenu="True">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
             <controls:AsyncArtworkImage Grid.Column="0" Width="40" Height="40" DecodeWidth="96" ArtworkCornerRadius="8" ImageUrl="{Binding ImageUrl}" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
               <TextBlock Classes="BodyLarge" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
@@ -115,6 +115,9 @@
             </Button>
             <Button Grid.Column="4" Classes="TransportIcon" Click="OnAddQueueClick" ToolTip.Tip="Add to queue" AutomationProperties.Name="Add to queue">
               <PathIcon Data="{DynamicResource IconQueueAdd}" Width="18" Height="18" />
+            </Button>
+            <Button Grid.Column="5" Classes="TransportIcon" Click="OnMoreClick" ToolTip.Tip="More actions" AutomationProperties.Name="More track actions">
+              <PathIcon Data="{DynamicResource IconMoreVert}" Width="18" Height="18" />
             </Button>
           </Grid>
         </Border>

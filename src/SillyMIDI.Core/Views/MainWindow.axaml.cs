@@ -1,8 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using SillyMIDI.Configuration;
+using SillyMIDI.ViewModels;
 
 namespace SillyMIDI.Views;
 
@@ -33,6 +37,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         ApplyPlatformWindowIcon();
         UpdateContentMargin();
+        AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
 
         if (_configService is not null)
         {
@@ -300,6 +305,104 @@ public partial class MainWindow : Window
         }
 
         return areas;
+    }
+
+    private void OnWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm || !vm.IsAuthenticated)
+        {
+            return;
+        }
+
+        var isTextInput = (e.Source as Visual)?.FindAncestorOfType<TextBox>(includeSelf: true) is not null;
+        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        var alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+
+        // Modified shortcuts (work even when focused inside text boxes, except Ctrl+Left/Right text selection).
+        if (alt && !ctrl && !shift)
+        {
+            switch (e.Key)
+            {
+                case Key.Left when vm.CanGoBack:
+                    vm.GoBackCommand.Execute(null);
+                    e.Handled = true;
+                    return;
+                case Key.Right when vm.CanGoForward:
+                    vm.GoForwardCommand.Execute(null);
+                    e.Handled = true;
+                    return;
+            }
+        }
+
+        if (ctrl && !alt && !shift)
+        {
+            switch (e.Key)
+            {
+                case Key.F:
+                    vm.OpenSearchCommand.Execute(null);
+                    e.Handled = true;
+                    return;
+                case Key.L:
+                    vm.ToggleNowPlayingLyricsCommand.Execute(null);
+                    e.Handled = true;
+                    return;
+                case Key.S:
+                    _ = vm.PlaybackBar.ToggleShuffleCommand.ExecuteAsync(null);
+                    e.Handled = true;
+                    return;
+                case Key.R:
+                    _ = vm.PlaybackBar.CycleRepeatCommand.ExecuteAsync(null);
+                    e.Handled = true;
+                    return;
+                case Key.Left when !isTextInput:
+                    _ = vm.PlaybackBar.PreviousCommand.ExecuteAsync(null);
+                    e.Handled = true;
+                    return;
+                case Key.Right when !isTextInput:
+                    _ = vm.PlaybackBar.NextCommand.ExecuteAsync(null);
+                    e.Handled = true;
+                    return;
+            }
+        }
+
+        if (isTextInput || ctrl || alt || shift)
+        {
+            return;
+        }
+
+        // Single-key shortcuts (ignored when typing in a TextBox).
+        var isInteractiveControl = (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is not null
+                                   || (e.Source as Visual)?.FindAncestorOfType<Slider>(includeSelf: true) is not null
+                                   || (e.Source as Visual)?.FindAncestorOfType<ComboBox>(includeSelf: true) is not null;
+
+        switch (e.Key)
+        {
+            case Key.Space when !isInteractiveControl:
+                _ = vm.PlaybackBar.PlayPauseCommand.ExecuteAsync(null);
+                e.Handled = true;
+                break;
+            case Key.M:
+                _ = vm.PlaybackBar.ToggleMuteCommand.ExecuteAsync(null);
+                e.Handled = true;
+                break;
+            case Key.Up when !isInteractiveControl:
+                vm.AdjustVolume(5);
+                e.Handled = true;
+                break;
+            case Key.Down when !isInteractiveControl:
+                vm.AdjustVolume(-5);
+                e.Handled = true;
+                break;
+            case Key.Left when !isInteractiveControl:
+                _ = vm.PlaybackBar.SkipBack10Async();
+                e.Handled = true;
+                break;
+            case Key.Right when !isInteractiveControl:
+                _ = vm.PlaybackBar.SkipForward10Async();
+                e.Handled = true;
+                break;
+        }
     }
 
     private void ApplyPlatformWindowIcon()

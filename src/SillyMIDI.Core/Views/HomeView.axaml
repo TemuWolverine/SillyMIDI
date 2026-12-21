@@ -9,7 +9,7 @@
              x:DataType="vm:HomeViewModel">
   <UserControl.Resources>
     <DataTemplate x:Key="HomeMediaCardTemplate" x:DataType="vm:MediaCardViewModel">
-      <Button Classes="MediaCardButton" Width="172" Click="OnCardClick">
+      <Button Classes="MediaCardButton" Width="172" Click="OnCardClick" behaviors:MediaContextMenuBehavior.CardMenu="True">
         <StackPanel Spacing="10">
           <controls:AsyncArtworkImage Width="152"
                                       Height="152"

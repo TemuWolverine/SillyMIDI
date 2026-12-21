@@ -35,8 +35,8 @@
         </ListBox.ItemsPanel>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:TrackRowViewModel">
-            <Border Classes="TrackRow">
-              <Grid ColumnDefinitions="Auto,1.4*,*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+            <Border Classes="TrackRow" behaviors:MediaContextMenuBehavior.TrackMenu="True">
+              <Grid ColumnDefinitions="Auto,1.4*,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12">
                 <controls:AsyncArtworkImage Grid.Column="0" Width="42" Height="42" DecodeWidth="96" ArtworkCornerRadius="10" ImageUrl="{Binding ImageUrl}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                   <TextBlock Classes="BodyLarge" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
@@ -63,6 +63,9 @@
                 </Button>
                 <Button Grid.Column="6" Classes="TransportIcon" Click="OnAddQueueClick" ToolTip.Tip="Add to queue" AutomationProperties.Name="Add to queue">
                   <PathIcon Data="{DynamicResource IconQueueAdd}" Width="18" Height="18" />
+                </Button>
+                <Button Grid.Column="7" Classes="TransportIcon" Click="OnMoreClick" ToolTip.Tip="More actions" AutomationProperties.Name="More track actions">
+                  <PathIcon Data="{DynamicResource IconMoreVert}" Width="18" Height="18" />
                 </Button>
               </Grid>
             </Border>

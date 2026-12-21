@@ -253,7 +253,8 @@
                           Margin="0,1"
                           HorizontalAlignment="Stretch"
                           HorizontalContentAlignment="Stretch"
-                          Click="OnQueueItemClick">
+                          Click="OnQueueItemClick"
+                          behaviors:MediaContextMenuBehavior.QueueItemMenu="True">
                     <Border Classes="QueueTrackRow"
                             Classes.Current="{Binding IsCurrent}"
                             Classes.Played="{Binding IsPlayed}">

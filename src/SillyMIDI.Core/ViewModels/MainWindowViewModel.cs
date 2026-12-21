@@ -107,6 +107,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public SettingsViewModel Settings { get; }
     public NowPlayingViewModel NowPlaying { get; }
     public IArtworkColorService ArtworkColors { get; }
+    public INavigationService Navigation => _navigation;
+
+    public event Action? SearchFocusRequested;
 
     [ObservableProperty]
     private bool _isInitializing = true;
@@ -316,6 +319,53 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void GoForward() => _navigation.GoForward();
+
+    [RelayCommand]
+    private void OpenSearch()
+    {
+        if (!IsAuthenticated)
+        {
+            return;
+        }
+
+        NavigateToIndex(1);
+        SearchFocusRequested?.Invoke();
+    }
+
+    [RelayCommand]
+    private void ToggleNowPlayingLyrics()
+    {
+        if (!IsAuthenticated)
+        {
+            return;
+        }
+
+        if (ReferenceEquals(_navigation.CurrentPage, NowPlaying) && NowPlaying.ShowLyrics)
+        {
+            if (_navigation.CanGoBack)
+            {
+                _navigation.GoBack();
+            }
+            else
+            {
+                NowPlaying.ShowLyrics = false;
+            }
+            return;
+        }
+
+        NowPlaying.ShowLyrics = true;
+        OnNowPlayingRequested();
+    }
+
+    public void AdjustVolume(double delta)
+    {
+        if (!IsAuthenticated || !PlaybackBar.HasSelectedPlayer)
+        {
+            return;
+        }
+
+        PlaybackBar.VolumeLevel = Math.Clamp(PlaybackBar.VolumeLevel + delta, 0, 100);
+    }
 
     [RelayCommand]
     private void OpenLikedTracks()
