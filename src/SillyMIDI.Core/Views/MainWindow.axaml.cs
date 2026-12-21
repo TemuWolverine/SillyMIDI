@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using SillyMIDI.Configuration;
 
@@ -30,6 +31,7 @@ public partial class MainWindow : Window
         _configService = configService;
 
         InitializeComponent();
+        ApplyPlatformWindowIcon();
         UpdateContentMargin();
 
         if (_configService is not null)
@@ -298,6 +300,17 @@ public partial class MainWindow : Window
         }
 
         return areas;
+    }
+
+    private void ApplyPlatformWindowIcon()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var iconStream = AssetLoader.Open(new Uri("avares://SillyMIDI.Core/Assets/logo.ico"));
+        Icon = new WindowIcon(iconStream);
     }
 
     private void UpdateContentMargin()

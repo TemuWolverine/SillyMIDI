@@ -6,7 +6,7 @@
         x:Class="SillyMIDI.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="{Binding WindowTitle, FallbackValue=SillyMIDI}"
-        Icon="avares://SillyMIDI.Core/Assets/logo.png"
+        Icon="avares://SillyMIDI.Core/Assets/logo-256.png"
         Width="1256"
         Height="820"
         MinWidth="900"

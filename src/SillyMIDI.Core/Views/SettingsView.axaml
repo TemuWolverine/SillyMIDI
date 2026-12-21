@@ -145,7 +145,7 @@
             <StackPanel Spacing="12">
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
                 <Image Grid.Column="0"
-                       Source="avares://SillyMIDI.Core/Assets/logo.png"
+                       Source="avares://SillyMIDI.Core/Assets/logo-128.png"
                        Width="40"
                        Height="40"
                        VerticalAlignment="Center"

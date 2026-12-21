@@ -47,7 +47,7 @@
     <!-- Startup connecting splash -->
     <Grid IsVisible="{Binding IsInitializing}" Background="{DynamicResource Background}">
       <StackPanel Spacing="14" HorizontalAlignment="Center" VerticalAlignment="Center">
-        <Image Source="avares://SillyMIDI.Core/Assets/logo.png"
+        <Image Source="avares://SillyMIDI.Core/Assets/logo-256.png"
                Width="64"
                Height="64"
                HorizontalAlignment="Center"
@@ -79,7 +79,7 @@
           <DockPanel LastChildFill="True">
             <!-- Brand Logo -->
             <Image DockPanel.Dock="Top"
-                   Source="avares://SillyMIDI.Core/Assets/logo.png"
+                   Source="avares://SillyMIDI.Core/Assets/logo-128.png"
                    Width="32"
                    Height="32"
                    Margin="0,6,0,10"
