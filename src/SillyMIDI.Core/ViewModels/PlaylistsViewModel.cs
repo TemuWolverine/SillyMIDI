@@ -16,10 +16,10 @@ public sealed partial class PlaylistsViewModel : LibraryPageViewModelBase
     public BulkObservableCollection<MediaCardViewModel> Playlists { get; } = [];
 
     [ObservableProperty]
-    private string _newPlaylistName = string.Empty;
+    public partial string NewPlaylistName { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private bool _isCreatingPlaylist;
+    public partial bool IsCreatingPlaylist { get; set; }
 
     [RelayCommand]
     private async Task CreatePlaylistAsync()

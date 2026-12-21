@@ -69,22 +69,4 @@ public sealed partial class HistoryViewModel : PageViewModelBase
         await _nav.ToggleFavoriteAsync(row.Item);
         row.IsFavorite = row.Item.Favorite ?? false;
     }
-
-    [RelayCommand]
-    private void OpenTrackArtist(TrackRowViewModel? row)
-    {
-        if (row?.PrimaryArtist is { } artist && row.CanOpenArtist)
-        {
-            _nav.OpenArtist(artist);
-        }
-    }
-
-    [RelayCommand]
-    private void OpenTrackAlbum(TrackRowViewModel? row)
-    {
-        if (row?.AlbumItem is { } album && row.CanOpenAlbum)
-        {
-            _nav.OpenAlbum(album);
-        }
-    }
 }

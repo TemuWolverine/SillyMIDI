@@ -66,43 +66,43 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
     public event Action<int>? ActiveLyricIndexChanged;
 
     [ObservableProperty]
-    private string _trackTitle = "Nothing playing";
+    public partial string TrackTitle { get; set; } = "Nothing playing";
 
     [ObservableProperty]
-    private string _artistName = string.Empty;
+    public partial string ArtistName { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string _albumName = string.Empty;
+    public partial string AlbumName { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string _yearText = string.Empty;
+    public partial string YearText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string _albumAndYearText = string.Empty;
+    public partial string AlbumAndYearText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string? _largeArtworkUrl;
+    public partial string? LargeArtworkUrl { get; set; }
 
     [ObservableProperty]
-    private bool _hasCurrentTrack;
+    public partial bool HasCurrentTrack { get; set; }
 
     [ObservableProperty]
-    private bool _hasArtist;
+    public partial bool HasArtist { get; set; }
 
     [ObservableProperty]
-    private bool _hasAlbumOrYear;
+    public partial bool HasAlbumOrYear { get; set; }
 
     [ObservableProperty]
-    private bool _hasGenres;
+    public partial bool HasGenres { get; set; }
 
     [ObservableProperty]
-    private bool _hasQualityTags;
+    public partial bool HasQualityTags { get; set; }
 
     [ObservableProperty]
-    private bool _canOpenArtist;
+    public partial bool CanOpenArtist { get; set; }
 
     [ObservableProperty]
-    private bool _canOpenAlbum;
+    public partial bool CanOpenAlbum { get; set; }
 
     public enum NowPlayingTab
     {
@@ -112,7 +112,7 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
     }
 
     [ObservableProperty]
-    private NowPlayingTab _selectedTab = NowPlayingTab.Queue;
+    public partial NowPlayingTab SelectedTab { get; set; } = NowPlayingTab.Queue;
 
     public bool ShowQueue => SelectedTab == NowPlayingTab.Queue;
     public bool ShowPlayed => SelectedTab == NowPlayingTab.Played;
@@ -124,46 +124,46 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
     }
 
     [ObservableProperty]
-    private bool _isLoadingQueue;
+    public partial bool IsLoadingQueue { get; set; }
 
     [ObservableProperty]
-    private bool _hasQueueItems;
+    public partial bool HasQueueItems { get; set; }
 
     [ObservableProperty]
-    private bool _hasActiveQueueItems;
+    public partial bool HasActiveQueueItems { get; set; }
 
     [ObservableProperty]
-    private bool _hasPlayedItems;
+    public partial bool HasPlayedItems { get; set; }
 
     [ObservableProperty]
-    private string _queueSummaryText = string.Empty;
+    public partial string QueueSummaryText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string _playedSummaryText = string.Empty;
+    public partial string PlayedSummaryText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string _saveQueuePlaylistName = string.Empty;
+    public partial string SaveQueuePlaylistName { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private bool _isLoadingLyrics;
+    public partial bool IsLoadingLyrics { get; set; }
 
     [ObservableProperty]
-    private bool _hasLyrics;
+    public partial bool HasLyrics { get; set; }
 
     [ObservableProperty]
-    private bool _isSyncedLyrics;
+    public partial bool IsSyncedLyrics { get; set; }
 
     [ObservableProperty]
-    private string _lyricsBadgeText = string.Empty;
+    public partial string LyricsBadgeText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string _lyricsStatusMessage = "Select a playing track to view lyrics.";
+    public partial string LyricsStatusMessage { get; set; } = "Select a playing track to view lyrics.";
 
     [ObservableProperty]
-    private int _activeLyricIndex = -1;
+    public partial int ActiveLyricIndex { get; set; } = -1;
 
     [ObservableProperty]
-    private double _lyricsOffsetSeconds;
+    public partial double LyricsOffsetSeconds { get; set; }
 
     public string LyricsOffsetText => LyricsOffsetSeconds == 0 ? "0.0s" : $"{LyricsOffsetSeconds:+0.0;-0.0}s";
 

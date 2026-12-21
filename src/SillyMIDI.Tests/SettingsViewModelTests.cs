@@ -105,10 +105,11 @@ public sealed class SettingsViewModelTests : IDisposable
         var (configService, logSettings, launcher) = CreateDependencies();
         using var _ = configService;
         var themeService = new ThemeService();
-        var vm = new SettingsViewModel(updates, configService, themeService, logSettings, launcher);
-
-        vm.LoggingEnabled = true;
-        vm.FileLogLevel = LogLevel.Debug;
+        var vm = new SettingsViewModel(updates, configService, themeService, logSettings, launcher)
+        {
+            LoggingEnabled = true,
+            FileLogLevel = LogLevel.Debug
+        };
 
         Assert.True(logSettings.IsEnabled);
         Assert.Equal(LogLevel.Debug, logSettings.MinimumLevel);

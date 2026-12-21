@@ -409,7 +409,7 @@
       </StackPanel>
 
       <!-- Desktop Section -->
-      <StackPanel Spacing="10">
+      <StackPanel Spacing="10" IsVisible="{Binding IsDesktopPlatform}">
         <TextBlock Classes="LabelLarge"
                    Text="Desktop"
                    Foreground="{DynamicResource Primary}"
@@ -504,7 +504,7 @@
       </StackPanel>
 
       <!-- Keyboard Shortcuts Section -->
-      <StackPanel Spacing="10">
+      <StackPanel Spacing="10" IsVisible="{Binding IsDesktopPlatform}">
         <TextBlock Classes="LabelLarge"
                    Text="Keyboard shortcuts"
                    Foreground="{DynamicResource Primary}"

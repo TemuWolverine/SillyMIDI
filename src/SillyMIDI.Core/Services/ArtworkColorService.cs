@@ -40,22 +40,22 @@ public sealed partial class ArtworkColorService : ObservableObject, IArtworkColo
     }
 
     [ObservableProperty]
-    private ArtworkColorSet _colorSetA = ArtworkColorSet.Empty;
+    public partial ArtworkColorSet ColorSetA { get; set; } = ArtworkColorSet.Empty;
 
     [ObservableProperty]
-    private ArtworkColorSet _colorSetB = ArtworkColorSet.Empty;
+    public partial ArtworkColorSet ColorSetB { get; set; } = ArtworkColorSet.Empty;
 
     [ObservableProperty]
-    private Color _accentColor = Colors.White;
+    public partial Color AccentColor { get; set; } = Colors.White;
 
     [ObservableProperty]
-    private IBrush _accentBrush = new SolidColorBrush(Colors.White);
+    public partial IBrush AccentBrush { get; set; } = new SolidColorBrush(Colors.White);
 
     [ObservableProperty]
-    private ArtworkColorSlot _activeSlot = ArtworkColorSlot.A;
+    public partial ArtworkColorSlot ActiveSlot { get; set; } = ArtworkColorSlot.A;
 
     [ObservableProperty]
-    private bool _hasColors;
+    public partial bool HasColors { get; set; }
 
     public bool IsSlotAActive => HasColors && ActiveSlot == ArtworkColorSlot.A;
     public bool IsSlotBActive => HasColors && ActiveSlot == ArtworkColorSlot.B;

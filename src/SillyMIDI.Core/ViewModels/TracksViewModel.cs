@@ -9,50 +9,11 @@ public sealed partial class TracksViewModel : LibraryPageViewModelBase
     public TracksViewModel(IMusicAssistantService service, INavigationService nav)
         : base(service, nav, "Tracks")
     {
+        Selection = new TrackSelectionState(nav);
     }
 
     public BulkObservableCollection<TrackRowViewModel> Tracks { get; } = [];
-    public BulkObservableCollection<TrackRowViewModel> SelectedTracks { get; } = [];
-
-    public bool HasSelectedTracks => SelectedTracks.Count > 0;
-    public string SelectedTracksSummary => SelectedTracks.Count == 1 ? "1 track selected" : $"{SelectedTracks.Count} tracks selected";
-
-    public void UpdateSelectedTracks(IEnumerable<TrackRowViewModel> selected)
-    {
-        SelectedTracks.ReplaceAll(selected.ToList());
-        OnPropertyChanged(nameof(HasSelectedTracks));
-        OnPropertyChanged(nameof(SelectedTracksSummary));
-    }
-
-    [RelayCommand]
-    private void ClearSelection()
-    {
-        SelectedTracks.Clear();
-        OnPropertyChanged(nameof(HasSelectedTracks));
-        OnPropertyChanged(nameof(SelectedTracksSummary));
-    }
-
-    [RelayCommand]
-    private async Task QueueSelectedNextAsync()
-    {
-        var items = SelectedTracks.ToList();
-        for (var i = items.Count - 1; i >= 0; i--)
-        {
-            await Navigation.PlayItemAsync(items[i].Item, PlayMode.Next);
-        }
-        ClearSelection();
-    }
-
-    [RelayCommand]
-    private async Task AddSelectedToQueueAsync()
-    {
-        var items = SelectedTracks.ToList();
-        foreach (var row in items)
-        {
-            await Navigation.PlayItemAsync(row.Item, PlayMode.Add);
-        }
-        ClearSelection();
-    }
+    public TrackSelectionState Selection { get; }
 
     protected override MediaType FilterMediaType => MediaType.Track;
 
@@ -171,23 +132,5 @@ public sealed partial class TracksViewModel : LibraryPageViewModelBase
         if (row is null) return;
         await Navigation.ToggleFavoriteAsync(row.Item);
         row.IsFavorite = row.Item.Favorite ?? false;
-    }
-
-    [RelayCommand]
-    private void OpenTrackArtist(TrackRowViewModel? row)
-    {
-        if (row?.PrimaryArtist is { } artist && row.CanOpenArtist)
-        {
-            Navigation.OpenArtist(artist);
-        }
-    }
-
-    [RelayCommand]
-    private void OpenTrackAlbum(TrackRowViewModel? row)
-    {
-        if (row?.AlbumItem is { } album && row.CanOpenAlbum)
-        {
-            Navigation.OpenAlbum(album);
-        }
     }
 }

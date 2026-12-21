@@ -10,7 +10,7 @@ namespace SillyMIDI.Windows.Platform;
 /// Full WinRT SystemMediaTransportControls (SMTC) flyout requires a Windows SDK TFM
 /// (e.g., net11.0-windows10.0.19041.0) with CsWinRT projections.
 /// </summary>
-public sealed class WindowsSystemMediaIntegration : ISystemMediaIntegration
+public sealed partial class WindowsSystemMediaIntegration : ISystemMediaIntegration
 {
     private const int WmHotkey = 0x0312;
     private const int WmQuit = 0x0012;
@@ -150,21 +150,21 @@ public sealed class WindowsSystemMediaIntegration : ISystemMediaIntegration
         public int PtY;
     }
 
-    [DllImport("user32.dll", SetLastError = true)]
+    [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool RegisterHotKey(nint hWnd, int id, uint fsModifiers, uint vk);
+    private static partial bool RegisterHotKey(nint hWnd, int id, uint fsModifiers, uint vk);
 
-    [DllImport("user32.dll", SetLastError = true)]
+    [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool UnregisterHotKey(nint hWnd, int id);
+    private static partial bool UnregisterHotKey(nint hWnd, int id);
 
-    [DllImport("user32.dll")]
-    private static extern int GetMessageW(out Msg lpMsg, nint hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
+    [LibraryImport("user32.dll")]
+    private static partial int GetMessageW(out Msg lpMsg, nint hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
 
-    [DllImport("user32.dll", SetLastError = true)]
+    [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool PostThreadMessageW(uint idThread, uint msg, nint wParam, nint lParam);
+    private static partial bool PostThreadMessageW(uint idThread, uint msg, nint wParam, nint lParam);
 
-    [DllImport("kernel32.dll")]
-    private static extern uint GetCurrentThreadId();
+    [LibraryImport("kernel32.dll")]
+    private static partial uint GetCurrentThreadId();
 }

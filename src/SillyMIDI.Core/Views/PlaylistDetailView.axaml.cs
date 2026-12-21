@@ -37,9 +37,9 @@ public partial class PlaylistDetailView : UserControl
 
     private void OnTrackArtistClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is PlaylistDetailViewModel vm && sender is Button { DataContext: TrackRowViewModel row })
+        if (sender is Control control)
         {
-            vm.OpenTrackArtistCommand.Execute(row);
+            SillyMIDI.Behaviors.TrackRowActions.OpenArtist(control);
         }
     }
 
@@ -56,17 +56,13 @@ public partial class PlaylistDetailView : UserControl
         if (DataContext is PlaylistDetailViewModel vm && sender is ListBox listBox)
         {
             var selected = listBox.SelectedItems?.OfType<TrackRowViewModel>() ?? [];
-            vm.UpdateSelectedTracks(selected);
+            vm.Selection.UpdateSelected(selected);
         }
     }
 
-    private void OnClearSelectionClick(object? sender, RoutedEventArgs e)
+    private void OnClearSelectionRequested()
     {
         TracksListBox?.SelectedItems?.Clear();
-        if (DataContext is PlaylistDetailViewModel vm)
-        {
-            vm.ClearSelectionCommand.Execute(null);
-        }
     }
 
     private void OnSavePlaylistDetailsClick(object? sender, RoutedEventArgs e)
@@ -89,15 +85,6 @@ public partial class PlaylistDetailView : UserControl
         if (DataContext is PlaylistDetailViewModel vm)
         {
             _ = vm.DeletePlaylistCommand.ExecuteAsync(null);
-        }
-    }
-
-    private void OnAddSelectedToPlaylistClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is PlaylistDetailViewModel vm && sender is Control anchor && vm.SelectedTracks.Count > 0)
-        {
-            var items = vm.SelectedTracks.Select(r => r.Item).ToList();
-            SillyMIDI.Behaviors.PlaylistPickerHelper.OpenAddToPlaylistFlyout(anchor, items);
         }
     }
 }

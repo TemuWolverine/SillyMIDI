@@ -37,17 +37,17 @@ public partial class HistoryView : UserControl
 
     private void OnTrackArtistClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is HistoryViewModel vm && sender is Button { DataContext: TrackRowViewModel row })
+        if (sender is Control control)
         {
-            vm.OpenTrackArtistCommand.Execute(row);
+            SillyMIDI.Behaviors.TrackRowActions.OpenArtist(control);
         }
     }
 
     private void OnTrackAlbumClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is HistoryViewModel vm && sender is Button { DataContext: TrackRowViewModel row })
+        if (sender is Control control)
         {
-            vm.OpenTrackAlbumCommand.Execute(row);
+            SillyMIDI.Behaviors.TrackRowActions.OpenAlbum(control);
         }
     }
 

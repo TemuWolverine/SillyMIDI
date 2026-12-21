@@ -39,6 +39,7 @@ public partial class MainWindow : Window
         ApplyPlatformWindowIcon();
         UpdateContentMargin();
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, OnWindowPointerPressed, RoutingStrategies.Tunnel);
 
         if (_configService is not null)
         {
@@ -317,6 +318,27 @@ public partial class MainWindow : Window
         }
 
         return areas;
+    }
+
+    private void OnWindowPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm || !vm.IsAuthenticated)
+        {
+            return;
+        }
+
+        var kind = e.GetCurrentPoint(this).Properties.PointerUpdateKind;
+        switch (kind)
+        {
+            case PointerUpdateKind.XButton1Pressed when vm.CanGoBack:
+                vm.GoBackCommand.Execute(null);
+                e.Handled = true;
+                break;
+            case PointerUpdateKind.XButton2Pressed when vm.CanGoForward:
+                vm.GoForwardCommand.Execute(null);
+                e.Handled = true;
+                break;
+        }
     }
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)

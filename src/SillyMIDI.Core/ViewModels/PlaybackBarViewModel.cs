@@ -74,7 +74,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         _configService = configService;
         _logger = logger ?? NullLogger<PlaybackBarViewModel>.Instance;
         _lastDynamicColorEnabled = configService.Current.DynamicColorEnabled;
-        _showRemainingTime = configService.Current.ShowRemainingTime;
+        ShowRemainingTime = configService.Current.ShowRemainingTime;
 
         _service.PlayerUpdated += OnPlayerUpdated;
         _service.PlayerRemoved += OnPlayerRemoved;
@@ -104,107 +104,107 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     public BulkObservableCollection<PlayerItemViewModel> Players { get; } = [];
 
     [ObservableProperty]
-    private PlayerItemViewModel? _selectedPlayer;
+    public partial PlayerItemViewModel? SelectedPlayer { get; set; }
 
     [ObservableProperty]
-    private PlayerQueue? _activeQueue;
+    public partial PlayerQueue? ActiveQueue { get; set; }
 
     [ObservableProperty]
-    private string _trackTitle = "Nothing playing";
+    public partial string TrackTitle { get; set; } = "Nothing playing";
 
     [ObservableProperty]
-    private string _trackSubtitle = "Select a player to control playback";
+    public partial string TrackSubtitle { get; set; } = "Select a player to control playback";
 
     [ObservableProperty]
-    private string? _currentTrackName;
+    public partial string? CurrentTrackName { get; set; }
 
     [ObservableProperty]
-    private string? _currentArtistName;
+    public partial string? CurrentArtistName { get; set; }
 
     [ObservableProperty]
-    private string? _artworkUrl;
+    public partial string? ArtworkUrl { get; set; }
 
     [ObservableProperty]
-    private bool _isPlaying;
+    public partial bool IsPlaying { get; set; }
 
     [ObservableProperty]
-    private bool _isMuted;
+    public partial bool IsMuted { get; set; }
 
     [ObservableProperty]
-    private bool _shuffleEnabled;
+    public partial bool ShuffleEnabled { get; set; }
 
     [ObservableProperty]
-    private RepeatMode _repeatMode = RepeatMode.Off;
+    public partial RepeatMode RepeatMode { get; set; } = RepeatMode.Off;
 
     [ObservableProperty]
-    private bool _crossfadeEnabled;
+    public partial bool CrossfadeEnabled { get; set; }
 
     [ObservableProperty]
-    private bool _crossfadeAvailable;
+    public partial bool CrossfadeAvailable { get; set; }
 
     [ObservableProperty]
-    private bool _autoplayEnabled;
+    public partial bool AutoplayEnabled { get; set; }
 
     [ObservableProperty]
-    private double _playbackSpeed = 1.0;
+    public partial double PlaybackSpeed { get; set; } = 1.0;
 
     [ObservableProperty]
-    private bool _isSleepTimerActive;
+    public partial bool IsSleepTimerActive { get; set; }
 
     [ObservableProperty]
-    private string _sleepTimerText = string.Empty;
+    public partial string SleepTimerText { get; set; } = string.Empty;
 
     public string PlaybackSpeedText => $"{PlaybackSpeed:0.##}×";
 
     partial void OnPlaybackSpeedChanged(double value) => OnPropertyChanged(nameof(PlaybackSpeedText));
 
     [ObservableProperty]
-    private double _volumeLevel = 50;
+    public partial double VolumeLevel { get; set; } = 50;
 
     [ObservableProperty]
-    private double _durationSeconds;
+    public partial double DurationSeconds { get; set; }
 
     [ObservableProperty]
-    private double _elapsedSeconds;
+    public partial double ElapsedSeconds { get; set; }
 
     [ObservableProperty]
-    private double _progressPercent;
+    public partial double ProgressPercent { get; set; }
 
     [ObservableProperty]
-    private IReadOnlyList<double>? _waveformPeaks;
+    public partial IReadOnlyList<double>? WaveformPeaks { get; set; }
 
     [ObservableProperty]
-    private string _elapsedText = "0:00";
+    public partial string ElapsedText { get; set; } = "0:00";
 
     [ObservableProperty]
-    private string _durationText = "0:00";
+    public partial string DurationText { get; set; } = "0:00";
 
     [ObservableProperty]
-    private bool _showRemainingTime;
+    public partial bool ShowRemainingTime { get; set; }
 
     [ObservableProperty]
-    private string _durationDisplayText = "0:00";
+    public partial string DurationDisplayText { get; set; } = "0:00";
 
     [ObservableProperty]
-    private bool _isCurrentTrackFavorite;
+    public partial bool IsCurrentTrackFavorite { get; set; }
 
     [ObservableProperty]
-    private bool _canToggleCurrentFavorite;
+    public partial bool CanToggleCurrentFavorite { get; set; }
 
     [ObservableProperty]
-    private string _selectedPlayerLabel = "No player";
+    public partial string SelectedPlayerLabel { get; set; } = "No player";
 
     [ObservableProperty]
-    private bool _hasSelectedPlayer;
+    public partial bool HasSelectedPlayer { get; set; }
 
     [ObservableProperty]
-    private bool _isGroupActive;
+    public partial bool IsGroupActive { get; set; }
 
     [ObservableProperty]
-    private int _activeGroupMemberCount;
+    public partial int ActiveGroupMemberCount { get; set; }
 
     [ObservableProperty]
-    private string? _statusError;
+    public partial string? StatusError { get; set; }
 
     public bool HasStatusError => !string.IsNullOrWhiteSpace(StatusError);
 

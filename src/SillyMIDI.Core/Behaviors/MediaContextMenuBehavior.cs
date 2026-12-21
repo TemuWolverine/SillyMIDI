@@ -1,6 +1,9 @@
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
 using SillyMIDI.MusicAssistant.Models;
 using SillyMIDI.MusicAssistant.Models.Enums;
 using SillyMIDI.Services;
@@ -44,13 +47,13 @@ public static class MediaContextMenuBehavior
         ArgumentNullException.ThrowIfNull(anchor);
         ArgumentNullException.ThrowIfNull(row);
 
-        var nav = ResolveNavigationService(anchor);
-        if (nav is null)
+        var shell = ResolveShell(anchor);
+        if (shell is null)
         {
             return;
         }
 
-        var menu = BuildTrackMenu(row, nav, anchor);
+        var menu = BuildTrackMenu(row, shell.Navigation, anchor, shell);
         anchor.ContextMenu = menu;
         menu.Open(anchor);
     }
@@ -60,21 +63,23 @@ public static class MediaContextMenuBehavior
         ArgumentNullException.ThrowIfNull(anchor);
         ArgumentNullException.ThrowIfNull(card);
 
-        var nav = ResolveNavigationService(anchor);
-        if (nav is null)
+        var shell = ResolveShell(anchor);
+        if (shell is null)
         {
             return;
         }
 
-        var menu = BuildCardMenu(card, nav, anchor);
+        var menu = BuildCardMenu(card, shell.Navigation, anchor, shell);
         anchor.ContextMenu = menu;
         menu.Open(anchor);
     }
 
-    public static ContextMenu BuildTrackMenu(TrackRowViewModel row, INavigationService nav, Visual? anchor)
+    public static ContextMenu BuildTrackMenu(TrackRowViewModel row, INavigationService nav, Visual? anchor, MainWindowViewModel? shell = null)
     {
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(nav);
+
+        shell ??= anchor is not null ? ResolveShell(anchor) : null;
 
         var items = new List<object>
         {
@@ -95,14 +100,14 @@ public static class MediaContextMenuBehavior
                 PlaylistPickerHelper.OpenAddToPlaylistFlyout(trackAnchor, [row.Item])));
         }
 
-        if (anchor is not null && ResolveMusicAssistantService(anchor) is { } service)
+        if (shell is not null && anchor is not null)
         {
             var isInLibrary = string.Equals(row.Item.Provider, "library", StringComparison.OrdinalIgnoreCase);
             items.Add(CreateMenuItem(isInLibrary ? "Remove from library" : "Add to library", () =>
-                _ = ToggleLibraryMembershipAsync(row.Item, isInLibrary, service, anchor)));
+                _ = ToggleLibraryMembershipAsync(row.Item, isInLibrary, shell.MusicAssistantService, shell)));
         }
 
-        if (anchor is not null && ResolveCurrentPlaylistViewModel(anchor) is { IsEditable: true } playlistVm)
+        if (shell?.CurrentPage is PlaylistDetailViewModel { IsEditable: true } playlistVm)
         {
             items.Add(new Separator());
             items.Add(CreateMenuItem("Move up in playlist", () => _ = playlistVm.MoveTrackUpCommand.ExecuteAsync(row)));
@@ -127,11 +132,12 @@ public static class MediaContextMenuBehavior
         return new ContextMenu { ItemsSource = items };
     }
 
-    public static ContextMenu BuildCardMenu(MediaCardViewModel card, INavigationService nav, Visual? anchor)
+    public static ContextMenu BuildCardMenu(MediaCardViewModel card, INavigationService nav, Visual? anchor, MainWindowViewModel? shell = null)
     {
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(nav);
 
+        shell ??= anchor is not null ? ResolveShell(anchor) : null;
         var item = card.Item;
         var isFav = item.Favorite ?? false;
 
@@ -149,11 +155,11 @@ public static class MediaContextMenuBehavior
             })
         };
 
-        if (anchor is not null && ResolveMusicAssistantService(anchor) is { } cardService)
+        if (shell is not null)
         {
             var isInLibrary = string.Equals(item.Provider, "library", StringComparison.OrdinalIgnoreCase);
             items.Add(CreateMenuItem(isInLibrary ? "Remove from library" : "Add to library", () =>
-                _ = ToggleLibraryMembershipAsync(item, isInLibrary, cardService, anchor)));
+                _ = ToggleLibraryMembershipAsync(item, isInLibrary, shell.MusicAssistantService, shell)));
         }
 
         items.Add(new Separator());
@@ -242,47 +248,10 @@ public static class MediaContextMenuBehavior
         return mi;
     }
 
-    private static INavigationService? ResolveNavigationService(Visual visual)
-    {
-        if (TopLevel.GetTopLevel(visual)?.DataContext is MainWindowViewModel mainVm)
-        {
-            return mainVm.Navigation;
-        }
+    private static MainWindowViewModel? ResolveShell(Visual visual)
+        => TopLevel.GetTopLevel(visual)?.DataContext as MainWindowViewModel;
 
-        return null;
-    }
-
-    private static NowPlayingViewModel? ResolveNowPlayingViewModel(Visual visual)
-    {
-        if (TopLevel.GetTopLevel(visual)?.DataContext is MainWindowViewModel mainVm)
-        {
-            return mainVm.NowPlaying;
-        }
-
-        return null;
-    }
-
-    private static IMusicAssistantService? ResolveMusicAssistantService(Visual visual)
-    {
-        if (TopLevel.GetTopLevel(visual)?.DataContext is MainWindowViewModel mainVm)
-        {
-            return mainVm.MusicAssistantService;
-        }
-
-        return null;
-    }
-
-    private static PlaylistDetailViewModel? ResolveCurrentPlaylistViewModel(Visual visual)
-    {
-        if (TopLevel.GetTopLevel(visual)?.DataContext is MainWindowViewModel mainVm)
-        {
-            return mainVm.CurrentPage as PlaylistDetailViewModel;
-        }
-
-        return null;
-    }
-
-    private static async Task ToggleLibraryMembershipAsync(MediaItemBase item, bool isInLibrary, IMusicAssistantService service, Visual visual)
+    private static async Task ToggleLibraryMembershipAsync(MediaItemBase item, bool isInLibrary, IMusicAssistantService service, MainWindowViewModel shell)
     {
         try
         {
@@ -297,37 +266,214 @@ public static class MediaContextMenuBehavior
         }
         catch (Exception ex)
         {
-            if (TopLevel.GetTopLevel(visual)?.DataContext is MainWindowViewModel mainVm)
-            {
-                mainVm.PlaybackBar.StatusError = ex.Message;
-            }
+            shell.PlaybackBar.StatusError = ex.Message;
         }
     }
+
+    private const double LongPressSlop = 12.0;
+    private static readonly TimeSpan LongPressDuration = TimeSpan.FromMilliseconds(500);
+    private static readonly ConditionalWeakTable<Control, LongPressState> LongPressStates = new();
 
     private static void OnTrackMenuChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
         control.ContextRequested -= OnTrackContextRequested;
+        DetachLongPress(control);
         if (e.NewValue is true)
         {
             control.ContextRequested += OnTrackContextRequested;
+            AttachLongPress(control, OpenTrackMenuForControl);
         }
     }
 
     private static void OnCardMenuChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
         control.ContextRequested -= OnCardContextRequested;
+        DetachLongPress(control);
         if (e.NewValue is true)
         {
             control.ContextRequested += OnCardContextRequested;
+            AttachLongPress(control, OpenCardMenuForControl);
         }
     }
 
     private static void OnQueueItemMenuChanged(Control control, AvaloniaPropertyChangedEventArgs e)
     {
         control.ContextRequested -= OnQueueItemContextRequested;
+        DetachLongPress(control);
         if (e.NewValue is true)
         {
             control.ContextRequested += OnQueueItemContextRequested;
+            AttachLongPress(control, OpenQueueItemMenuForControl);
+        }
+    }
+
+    private static void AttachLongPress(Control control, Action<Control> openMenu)
+    {
+        var state = new LongPressState(control, openMenu);
+        LongPressStates.AddOrUpdate(control, state);
+        control.AddHandler(InputElement.PointerPressedEvent, OnLongPressPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        control.AddHandler(InputElement.PointerMovedEvent, OnLongPressPointerMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
+        control.AddHandler(InputElement.PointerReleasedEvent, OnLongPressPointerReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
+        control.AddHandler(InputElement.PointerCaptureLostEvent, OnLongPressPointerCaptureLost, RoutingStrategies.Tunnel, handledEventsToo: true);
+        control.DetachedFromVisualTree += OnControlDetachedFromVisualTree;
+    }
+
+    private static void DetachLongPress(Control control)
+    {
+        if (LongPressStates.TryGetValue(control, out var state))
+        {
+            state.Cancel();
+            LongPressStates.Remove(control);
+        }
+
+        control.RemoveHandler(InputElement.PointerPressedEvent, OnLongPressPointerPressed);
+        control.RemoveHandler(InputElement.PointerMovedEvent, OnLongPressPointerMoved);
+        control.RemoveHandler(InputElement.PointerReleasedEvent, OnLongPressPointerReleased);
+        control.RemoveHandler(InputElement.PointerCaptureLostEvent, OnLongPressPointerCaptureLost);
+        control.DetachedFromVisualTree -= OnControlDetachedFromVisualTree;
+    }
+
+    private static void OnControlDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is Control control && LongPressStates.TryGetValue(control, out var state))
+        {
+            state.Cancel();
+        }
+    }
+
+    private static void OnLongPressPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is not Control control || !LongPressStates.TryGetValue(control, out var state))
+        {
+            return;
+        }
+
+        if (e.Pointer.Type is not (PointerType.Touch or PointerType.Pen))
+        {
+            return;
+        }
+
+        state.Start(e.Pointer.Id, e.GetPosition(control));
+    }
+
+    private static void OnLongPressPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (sender is not Control control || !LongPressStates.TryGetValue(control, out var state))
+        {
+            return;
+        }
+
+        state.CheckMove(e.Pointer.Id, e.GetPosition(control));
+    }
+
+    private static void OnLongPressPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (sender is not Control control || !LongPressStates.TryGetValue(control, out var state))
+        {
+            return;
+        }
+
+        if (state.CompleteRelease(e.Pointer.Id))
+        {
+            e.Handled = true;
+        }
+    }
+
+    private static void OnLongPressPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        if (sender is not Control control || !LongPressStates.TryGetValue(control, out var state))
+        {
+            return;
+        }
+
+        if (e.Pointer.Id == state.ActivePointerId)
+        {
+            state.Cancel();
+        }
+    }
+
+    private sealed class LongPressState
+    {
+        private readonly WeakReference<Control> _controlRef;
+        private readonly Action<Control> _openMenu;
+        private DispatcherTimer? _timer;
+        private Point _pressPoint;
+        private bool _triggered;
+
+        public LongPressState(Control control, Action<Control> openMenu)
+        {
+            _controlRef = new WeakReference<Control>(control);
+            _openMenu = openMenu;
+        }
+
+        public int ActivePointerId { get; private set; } = -1;
+
+        public void Start(int pointerId, Point point)
+        {
+            Cancel();
+            ActivePointerId = pointerId;
+            _pressPoint = point;
+            _triggered = false;
+
+            _timer = new DispatcherTimer { Interval = LongPressDuration };
+            _timer.Tick += OnTimerTick;
+            _timer.Start();
+        }
+
+        public void CheckMove(int pointerId, Point point)
+        {
+            if (pointerId != ActivePointerId || _timer is null)
+            {
+                return;
+            }
+
+            var dx = point.X - _pressPoint.X;
+            var dy = point.Y - _pressPoint.Y;
+            if ((dx * dx) + (dy * dy) > LongPressSlop * LongPressSlop)
+            {
+                Cancel();
+            }
+        }
+
+        public bool CompleteRelease(int pointerId)
+        {
+            if (pointerId != ActivePointerId)
+            {
+                return false;
+            }
+
+            var wasTriggered = _triggered;
+            Cancel();
+            return wasTriggered;
+        }
+
+        public void Cancel()
+        {
+            if (_timer is not null)
+            {
+                _timer.Stop();
+                _timer.Tick -= OnTimerTick;
+                _timer = null;
+            }
+
+            ActivePointerId = -1;
+            _triggered = false;
+        }
+
+        private void OnTimerTick(object? sender, EventArgs e)
+        {
+            if (_timer is not null)
+            {
+                _timer.Stop();
+                _timer.Tick -= OnTimerTick;
+                _timer = null;
+            }
+
+            _triggered = true;
+            if (_controlRef.TryGetTarget(out var control) && control.IsVisible)
+            {
+                _openMenu(control);
+            }
         }
     }
 
@@ -339,6 +485,37 @@ public static class MediaContextMenuBehavior
         e.Handled = true;
     }
 
+    private static void OpenMenuForControl(Control control, ContextMenu menu)
+    {
+        menu.Placement = PlacementMode.Bottom;
+        control.ContextMenu = menu;
+        menu.Open(control);
+    }
+
+    private static void OpenTrackMenuForControl(Control control)
+    {
+        if (control.DataContext is TrackRowViewModel row && ResolveShell(control) is { } shell)
+        {
+            OpenMenuForControl(control, BuildTrackMenu(row, shell.Navigation, control, shell));
+        }
+    }
+
+    private static void OpenCardMenuForControl(Control control)
+    {
+        if (control.DataContext is MediaCardViewModel card && ResolveShell(control) is { } shell)
+        {
+            OpenMenuForControl(control, BuildCardMenu(card, shell.Navigation, control, shell));
+        }
+    }
+
+    private static void OpenQueueItemMenuForControl(Control control)
+    {
+        if (control.DataContext is QueueTrackItemViewModel itemVm && ResolveShell(control) is { } shell)
+        {
+            OpenMenuForControl(control, BuildQueueItemMenu(itemVm, shell.Navigation, shell.NowPlaying, control));
+        }
+    }
+
     private static void OnTrackContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         if (sender is not Control control || control.DataContext is not TrackRowViewModel row)
@@ -346,13 +523,13 @@ public static class MediaContextMenuBehavior
             return;
         }
 
-        var nav = ResolveNavigationService(control);
-        if (nav is null)
+        var shell = ResolveShell(control);
+        if (shell is null)
         {
             return;
         }
 
-        OpenMenuAtPointer(control, BuildTrackMenu(row, nav, control), e);
+        OpenMenuAtPointer(control, BuildTrackMenu(row, shell.Navigation, control, shell), e);
     }
 
     private static void OnCardContextRequested(object? sender, ContextRequestedEventArgs e)
@@ -362,13 +539,13 @@ public static class MediaContextMenuBehavior
             return;
         }
 
-        var nav = ResolveNavigationService(control);
-        if (nav is null)
+        var shell = ResolveShell(control);
+        if (shell is null)
         {
             return;
         }
 
-        OpenMenuAtPointer(control, BuildCardMenu(card, nav, control), e);
+        OpenMenuAtPointer(control, BuildCardMenu(card, shell.Navigation, control, shell), e);
     }
 
     private static void OnQueueItemContextRequested(object? sender, ContextRequestedEventArgs e)
@@ -378,13 +555,12 @@ public static class MediaContextMenuBehavior
             return;
         }
 
-        var nav = ResolveNavigationService(control);
-        if (nav is null)
+        var shell = ResolveShell(control);
+        if (shell is null)
         {
             return;
         }
 
-        var nowPlaying = ResolveNowPlayingViewModel(control);
-        OpenMenuAtPointer(control, BuildQueueItemMenu(itemVm, nav, nowPlaying, control), e);
+        OpenMenuAtPointer(control, BuildQueueItemMenu(itemVm, shell.Navigation, shell.NowPlaying, control), e);
     }
 }

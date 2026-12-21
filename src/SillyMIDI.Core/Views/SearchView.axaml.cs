@@ -22,10 +22,7 @@ public partial class SearchView : UserControl
     {
         if (TopLevel.GetTopLevel(this)?.DataContext is MainWindowViewModel shell)
         {
-            if (_shellVm is not null)
-            {
-                _shellVm.SearchFocusRequested -= OnSearchFocusRequested;
-            }
+            _shellVm?.SearchFocusRequested -= OnSearchFocusRequested;
 
             _shellVm = shell;
             _shellVm.SearchFocusRequested += OnSearchFocusRequested;
@@ -34,11 +31,8 @@ public partial class SearchView : UserControl
 
     private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        if (_shellVm is not null)
-        {
-            _shellVm.SearchFocusRequested -= OnSearchFocusRequested;
-            _shellVm = null;
-        }
+        _shellVm?.SearchFocusRequested -= OnSearchFocusRequested;
+        _shellVm = null;
     }
 
     private void OnSearchFocusRequested()
@@ -76,9 +70,9 @@ public partial class SearchView : UserControl
 
     private void OnTrackArtistClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is SearchViewModel vm && sender is Button { DataContext: TrackRowViewModel row })
+        if (sender is Control control)
         {
-            vm.OpenTrackArtistCommand.Execute(row);
+            SillyMIDI.Behaviors.TrackRowActions.OpenArtist(control);
         }
     }
 

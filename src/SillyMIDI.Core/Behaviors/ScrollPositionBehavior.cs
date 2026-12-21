@@ -228,11 +228,8 @@ public static class ScrollPositionBehavior
 
         private void DetachScrollViewer()
         {
-            if (_scrollViewer is not null)
-            {
-                _scrollViewer.ScrollChanged -= OnScrollChanged;
-                _scrollViewer = null;
-            }
+            _scrollViewer?.ScrollChanged -= OnScrollChanged;
+            _scrollViewer = null;
 
             _deferredTarget = null;
             _restorePending = false;

@@ -12,25 +12,25 @@ public sealed partial class LoginViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(service);
         _service = service;
-        _serverUrl = string.Empty;
+        ServerUrl = string.Empty;
     }
 
     public event Action<string, string>? Authenticated;
 
     [ObservableProperty]
-    private string _serverUrl;
+    public partial string ServerUrl { get; set; }
 
     [ObservableProperty]
-    private string _username = string.Empty;
+    public partial string Username { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string _password = string.Empty;
+    public partial string Password { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private bool _isBusy;
+    public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
-    private string? _errorMessage;
+    public partial string? ErrorMessage { get; set; }
 
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
 

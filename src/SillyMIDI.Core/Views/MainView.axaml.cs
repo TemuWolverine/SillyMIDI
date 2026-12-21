@@ -62,10 +62,9 @@ public partial class MainView : UserControl
 
     private void OnDrawerSaveQueueClick(object? sender, RoutedEventArgs e)
     {
-        DrawerSaveQueueButton.Flyout?.Hide();
-        if (DataContext is MainWindowViewModel vm)
+        if (DataContext is MainWindowViewModel vm && sender is Control anchor)
         {
-            _ = vm.NowPlaying.SaveQueueAsPlaylistCommand.ExecuteAsync(null);
+            SillyMIDI.Behaviors.SaveQueueFlyoutHelper.Open(anchor, vm.NowPlaying);
         }
     }
 }

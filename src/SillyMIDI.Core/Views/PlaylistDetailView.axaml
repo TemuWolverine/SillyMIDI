@@ -164,18 +164,6 @@
       </StackPanel>
     </Panel>
 
-    <Border Grid.Row="2"
-            IsVisible="{Binding HasSelectedTracks}"
-            CornerRadius="16"
-            Padding="14,8"
-            Background="{DynamicResource SecondaryContainer}">
-      <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
-        <TextBlock Grid.Column="0" Classes="LabelLarge" Text="{Binding SelectedTracksSummary}" Foreground="{DynamicResource OnSecondaryContainer}" VerticalAlignment="Center" />
-        <Button Grid.Column="1" Classes="FilledTonal" Content="Play next" Command="{Binding QueueSelectedNextCommand}" />
-        <Button Grid.Column="2" Classes="Outlined" Content="Add to queue" Command="{Binding AddSelectedToQueueCommand}" />
-        <Button Grid.Column="3" Classes="Outlined" Content="Add to playlist" Click="OnAddSelectedToPlaylistClick" />
-        <Button Grid.Column="4" Classes="Text" Content="Clear" Click="OnClearSelectionClick" />
-      </Grid>
-    </Border>
+    <controls:TrackSelectionBar Grid.Row="2" DataContext="{Binding Selection}" ClearRequested="OnClearSelectionRequested" />
   </Grid>
 </UserControl>

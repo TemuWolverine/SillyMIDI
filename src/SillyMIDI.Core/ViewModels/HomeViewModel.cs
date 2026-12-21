@@ -48,13 +48,13 @@ public sealed partial class HomeViewModel : PageViewModelBase
         nameof(IsTopPeriodMonth),
         nameof(IsTopPeriodYear),
         nameof(IsTopPeriodAllTime))]
-    private string _selectedTopPeriod = PeriodMonth;
+    public partial string SelectedTopPeriod { get; set; } = PeriodMonth;
 
     [ObservableProperty]
-    private bool _isTopItemsLoading;
+    public partial bool IsTopItemsLoading { get; set; }
 
     [ObservableProperty]
-    private bool _hasTopItems;
+    public partial bool HasTopItems { get; set; }
 
     public bool IsTopPeriodWeek => string.Equals(SelectedTopPeriod, PeriodWeek, StringComparison.Ordinal);
     public bool IsTopPeriodMonth => string.Equals(SelectedTopPeriod, PeriodMonth, StringComparison.Ordinal);

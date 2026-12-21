@@ -25,6 +25,7 @@ public sealed class App : Application
     private TrayIcon? _trayIcon;
     private NativeMenuItem? _trayTrackItem;
     private MiniPlayerWindow? _miniPlayerWindow;
+    private int _osMediaUpdatePending;
     private ILogger<App>? _logger;
 
     public static Action<IServiceCollection>? ConfiguredHostServices { get; private set; }
@@ -145,10 +146,7 @@ public sealed class App : Application
 
     public void DisposeServices()
     {
-        if (ConfiguredSingleInstance is not null)
-        {
-            ConfiguredSingleInstance.ActivationRequested -= OnActivationRequested;
-        }
+        ConfiguredSingleInstance?.ActivationRequested -= OnActivationRequested;
 
         _logger?.LogInformation("SillyMIDI shutting down.");
         _logger = null;
@@ -159,10 +157,7 @@ public sealed class App : Application
             _mainViewModel.PlaybackBar.MiniPlayerRequested -= OnMiniPlayerRequested;
         }
 
-        if (_appConfig is not null)
-        {
-            _appConfig.ConfigChanged -= OnDesktopConfigChanged;
-        }
+        _appConfig?.ConfigChanged -= OnDesktopConfigChanged;
 
         if (_miniPlayerWindow is not null)
         {
@@ -274,10 +269,7 @@ public sealed class App : Application
 
     private void OnMiniPlayerRestoreRequested()
     {
-        if (_miniPlayerWindow is not null)
-        {
-            _miniPlayerWindow.Hide();
-        }
+        _miniPlayerWindow?.Hide();
 
         OnActivationRequested();
     }
@@ -339,26 +331,40 @@ public sealed class App : Application
             return;
         }
 
-        var pb = _mainViewModel.PlaybackBar;
-        var title = pb.CurrentTrackName ?? pb.TrackTitle;
-        var artist = pb.CurrentArtistName ?? string.Empty;
-        var album = pb.ActiveQueue?.CurrentItem?.MediaItem?.Album?.Name ?? string.Empty;
-
-        _systemMedia?.UpdateState(new MediaMetadataSnapshot(
-            Title: title,
-            Artist: artist,
-            Album: album,
-            ArtworkUrl: pb.ArtworkUrl,
-            Duration: TimeSpan.FromSeconds(Math.Max(0, pb.DurationSeconds)),
-            Position: TimeSpan.FromSeconds(Math.Max(0, pb.ElapsedSeconds)),
-            IsPlaying: pb.IsPlaying,
-            CanControlPlayback: pb.CanControlPlayback));
-
-        if (_trayTrackItem is not null)
+        if (Interlocked.CompareExchange(ref _osMediaUpdatePending, 1, 0) != 0)
         {
-            var label = string.IsNullOrWhiteSpace(artist) ? title : $"{title} — {artist}";
-            Dispatcher.UIThread.Post(() => _trayTrackItem.Header = label);
+            return;
         }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            Interlocked.Exchange(ref _osMediaUpdatePending, 0);
+            if (_mainViewModel is null)
+            {
+                return;
+            }
+
+            var pb = _mainViewModel.PlaybackBar;
+            var title = pb.CurrentTrackName ?? pb.TrackTitle;
+            var artist = pb.CurrentArtistName ?? string.Empty;
+            var album = pb.ActiveQueue?.CurrentItem?.MediaItem?.Album?.Name ?? string.Empty;
+
+            _systemMedia?.UpdateState(new MediaMetadataSnapshot(
+                Title: title,
+                Artist: artist,
+                Album: album,
+                ArtworkUrl: pb.ArtworkUrl,
+                Duration: TimeSpan.FromSeconds(Math.Max(0, pb.DurationSeconds)),
+                Position: TimeSpan.FromSeconds(Math.Max(0, pb.ElapsedSeconds)),
+                IsPlaying: pb.IsPlaying,
+                CanControlPlayback: pb.CanControlPlayback));
+
+            if (_trayTrackItem is not null)
+            {
+                var label = string.IsNullOrWhiteSpace(artist) ? title : $"{title} — {artist}";
+                _trayTrackItem.Header = label;
+            }
+        });
     }
 
     private void OnOsPlayPauseRequested() => Dispatcher.UIThread.Post(() =>

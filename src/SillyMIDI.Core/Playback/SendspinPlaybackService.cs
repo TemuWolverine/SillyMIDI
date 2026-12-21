@@ -147,16 +147,14 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
                     _loggerFactory.CreateLogger<AudioPipeline>(),
                     decoderFactory,
                     clockSync,
-                    bufferFactory: (format, sync) =>
+                    bufferFactory: (format, sync) => new TimedAudioBuffer(
+                        format,
+                        sync,
+                        AudioBufferCapacityMs,
+                        syncOptions: null,
+                        _loggerFactory.CreateLogger<TimedAudioBuffer>())
                     {
-                        var buffer = new TimedAudioBuffer(
-                            format,
-                            sync,
-                            AudioBufferCapacityMs,
-                            syncOptions: null,
-                            _loggerFactory.CreateLogger<TimedAudioBuffer>());
-                        buffer.TargetBufferMilliseconds = 250;
-                        return buffer;
+                        TargetBufferMilliseconds = 250
                     },
                     playerFactory: _audioPlayback.CreatePlayer,
                     sourceFactory: (buffer, timeFunc) => new SyncCorrectedSampleSource(

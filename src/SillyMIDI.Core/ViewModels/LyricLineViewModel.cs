@@ -16,8 +16,8 @@ public sealed partial class LyricLineViewModel : ObservableObject
     public bool IsEmpty => string.IsNullOrWhiteSpace(Text);
 
     [ObservableProperty]
-    private bool _isActive;
+    public partial bool IsActive { get; set; }
 
     [ObservableProperty]
-    private bool _isPast;
+    public partial bool IsPast { get; set; }
 }

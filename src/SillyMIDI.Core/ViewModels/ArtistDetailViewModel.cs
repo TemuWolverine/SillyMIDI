@@ -38,7 +38,7 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase
     public bool CanExpandDescription { get; }
 
     [ObservableProperty]
-    private bool _isDescriptionExpanded;
+    public partial bool IsDescriptionExpanded { get; set; }
 
     public int DescriptionMaxLines => IsDescriptionExpanded ? 0 : 3;
     public string DescriptionToggleText => IsDescriptionExpanded ? "Show less" : "Read more";

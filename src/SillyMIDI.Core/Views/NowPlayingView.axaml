@@ -288,21 +288,12 @@
                     Spacing="4"
                     IsVisible="{Binding ShowQueue}"
                     VerticalAlignment="Center">
-          <Button x:Name="SaveQueueButton"
-                  Classes="TransportIcon"
+          <Button Classes="TransportIcon"
                   IsEnabled="{Binding HasQueueItems}"
+                  Click="OnSaveQueueAsPlaylistClick"
                   ToolTip.Tip="Save queue as playlist"
                   AutomationProperties.Name="Save queue as playlist">
             <PathIcon Data="{DynamicResource IconSave}" Width="18" Height="18" />
-            <Button.Flyout>
-              <Flyout Placement="BottomEdgeAlignedRight">
-                <StackPanel Width="250" Spacing="10" Margin="4">
-                  <TextBlock Classes="TitleSmall" Text="Save queue as playlist" />
-                  <TextBox Text="{Binding SaveQueuePlaylistName}" PlaceholderText="Playlist name..." />
-                  <Button Classes="Filled" Content="Save" HorizontalAlignment="Right" Click="OnSaveQueueAsPlaylistClick" />
-                </StackPanel>
-              </Flyout>
-            </Button.Flyout>
           </Button>
           <Button Classes="TransportIcon"
                   Command="{Binding ClearQueueCommand}"

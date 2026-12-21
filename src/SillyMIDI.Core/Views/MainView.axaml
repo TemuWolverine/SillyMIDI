@@ -264,28 +264,20 @@
             <Border DockPanel.Dock="Top"
                     IsVisible="{Binding ShowNavigationBar}"
                     Padding="16,10,16,4">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <Button Classes="Text"
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <Button Classes="Icon"
                         Command="{Binding GoBackCommand}"
                         IsEnabled="{Binding CanGoBack}"
                         ToolTip.Tip="Back"
-                        AutomationProperties.Name="Back"
-                        HorizontalAlignment="Left">
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <PathIcon Data="{DynamicResource IconBack}" Width="18" Height="18" />
-                    <TextBlock Classes="LabelLarge" Text="Back" VerticalAlignment="Center" />
-                  </StackPanel>
+                        AutomationProperties.Name="Back">
+                  <PathIcon Data="{DynamicResource IconBack}" Width="20" Height="20" />
                 </Button>
-                <Button Classes="Text"
+                <Button Classes="Icon"
                         Command="{Binding GoForwardCommand}"
                         IsEnabled="{Binding CanGoForward}"
                         ToolTip.Tip="Forward"
-                        AutomationProperties.Name="Forward"
-                        HorizontalAlignment="Left">
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <TextBlock Classes="LabelLarge" Text="Forward" VerticalAlignment="Center" />
-                    <PathIcon Data="{DynamicResource IconForward}" Width="18" Height="18" />
-                  </StackPanel>
+                        AutomationProperties.Name="Forward">
+                  <PathIcon Data="{DynamicResource IconForward}" Width="20" Height="20" />
                 </Button>
               </StackPanel>
             </Border>
@@ -312,23 +304,14 @@
                                Foreground="{DynamicResource OnSurfaceVariant}"
                                TextTrimming="CharacterEllipsis" />
                   </StackPanel>
-                  <Button x:Name="DrawerSaveQueueButton"
-                          Grid.Column="1"
+                  <Button Grid.Column="1"
                           Classes="TransportIcon"
                           Width="32" Height="32"
                           IsEnabled="{Binding HasQueueItems}"
+                          Click="OnDrawerSaveQueueClick"
                           ToolTip.Tip="Save queue as playlist"
                           AutomationProperties.Name="Save queue as playlist">
                     <PathIcon Data="{DynamicResource IconSave}" Width="16" Height="16" />
-                    <Button.Flyout>
-                      <Flyout Placement="BottomEdgeAlignedRight">
-                        <StackPanel Width="240" Spacing="10" Margin="4">
-                          <TextBlock Classes="TitleSmall" Text="Save queue as playlist" />
-                          <TextBox Text="{Binding SaveQueuePlaylistName}" PlaceholderText="Playlist name..." />
-                          <Button Classes="Filled" Content="Save" HorizontalAlignment="Right" Click="OnDrawerSaveQueueClick" />
-                        </StackPanel>
-                      </Flyout>
-                    </Button.Flyout>
                   </Button>
                   <Button Grid.Column="2"
                           Classes="TransportIcon"

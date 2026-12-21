@@ -12,7 +12,7 @@ public sealed partial class TrackRowViewModel : ObservableObject
         Index = index;
         Title = item.Name;
         ImageUrl = ImageUrlHelper.ResolveMediaImageUrl(item, serverUrl, 160);
-        _isFavorite = item.Favorite ?? false;
+        IsFavorite = item.Favorite ?? false;
 
         switch (item)
         {
@@ -70,10 +70,10 @@ public sealed partial class TrackRowViewModel : ObservableObject
     public string DurationText { get; }
 
     [ObservableProperty]
-    private bool _isFavorite;
+    public partial bool IsFavorite { get; set; }
 
     [ObservableProperty]
-    private bool _showDiscHeader;
+    public partial bool ShowDiscHeader { get; set; }
 
     public static string FormatTime(double seconds)
     {

@@ -28,14 +28,6 @@ public static class ClipboardHelper
         return string.IsNullOrEmpty(name) ? artists : $"{name} - {artists}";
     }
 
-    public static string FormatItemUri(MediaItemBase item)
-    {
-        ArgumentNullException.ThrowIfNull(item);
-        return !string.IsNullOrWhiteSpace(item.Uri)
-            ? item.Uri!
-            : $"{item.Provider}://{item.ItemId}";
-    }
-
     public static async Task<bool> TryCopyTextAsync(Visual? source, string? text)
     {
         if (source is null || string.IsNullOrWhiteSpace(text))

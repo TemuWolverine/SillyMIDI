@@ -19,52 +19,52 @@ public sealed partial class PlayerItemViewModel : ObservableObject
     public event Action<PlayerItemViewModel, int>? VolumeChangedByUser;
 
     [ObservableProperty]
-    private string _displayName = string.Empty;
+    public partial string DisplayName { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string _stateText = "Idle";
+    public partial string StateText { get; set; } = "Idle";
 
     [ObservableProperty]
-    private string _subtitleText = "Idle";
+    public partial string SubtitleText { get; set; } = "Idle";
 
     [ObservableProperty]
-    private bool _isAvailable;
+    public partial bool IsAvailable { get; set; }
 
     [ObservableProperty]
-    private bool _isPowered;
+    public partial bool IsPowered { get; set; }
 
     [ObservableProperty]
-    private bool _isPlaying;
+    public partial bool IsPlaying { get; set; }
 
     [ObservableProperty]
-    private bool _isSelected;
+    public partial bool IsSelected { get; set; }
 
     [ObservableProperty]
-    private double _volumeLevel;
+    public partial double VolumeLevel { get; set; }
 
     [ObservableProperty]
-    private bool _isMuted;
+    public partial bool IsMuted { get; set; }
 
     [ObservableProperty]
-    private bool _isGroupPlayer;
+    public partial bool IsGroupPlayer { get; set; }
 
     [ObservableProperty]
-    private bool _isInCurrentGroup;
+    public partial bool IsInCurrentGroup { get; set; }
 
     [ObservableProperty]
-    private bool _isCurrentGroupLeader;
+    public partial bool IsCurrentGroupLeader { get; set; }
 
     [ObservableProperty]
-    private bool _showGroupCheckbox;
+    public partial bool ShowGroupCheckbox { get; set; }
 
     [ObservableProperty]
-    private bool _canToggleGroupMembership;
+    public partial bool CanToggleGroupMembership { get; set; }
 
     [ObservableProperty]
-    private bool _showIndividualVolume;
+    public partial bool ShowIndividualVolume { get; set; }
 
     [ObservableProperty]
-    private string _groupCheckboxTooltip = string.Empty;
+    public partial string GroupCheckboxTooltip { get; set; } = string.Empty;
 
     public string VolumePercentText => $"{(int)Math.Round(VolumeLevel)}%";
     public string GroupCheckboxAutomationName => $"Include {DisplayName} in current group";

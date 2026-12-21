@@ -32,25 +32,4 @@ public sealed class Stage2HelpersTests
         var item = new Item { ItemId = "i1", Name = "Track X", MediaType = MediaType.Track };
         Assert.Equal("Track X", ClipboardHelper.FormatItemInfo(item));
     }
-
-    [Fact]
-    public void ClipboardHelper_FormatItemUri_PrefersUriThenProviderFallback()
-    {
-        var withUri = new Track
-        {
-            ItemId = "t1",
-            Provider = "library",
-            Uri = "library://track/t1",
-            Name = "Song"
-        };
-        Assert.Equal("library://track/t1", ClipboardHelper.FormatItemUri(withUri));
-
-        var withoutUri = new Track
-        {
-            ItemId = "t2",
-            Provider = "spotify",
-            Name = "Song 2"
-        };
-        Assert.Equal("spotify://t2", ClipboardHelper.FormatItemUri(withoutUri));
-    }
 }

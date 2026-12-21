@@ -32,28 +32,19 @@ public sealed class CardRowAdapter
             return;
         }
 
-        if (_source is not null)
-        {
-            _source.CollectionChanged -= OnSourceCollectionChanged;
-        }
+        _source?.CollectionChanged -= OnSourceCollectionChanged;
 
         _source = source;
 
-        if (_source is not null)
-        {
-            _source.CollectionChanged += OnSourceCollectionChanged;
-        }
+        _source?.CollectionChanged += OnSourceCollectionChanged;
 
         RebuildAll();
     }
 
     public void Detach()
     {
-        if (_source is not null)
-        {
-            _source.CollectionChanged -= OnSourceCollectionChanged;
-            _source = null;
-        }
+        _source?.CollectionChanged -= OnSourceCollectionChanged;
+        _source = null;
 
         _lastKnownSourceCount = 0;
         if (Rows.Count > 0)

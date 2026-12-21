@@ -49,11 +49,8 @@ public partial class NowPlayingView : UserControl
 
     private void DetachViewModel()
     {
-        if (_subscribedViewModel is not null)
-        {
-            _subscribedViewModel.ActiveLyricIndexChanged -= OnActiveLyricIndexChanged;
-            _subscribedViewModel = null;
-        }
+        _subscribedViewModel?.ActiveLyricIndexChanged -= OnActiveLyricIndexChanged;
+        _subscribedViewModel = null;
     }
 
     private void OnActiveLyricIndexChanged(int index)
@@ -114,10 +111,9 @@ public partial class NowPlayingView : UserControl
 
     private void OnSaveQueueAsPlaylistClick(object? sender, RoutedEventArgs e)
     {
-        SaveQueueButton.Flyout?.Hide();
-        if (DataContext is NowPlayingViewModel vm)
+        if (DataContext is NowPlayingViewModel vm && sender is Control anchor)
         {
-            _ = vm.SaveQueueAsPlaylistCommand.ExecuteAsync(null);
+            SillyMIDI.Behaviors.SaveQueueFlyoutHelper.Open(anchor, vm);
         }
     }
 

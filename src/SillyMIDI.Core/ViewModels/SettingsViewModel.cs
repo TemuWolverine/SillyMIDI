@@ -54,13 +54,10 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
         _logger = logger ?? NullLogger<SettingsViewModel>.Instance;
 
         Title = "Settings";
-        _statusSummary = GetInitialStatusSummary();
-        RefreshCacheSizeText();
+        StatusSummary = GetInitialStatusSummary();
+        ArtworkCacheSizeText = _imageCache is not null ? "Calculating..." : "Unavailable";
 
-        if (_sendspin is not null)
-        {
-            _sendspin.StateChanged += OnSendspinStateChanged;
-        }
+        _sendspin?.StateChanged += OnSendspinStateChanged;
 
         RefreshSendspinState();
     }
@@ -72,6 +69,7 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
     public string RepositoryUrl => _updateService.RepositoryUrl;
     public bool IsUpdateSupported => _updateService.IsSupported;
     public bool IsVelopackInstalled => _updateService.IsInstalled;
+    public bool IsDesktopPlatform => !OperatingSystem.IsAndroid() && !OperatingSystem.IsIOS();
     public IReadOnlyList<LogLevel> AvailableLogLevels { get; } =
     [
         LogLevel.Trace,
@@ -85,29 +83,37 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
     public bool CanShowLogFile => _logFileLauncher.IsSupported;
 
     [ObservableProperty]
-    private AppThemeMode _themeMode = AppThemeMode.System;
+    public partial AppThemeMode ThemeMode { get; set; } = AppThemeMode.System;
 
     public bool IsSystemTheme => ThemeMode == AppThemeMode.System;
     public bool IsLightTheme => ThemeMode == AppThemeMode.Light;
     public bool IsDarkTheme => ThemeMode == AppThemeMode.Dark;
 
     [ObservableProperty]
-    private bool _dynamicColorEnabled = true;
+    public partial bool DynamicColorEnabled { get; set; } = true;
 
     [ObservableProperty]
-    private bool _minimizeToTray;
+    public partial bool MinimizeToTray { get; set; }
 
     [ObservableProperty]
-    private bool _closeToTray;
+    public partial bool CloseToTray { get; set; }
 
     [ObservableProperty]
-    private bool _alwaysOnTop;
+    public partial bool AlwaysOnTop { get; set; }
 
     [ObservableProperty]
-    private string _artworkCacheSizeText = "Unavailable";
+    public partial string ArtworkCacheSizeText { get; set; } = "Unavailable";
+
+    private int _cacheScanInFlight;
+
+    public override Task InitializeAsync()
+    {
+        RefreshCacheSizeText();
+        return Task.CompletedTask;
+    }
 
     [ObservableProperty]
-    private string? _cacheActionMessage;
+    public partial string? CacheActionMessage { get; set; }
 
     public bool HasCacheActionMessage => !string.IsNullOrWhiteSpace(CacheActionMessage);
 
@@ -124,13 +130,30 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
             return;
         }
 
-        var bytes = _imageCache.GetDiskUsageBytes();
-        ArtworkCacheSizeText = bytes switch
+        if (Interlocked.CompareExchange(ref _cacheScanInFlight, 1, 0) != 0)
         {
-            < 1024 => $"{bytes} B",
-            < 1024 * 1024 => $"{bytes / 1024.0:F1} KB",
-            _ => $"{bytes / (1024.0 * 1024.0):F1} MB"
-        };
+            return;
+        }
+
+        var cache = _imageCache;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var bytes = cache.GetDiskUsageBytes();
+                var text = bytes switch
+                {
+                    < 1024 => $"{bytes} B",
+                    < 1024 * 1024 => $"{bytes / 1024.0:F1} KB",
+                    _ => $"{bytes / (1024.0 * 1024.0):F1} MB"
+                };
+                DispatchToUi(() => ArtworkCacheSizeText = text);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _cacheScanInFlight, 0);
+            }
+        });
     }
 
     [RelayCommand]
@@ -154,67 +177,67 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
     }
 
     [ObservableProperty]
-    private bool _autoCheckForUpdates = true;
+    public partial bool AutoCheckForUpdates { get; set; } = true;
 
     [ObservableProperty]
-    private bool _loggingEnabled;
+    public partial bool LoggingEnabled { get; set; }
 
     [ObservableProperty]
-    private LogLevel _fileLogLevel = LogLevel.Information;
+    public partial LogLevel FileLogLevel { get; set; } = LogLevel.Information;
 
     [ObservableProperty]
-    private string? _logActionMessage;
+    public partial string? LogActionMessage { get; set; }
 
     [ObservableProperty]
-    private bool _isCheckingForUpdates;
+    public partial bool IsCheckingForUpdates { get; set; }
 
     [ObservableProperty]
-    private bool _isDownloadingUpdate;
+    public partial bool IsDownloadingUpdate { get; set; }
 
     [ObservableProperty]
-    private int _downloadProgress;
+    public partial int DownloadProgress { get; set; }
 
     [ObservableProperty]
-    private UpdateCheckStatus? _updateStatus;
+    public partial UpdateCheckStatus? UpdateStatus { get; set; }
 
     [ObservableProperty]
-    private string? _availableVersion;
+    public partial string? AvailableVersion { get; set; }
 
     [ObservableProperty]
-    private string? _releaseNotes;
+    public partial string? ReleaseNotes { get; set; }
 
     [ObservableProperty]
-    private string? _updateErrorMessage;
+    public partial string? UpdateErrorMessage { get; set; }
 
     [ObservableProperty]
-    private string? _lastCheckedText;
+    public partial string? LastCheckedText { get; set; }
 
     [ObservableProperty]
-    private string _statusSummary = string.Empty;
+    public partial string StatusSummary { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string _serverUrlDisplay = "Not connected";
+    public partial string ServerUrlDisplay { get; set; } = "Not connected";
 
     [ObservableProperty]
-    private string _userNameDisplay = string.Empty;
+    public partial string UserNameDisplay { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string _sendspinClientId = string.Empty;
+    public partial string SendspinClientId { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string _sendspinStatusText = "Unavailable on this platform";
+    public partial string SendspinStatusText { get; set; } = "Unavailable on this platform";
 
     [ObservableProperty]
-    private string? _sendspinErrorMessage;
+    public partial string? SendspinErrorMessage { get; set; }
 
     [ObservableProperty]
-    private string _sendspinPairingToken = string.Empty;
+    public partial string SendspinPairingToken { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private bool _isPairingSendspin;
+    public partial bool IsPairingSendspin { get; set; }
 
     [ObservableProperty]
-    private string? _sendspinActionMessage;
+    public partial string? SendspinActionMessage { get; set; }
 
     public bool IsSendspinSupported => _sendspin?.IsSupported ?? false;
     public string SendspinBackendName => _sendspin?.BackendName ?? "None";
@@ -779,9 +802,6 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
 
     public void Dispose()
     {
-        if (_sendspin is not null)
-        {
-            _sendspin.StateChanged -= OnSendspinStateChanged;
-        }
+        _sendspin?.StateChanged -= OnSendspinStateChanged;
     }
 }

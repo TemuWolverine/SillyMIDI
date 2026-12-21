@@ -23,9 +23,10 @@ public sealed partial class AlbumDetailViewModel : PageViewModelBase
             ? string.Join(", ", album.Artists.Select(a => a.Name))
             : "Unknown artist";
         YearText = album.Year is > 0 ? album.Year.Value.ToString() : string.Empty;
-        _subtitle = string.IsNullOrEmpty(YearText) ? ArtistText : $"{ArtistText} · {YearText}";
+        Subtitle = string.IsNullOrEmpty(YearText) ? ArtistText : $"{ArtistText} · {YearText}";
         ImageUrl = ImageUrlHelper.ResolveMediaImageUrl(album, service.CurrentServerUrl, 512);
-        _isFavorite = album.Favorite ?? false;
+        IsFavorite = album.Favorite ?? false;
+        Selection = new TrackSelectionState(nav);
     }
 
     public Album Album { get; }
@@ -34,58 +35,18 @@ public sealed partial class AlbumDetailViewModel : PageViewModelBase
     public string? ImageUrl { get; }
 
     [ObservableProperty]
-    private string _subtitle = string.Empty;
+    public partial string Subtitle { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string _filterText = string.Empty;
+    public partial string FilterText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private bool _isFavorite;
+    public partial bool IsFavorite { get; set; }
 
     partial void OnFilterTextChanged(string value) => ApplyFilter();
 
     public BulkObservableCollection<TrackRowViewModel> Tracks { get; } = [];
-    public BulkObservableCollection<TrackRowViewModel> SelectedTracks { get; } = [];
-
-    public bool HasSelectedTracks => SelectedTracks.Count > 0;
-    public string SelectedTracksSummary => SelectedTracks.Count == 1 ? "1 track selected" : $"{SelectedTracks.Count} tracks selected";
-
-    public void UpdateSelectedTracks(IEnumerable<TrackRowViewModel> selected)
-    {
-        SelectedTracks.ReplaceAll(selected.ToList());
-        OnPropertyChanged(nameof(HasSelectedTracks));
-        OnPropertyChanged(nameof(SelectedTracksSummary));
-    }
-
-    [RelayCommand]
-    private void ClearSelection()
-    {
-        SelectedTracks.Clear();
-        OnPropertyChanged(nameof(HasSelectedTracks));
-        OnPropertyChanged(nameof(SelectedTracksSummary));
-    }
-
-    [RelayCommand]
-    private async Task QueueSelectedNextAsync()
-    {
-        var items = SelectedTracks.ToList();
-        for (var i = items.Count - 1; i >= 0; i--)
-        {
-            await _nav.PlayItemAsync(items[i].Item, PlayMode.Next);
-        }
-        ClearSelection();
-    }
-
-    [RelayCommand]
-    private async Task AddSelectedToQueueAsync()
-    {
-        var items = SelectedTracks.ToList();
-        foreach (var row in items)
-        {
-            await _nav.PlayItemAsync(row.Item, PlayMode.Add);
-        }
-        ClearSelection();
-    }
+    public TrackSelectionState Selection { get; }
 
     public override async Task InitializeAsync()
     {

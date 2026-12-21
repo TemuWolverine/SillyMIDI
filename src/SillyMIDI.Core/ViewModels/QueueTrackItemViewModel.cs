@@ -52,20 +52,20 @@ public sealed partial class QueueTrackItemViewModel : ObservableObject
     public bool IsUnavailable { get; }
 
     [ObservableProperty]
-    private bool _isCurrent;
+    public partial bool IsCurrent { get; set; }
 
     [ObservableProperty]
-    private bool _isPlayed;
+    public partial bool IsPlayed { get; set; }
 
     [ObservableProperty]
-    private bool _isNext;
+    public partial bool IsNext { get; set; }
 
     [ObservableProperty]
-    private bool _showPlayedHeader;
+    public partial bool ShowPlayedHeader { get; set; }
 
     [ObservableProperty]
-    private bool _showNowPlayingHeader;
+    public partial bool ShowNowPlayingHeader { get; set; }
 
     [ObservableProperty]
-    private bool _showUpNextHeader;
+    public partial bool ShowUpNextHeader { get; set; }
 }

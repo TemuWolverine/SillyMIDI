@@ -48,25 +48,25 @@ public abstract partial class LibraryPageViewModelBase : PageViewModelBase
     public IReadOnlyList<LibrarySortOption> SortOptions => LibrarySortOptions.All;
 
     [ObservableProperty]
-    private LibrarySortOption _selectedSortOption = LibrarySortOptions.Default;
+    public partial LibrarySortOption SelectedSortOption { get; set; } = LibrarySortOptions.Default;
 
     [ObservableProperty]
-    private bool _favoritesOnly;
+    public partial bool FavoritesOnly { get; set; }
 
     [ObservableProperty]
-    private bool _canLoadMore;
+    public partial bool CanLoadMore { get; set; }
 
     [ObservableProperty]
-    private bool _isLoadingMore;
+    public partial bool IsLoadingMore { get; set; }
 
     [ObservableProperty]
-    private bool _isLoadingFilterOptions;
+    public partial bool IsLoadingFilterOptions { get; set; }
 
     [ObservableProperty]
-    private bool _isGenreDropdownOpen;
+    public partial bool IsGenreDropdownOpen { get; set; }
 
     [ObservableProperty]
-    private string _genreSearchText = string.Empty;
+    public partial string GenreSearchText { get; set; } = string.Empty;
 
     public BulkObservableCollection<FilterCheckOptionViewModel> GenreOptions { get; } = [];
     public BulkObservableCollection<FilterCheckOptionViewModel> FilteredGenreOptions { get; } = [];

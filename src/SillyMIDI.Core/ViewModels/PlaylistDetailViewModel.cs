@@ -20,12 +20,13 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase
         _nav = nav;
         Title = playlist.Name;
         OwnerText = string.IsNullOrWhiteSpace(playlist.Owner) ? "Playlist" : playlist.Owner;
-        _summaryText = OwnerText;
+        SummaryText = OwnerText;
         ImageUrl = ImageUrlHelper.ResolveMediaImageUrl(playlist, service.CurrentServerUrl, 512);
-        _isFavorite = playlist.Favorite ?? false;
-        _editName = playlist.Name ?? string.Empty;
-        _editDescription = playlist.Metadata?.Description ?? string.Empty;
+        IsFavorite = playlist.Favorite ?? false;
+        EditName = playlist.Name ?? string.Empty;
+        EditDescription = playlist.Metadata?.Description ?? string.Empty;
         IsEditable = playlist.IsEditable == true;
+        Selection = new TrackSelectionState(nav);
     }
 
     public Playlist Playlist { get; }
@@ -34,64 +35,24 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase
     public bool IsEditable { get; }
 
     [ObservableProperty]
-    private string _summaryText = string.Empty;
+    public partial string SummaryText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string _filterText = string.Empty;
+    public partial string FilterText { get; set; } = string.Empty;
 
     partial void OnFilterTextChanged(string value) => ApplyFilter();
 
     [ObservableProperty]
-    private bool _isFavorite;
+    public partial bool IsFavorite { get; set; }
 
     [ObservableProperty]
-    private string _editName = string.Empty;
+    public partial string EditName { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string _editDescription = string.Empty;
+    public partial string EditDescription { get; set; } = string.Empty;
 
     public BulkObservableCollection<TrackRowViewModel> Tracks { get; } = [];
-    public BulkObservableCollection<TrackRowViewModel> SelectedTracks { get; } = [];
-
-    public bool HasSelectedTracks => SelectedTracks.Count > 0;
-    public string SelectedTracksSummary => SelectedTracks.Count == 1 ? "1 track selected" : $"{SelectedTracks.Count} tracks selected";
-
-    public void UpdateSelectedTracks(IEnumerable<TrackRowViewModel> selected)
-    {
-        SelectedTracks.ReplaceAll(selected.ToList());
-        OnPropertyChanged(nameof(HasSelectedTracks));
-        OnPropertyChanged(nameof(SelectedTracksSummary));
-    }
-
-    [RelayCommand]
-    private void ClearSelection()
-    {
-        SelectedTracks.Clear();
-        OnPropertyChanged(nameof(HasSelectedTracks));
-        OnPropertyChanged(nameof(SelectedTracksSummary));
-    }
-
-    [RelayCommand]
-    private async Task QueueSelectedNextAsync()
-    {
-        var items = SelectedTracks.ToList();
-        for (var i = items.Count - 1; i >= 0; i--)
-        {
-            await _nav.PlayItemAsync(items[i].Item, PlayMode.Next);
-        }
-        ClearSelection();
-    }
-
-    [RelayCommand]
-    private async Task AddSelectedToQueueAsync()
-    {
-        var items = SelectedTracks.ToList();
-        foreach (var row in items)
-        {
-            await _nav.PlayItemAsync(row.Item, PlayMode.Add);
-        }
-        ClearSelection();
-    }
+    public TrackSelectionState Selection { get; }
 
     public override async Task InitializeAsync()
     {
@@ -170,15 +131,6 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase
     private async Task StartPlaylistRadioAsync()
     {
         await _nav.PlayItemAsync(Playlist, PlayMode.Replace, radioMode: true);
-    }
-
-    [RelayCommand]
-    private void OpenTrackArtist(TrackRowViewModel? row)
-    {
-        if (row?.PrimaryArtist is { } artist && row.CanOpenArtist)
-        {
-            _nav.OpenArtist(artist);
-        }
     }
 
     [RelayCommand]

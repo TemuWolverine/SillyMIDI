@@ -114,28 +114,28 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public event Action? SearchFocusRequested;
 
     [ObservableProperty]
-    private bool _isInitializing = true;
+    public partial bool IsInitializing { get; set; } = true;
 
     [ObservableProperty]
-    private bool _isAuthenticated;
+    public partial bool IsAuthenticated { get; set; }
 
     [ObservableProperty]
-    private int _selectedNavIndex;
+    public partial int SelectedNavIndex { get; set; }
 
     [ObservableProperty]
-    private bool _isSettingsSelected;
+    public partial bool IsSettingsSelected { get; set; }
 
     [ObservableProperty]
-    private bool _isQueueDrawerOpen;
+    public partial bool IsQueueDrawerOpen { get; set; }
 
     [ObservableProperty]
-    private PageViewModelBase? _currentPage;
+    public partial PageViewModelBase? CurrentPage { get; set; }
 
     [ObservableProperty]
-    private bool _canGoBack;
+    public partial bool CanGoBack { get; set; }
 
     [ObservableProperty]
-    private bool _canGoForward;
+    public partial bool CanGoForward { get; set; }
 
     public bool ShowNavigationBar => CanGoBack || CanGoForward;
 
@@ -143,22 +143,22 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     partial void OnCanGoForwardChanged(bool value) => OnPropertyChanged(nameof(ShowNavigationBar));
 
     [ObservableProperty]
-    private bool _hasAvailableUpdate;
+    public partial bool HasAvailableUpdate { get; set; }
 
     [ObservableProperty]
-    private bool _isUpdateReadyToRestart;
+    public partial bool IsUpdateReadyToRestart { get; set; }
 
     [ObservableProperty]
-    private bool _showUpdateBanner;
+    public partial bool ShowUpdateBanner { get; set; }
 
     [ObservableProperty]
-    private string _updateBannerText = string.Empty;
+    public partial string UpdateBannerText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private bool _showArtworkGradient;
+    public partial bool ShowArtworkGradient { get; set; }
 
     [ObservableProperty]
-    private string _windowTitle = DefaultWindowTitle;
+    public partial string WindowTitle { get; set; } = DefaultWindowTitle;
 
     partial void OnIsAuthenticatedChanged(bool value) => UpdateWindowTitle();
 
@@ -402,6 +402,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         IsSettingsSelected = true;
         ShowUpdateBanner = false;
         _navigation.NavigateTo(Settings, initialize: false);
+        _ = Settings.InitializeAsync();
     }
 
     [RelayCommand]

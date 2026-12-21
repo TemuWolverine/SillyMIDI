@@ -45,13 +45,13 @@ public sealed partial class SearchViewModel : PageViewModelBase, IDisposable
     }
 
     [ObservableProperty]
-    private string _query = string.Empty;
+    public partial string Query { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private bool _libraryOnly;
+    public partial bool LibraryOnly { get; set; }
 
     [ObservableProperty]
-    private SearchFilterTab _selectedFilter = SearchFilterTab.All;
+    public partial SearchFilterTab SelectedFilter { get; set; } = SearchFilterTab.All;
 
     public BulkObservableCollection<string> RecentSearches { get; } = [];
     public BulkObservableCollection<MediaCardViewModel> Artists { get; } = [];
@@ -352,14 +352,5 @@ public sealed partial class SearchViewModel : PageViewModelBase, IDisposable
     private async Task AddToQueueAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Add);
-    }
-
-    [RelayCommand]
-    private void OpenTrackArtist(TrackRowViewModel? row)
-    {
-        if (row?.PrimaryArtist is { } artist && row.CanOpenArtist)
-        {
-            _nav.OpenArtist(artist);
-        }
     }
 }
