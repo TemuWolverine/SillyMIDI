@@ -43,6 +43,9 @@
     <DataTemplate DataType="vm:NowPlayingViewModel">
       <views:NowPlayingView />
     </DataTemplate>
+    <DataTemplate DataType="vm:HistoryViewModel">
+      <views:HistoryView />
+    </DataTemplate>
   </UserControl.DataTemplates>
 
   <Panel>

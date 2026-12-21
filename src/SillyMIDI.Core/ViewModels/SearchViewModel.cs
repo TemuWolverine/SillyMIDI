@@ -2,27 +2,46 @@ using Avalonia;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SillyMIDI.Configuration;
 using SillyMIDI.MusicAssistant.Models;
 using SillyMIDI.MusicAssistant.Models.Enums;
 using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
 
+public enum SearchFilterTab
+{
+    All,
+    Tracks,
+    Albums,
+    Artists,
+    Playlists
+}
+
 public sealed partial class SearchViewModel : PageViewModelBase, IDisposable
 {
+    private const int MaxRecentSearches = 10;
+
     private readonly IMusicAssistantService _service;
     private readonly INavigationService _nav;
+    private readonly IAppConfigService? _configService;
     private DispatcherTimer? _debounceTimer;
     private CancellationTokenSource? _debounceCts;
     private int _searchVersion;
     private bool _disposed;
 
-    public SearchViewModel(IMusicAssistantService service, INavigationService nav)
+    public SearchViewModel(IMusicAssistantService service, INavigationService nav, IAppConfigService? configService = null)
     {
         _service = service;
         _nav = nav;
+        _configService = configService;
         Title = "Search";
         IsEmpty = true;
+
+        if (_configService?.Current.RecentSearches is { Count: > 0 } saved)
+        {
+            RecentSearches.ReplaceAll(saved.Where(s => !string.IsNullOrWhiteSpace(s)).Take(MaxRecentSearches).ToList());
+        }
     }
 
     [ObservableProperty]
@@ -31,20 +50,118 @@ public sealed partial class SearchViewModel : PageViewModelBase, IDisposable
     [ObservableProperty]
     private bool _libraryOnly;
 
+    [ObservableProperty]
+    private SearchFilterTab _selectedFilter = SearchFilterTab.All;
+
+    public BulkObservableCollection<string> RecentSearches { get; } = [];
     public BulkObservableCollection<MediaCardViewModel> Artists { get; } = [];
     public BulkObservableCollection<MediaCardViewModel> Albums { get; } = [];
     public BulkObservableCollection<MediaCardViewModel> Playlists { get; } = [];
     public BulkObservableCollection<TrackRowViewModel> Tracks { get; } = [];
 
-    public bool HasArtists => Artists.Count > 0;
-    public bool HasAlbums => Albums.Count > 0;
-    public bool HasPlaylists => Playlists.Count > 0;
-    public bool HasTracks => Tracks.Count > 0;
-    public bool HasAnyResults => HasArtists || HasAlbums || HasPlaylists || HasTracks;
+    public bool HasRecentSearches => RecentSearches.Count > 0 && string.IsNullOrWhiteSpace(Query);
+    public bool IsFilterAll => SelectedFilter == SearchFilterTab.All;
+    public bool IsFilterTracks => SelectedFilter == SearchFilterTab.Tracks;
+    public bool IsFilterAlbums => SelectedFilter == SearchFilterTab.Albums;
+    public bool IsFilterArtists => SelectedFilter == SearchFilterTab.Artists;
+    public bool IsFilterPlaylists => SelectedFilter == SearchFilterTab.Playlists;
+
+    public bool HasArtists => Artists.Count > 0 && (IsFilterAll || IsFilterArtists);
+    public bool HasAlbums => Albums.Count > 0 && (IsFilterAll || IsFilterAlbums);
+    public bool HasPlaylists => Playlists.Count > 0 && (IsFilterAll || IsFilterPlaylists);
+    public bool HasTracks => Tracks.Count > 0 && (IsFilterAll || IsFilterTracks);
+    public bool HasAnyResults => Artists.Count > 0 || Albums.Count > 0 || Playlists.Count > 0 || Tracks.Count > 0;
 
     partial void OnQueryChanged(string value)
     {
+        OnPropertyChanged(nameof(HasRecentSearches));
         ScheduleSearch();
+    }
+
+    partial void OnSelectedFilterChanged(SearchFilterTab value)
+    {
+        OnPropertyChanged(nameof(IsFilterAll));
+        OnPropertyChanged(nameof(IsFilterTracks));
+        OnPropertyChanged(nameof(IsFilterAlbums));
+        OnPropertyChanged(nameof(IsFilterArtists));
+        OnPropertyChanged(nameof(IsFilterPlaylists));
+        NotifyCounts();
+    }
+
+    [RelayCommand]
+    private void SelectFilterAll() => SelectedFilter = SearchFilterTab.All;
+
+    [RelayCommand]
+    private void SelectFilterTracks() => SelectedFilter = SearchFilterTab.Tracks;
+
+    [RelayCommand]
+    private void SelectFilterAlbums() => SelectedFilter = SearchFilterTab.Albums;
+
+    [RelayCommand]
+    private void SelectFilterArtists() => SelectedFilter = SearchFilterTab.Artists;
+
+    [RelayCommand]
+    private void SelectFilterPlaylists() => SelectedFilter = SearchFilterTab.Playlists;
+
+    [RelayCommand]
+    private void RunRecentSearch(string? term)
+    {
+        if (!string.IsNullOrWhiteSpace(term))
+        {
+            Query = term;
+        }
+    }
+
+    [RelayCommand]
+    private void RemoveRecentSearch(string? term)
+    {
+        if (string.IsNullOrWhiteSpace(term))
+        {
+            return;
+        }
+
+        RecentSearches.Remove(term);
+        OnPropertyChanged(nameof(HasRecentSearches));
+        PersistRecentSearches();
+    }
+
+    [RelayCommand]
+    private void ClearRecentSearches()
+    {
+        RecentSearches.Clear();
+        OnPropertyChanged(nameof(HasRecentSearches));
+        PersistRecentSearches();
+    }
+
+    private void RecordRecentSearch(string term)
+    {
+        var updated = new List<string>(MaxRecentSearches) { term };
+        foreach (var existing in RecentSearches)
+        {
+            if (updated.Count >= MaxRecentSearches)
+            {
+                break;
+            }
+            if (!string.Equals(existing, term, StringComparison.OrdinalIgnoreCase))
+            {
+                updated.Add(existing);
+            }
+        }
+
+        RecentSearches.ReplaceAll(updated);
+        OnPropertyChanged(nameof(HasRecentSearches));
+        PersistRecentSearches();
+    }
+
+    private void PersistRecentSearches()
+    {
+        if (_configService is null)
+        {
+            return;
+        }
+
+        var snapshot = RecentSearches.ToList();
+        _ = _configService.UpdateAsync(c => c.RecentSearches = snapshot);
     }
 
     partial void OnLibraryOnlyChanged(bool value)
@@ -171,6 +288,7 @@ public sealed partial class SearchViewModel : PageViewModelBase, IDisposable
 
             NotifyCounts();
             IsEmpty = !HasAnyResults;
+            RecordRecentSearch(term);
         }
         catch (Exception ex)
         {

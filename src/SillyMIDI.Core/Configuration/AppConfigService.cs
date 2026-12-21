@@ -154,6 +154,7 @@ public sealed class AppConfigService : IAppConfigService, IDisposable
         AutoCheckForUpdates = source.AutoCheckForUpdates,
         LoggingEnabled = source.LoggingEnabled,
         FileLogLevel = source.FileLogLevel,
+        RecentSearches = source.RecentSearches is { Count: > 0 } ? [.. source.RecentSearches] : [],
         WindowPlacement = source.WindowPlacement is { } wp
             ? new WindowPlacementSettings
             {

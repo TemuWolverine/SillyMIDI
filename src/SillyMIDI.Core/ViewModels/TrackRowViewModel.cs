@@ -25,6 +25,7 @@ public sealed partial class TrackRowViewModel : ObservableObject
                 AlbumName = t.Album?.Name ?? string.Empty;
                 DurationSeconds = t.Duration;
                 TrackNumber = t.TrackNumber > 0 ? t.TrackNumber : index;
+                DiscNumber = t.DiscNumber > 0 ? t.DiscNumber : 1;
                 break;
             case Item g:
                 PrimaryArtist = g.Artists?.FirstOrDefault();
@@ -35,17 +36,20 @@ public sealed partial class TrackRowViewModel : ObservableObject
                 AlbumName = g.Album?.Name ?? string.Empty;
                 DurationSeconds = g.Duration ?? 0;
                 TrackNumber = g.TrackNumber is > 0 ? g.TrackNumber.Value : index;
+                DiscNumber = g.DiscNumber is > 0 ? g.DiscNumber.Value : 1;
                 break;
             default:
                 ArtistName = string.Empty;
                 AlbumName = string.Empty;
                 DurationSeconds = 0;
                 TrackNumber = index;
+                DiscNumber = 1;
                 break;
         }
 
         DurationText = FormatTime(DurationSeconds);
         TrackNumberText = TrackNumber > 0 ? TrackNumber.ToString() : string.Empty;
+        DiscHeaderText = $"Disc {DiscNumber}";
     }
 
     public MediaItemBase Item { get; }
@@ -55,6 +59,8 @@ public sealed partial class TrackRowViewModel : ObservableObject
     public bool CanOpenAlbum => AlbumItem is { ItemId.Length: > 0, Provider.Length: > 0 };
     public int Index { get; }
     public int TrackNumber { get; }
+    public int DiscNumber { get; }
+    public string DiscHeaderText { get; }
     public string TrackNumberText { get; }
     public string Title { get; }
     public string ArtistName { get; }
@@ -65,6 +71,9 @@ public sealed partial class TrackRowViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isFavorite;
+
+    [ObservableProperty]
+    private bool _showDiscHeader;
 
     public static string FormatTime(double seconds)
     {

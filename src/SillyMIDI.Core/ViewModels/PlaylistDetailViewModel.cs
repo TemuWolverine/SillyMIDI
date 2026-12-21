@@ -11,6 +11,7 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase
 {
     private readonly IMusicAssistantService _service;
     private readonly INavigationService _nav;
+    private List<TrackRowViewModel> _allTracks = [];
 
     public PlaylistDetailViewModel(Playlist playlist, IMusicAssistantService service, INavigationService nav)
     {
@@ -19,6 +20,7 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase
         _nav = nav;
         Title = playlist.Name;
         OwnerText = string.IsNullOrWhiteSpace(playlist.Owner) ? "Playlist" : playlist.Owner;
+        _summaryText = OwnerText;
         ImageUrl = ImageUrlHelper.ResolveMediaImageUrl(playlist, service.CurrentServerUrl, 512);
         _isFavorite = playlist.Favorite ?? false;
         _editName = playlist.Name ?? string.Empty;
@@ -30,6 +32,14 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase
     public string OwnerText { get; }
     public string? ImageUrl { get; }
     public bool IsEditable { get; }
+
+    [ObservableProperty]
+    private string _summaryText = string.Empty;
+
+    [ObservableProperty]
+    private string _filterText = string.Empty;
+
+    partial void OnFilterTextChanged(string value) => ApplyFilter();
 
     [ObservableProperty]
     private bool _isFavorite;
@@ -99,8 +109,14 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase
                 return tracks.Select((t, i) => new TrackRowViewModel(t, serverUrl, i + 1)).ToList();
             });
 
-            Tracks.ReplaceAll(rows);
-            IsEmpty = Tracks.Count == 0;
+            _allTracks = rows;
+            var totalSeconds = rows.Sum(r => r.DurationSeconds);
+            var countText = rows.Count == 1 ? "1 track" : $"{rows.Count} tracks";
+            SummaryText = totalSeconds > 0
+                ? $"{OwnerText} · {countText} · {TrackRowViewModel.FormatTime(totalSeconds)}"
+                : $"{OwnerText} · {countText}";
+
+            ApplyFilter();
         }
         catch (Exception ex)
         {
@@ -110,6 +126,20 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase
         {
             IsLoading = false;
         }
+    }
+
+    private void ApplyFilter()
+    {
+        var query = FilterText.Trim();
+        var filtered = string.IsNullOrEmpty(query)
+            ? _allTracks
+            : _allTracks.Where(t =>
+                (t.Title?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                t.ArtistName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                t.AlbumName.Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        Tracks.ReplaceAll(filtered);
+        IsEmpty = Tracks.Count == 0;
     }
 
     [RelayCommand]

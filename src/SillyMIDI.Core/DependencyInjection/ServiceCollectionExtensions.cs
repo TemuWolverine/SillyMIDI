@@ -154,7 +154,10 @@ public static class ServiceCollectionExtensions
         services.AddTransient<HomeViewModel>(sp =>
             new HomeViewModel(sp.GetRequiredService<IMusicAssistantService>(), sp.GetRequiredService<INavigationService>()));
         services.AddTransient<SearchViewModel>(sp =>
-            new SearchViewModel(sp.GetRequiredService<IMusicAssistantService>(), sp.GetRequiredService<INavigationService>()));
+            new SearchViewModel(
+                sp.GetRequiredService<IMusicAssistantService>(),
+                sp.GetRequiredService<INavigationService>(),
+                sp.GetRequiredService<IAppConfigService>()));
         services.AddTransient<ArtistsViewModel>(sp =>
             new ArtistsViewModel(sp.GetRequiredService<IMusicAssistantService>(), sp.GetRequiredService<INavigationService>()));
         services.AddTransient<AlbumsViewModel>(sp =>

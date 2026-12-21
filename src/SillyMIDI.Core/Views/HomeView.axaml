@@ -127,6 +127,12 @@
                                          Width="18"
                                          Height="18"
                                          VerticalAlignment="Center" />
+        <Button Classes="Text"
+                Content="View history"
+                Command="{Binding OpenHistoryCommand}"
+                VerticalAlignment="Center"
+                ToolTip.Tip="Open full listening history"
+                AutomationProperties.Name="View listening history" />
       </WrapPanel>
 
       <Border IsVisible="{Binding HasError}"

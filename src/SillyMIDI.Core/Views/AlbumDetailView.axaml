@@ -53,6 +53,12 @@
         </StackPanel>
       </Grid>
 
+      <TextBox Classes="SearchPill"
+               Text="{Binding FilterText}"
+               PlaceholderText="Filter album tracks..."
+               MaxWidth="320"
+               HorizontalAlignment="Left" />
+
       <Border IsVisible="{Binding HasError}" CornerRadius="16" Padding="16" Background="{DynamicResource ErrorContainer}">
         <TextBlock Classes="BodyMedium" Text="{Binding ErrorMessage}" Foreground="{DynamicResource OnErrorContainer}" TextWrapping="Wrap" />
       </Border>
@@ -74,7 +80,13 @@
         </ListBox.ItemsPanel>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:TrackRowViewModel">
-            <Border Classes="TrackRow" behaviors:MediaContextMenuBehavior.TrackMenu="True">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="LabelMedium"
+                         Text="{Binding DiscHeaderText}"
+                         IsVisible="{Binding ShowDiscHeader}"
+                         Foreground="{DynamicResource Primary}"
+                         Margin="10,10,0,4" />
+              <Border Classes="TrackRow" behaviors:MediaContextMenuBehavior.TrackMenu="True">
               <Grid ColumnDefinitions="32,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12">
                 <TextBlock Grid.Column="0" Classes="BodySmall" Text="{Binding TrackNumberText}" Foreground="{DynamicResource OnSurfaceVariant}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
@@ -99,6 +111,7 @@
                 </Button>
               </Grid>
             </Border>
+            </StackPanel>
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>

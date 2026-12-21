@@ -28,9 +28,16 @@
                          Text="{Binding ViewModel.Description}"
                          IsVisible="{Binding ViewModel.HasDescription}"
                          Foreground="{DynamicResource OnSurfaceVariant}"
-                         MaxLines="3"
+                         MaxLines="{Binding ViewModel.DescriptionMaxLines}"
                          TextTrimming="CharacterEllipsis"
                          TextWrapping="Wrap" />
+              <Button Classes="Text"
+                      Padding="0"
+                      MinHeight="0"
+                      HorizontalAlignment="Left"
+                      IsVisible="{Binding ViewModel.CanExpandDescription}"
+                      Content="{Binding ViewModel.DescriptionToggleText}"
+                      Command="{Binding ViewModel.ToggleDescriptionCommand}" />
               <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
                 <Button Classes="Filled" Command="{Binding ViewModel.PlayArtistCommand}">
                   <StackPanel Orientation="Horizontal" Spacing="8">

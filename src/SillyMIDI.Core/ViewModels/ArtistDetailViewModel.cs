@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SillyMIDI.MusicAssistant;
 using SillyMIDI.MusicAssistant.Models;
@@ -26,6 +27,7 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase
         ImageUrl = ImageUrlHelper.ResolveMediaImageUrl(artist, service.CurrentServerUrl, 512);
         Description = artist.Metadata?.Description;
         HasDescription = !string.IsNullOrWhiteSpace(Description);
+        CanExpandDescription = (Description?.Length ?? 0) > 180;
         DisplayItems.ReplaceAll([new ArtistHeroSection(this)]);
     }
 
@@ -33,6 +35,22 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase
     public string? ImageUrl { get; }
     public string? Description { get; }
     public bool HasDescription { get; }
+    public bool CanExpandDescription { get; }
+
+    [ObservableProperty]
+    private bool _isDescriptionExpanded;
+
+    public int DescriptionMaxLines => IsDescriptionExpanded ? 0 : 3;
+    public string DescriptionToggleText => IsDescriptionExpanded ? "Show less" : "Read more";
+
+    partial void OnIsDescriptionExpandedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(DescriptionMaxLines));
+        OnPropertyChanged(nameof(DescriptionToggleText));
+    }
+
+    [RelayCommand]
+    private void ToggleDescription() => IsDescriptionExpanded = !IsDescriptionExpanded;
     public BulkObservableCollection<MediaCardViewModel> Albums { get; } = [];
     public BulkObservableCollection<TrackRowViewModel> Tracks { get; } = [];
     public BulkObservableCollection<object> DisplayItems { get; } = [];

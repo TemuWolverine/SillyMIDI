@@ -19,5 +19,7 @@ public sealed class AppConfig
     [JsonConverter(typeof(JsonStringEnumConverter<LogLevel>))]
     public LogLevel FileLogLevel { get; set; } = LogLevel.Information;
 
+    public List<string> RecentSearches { get; set; } = [];
+
     public WindowPlacementSettings? WindowPlacement { get; set; }
 }

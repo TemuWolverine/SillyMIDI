@@ -72,6 +72,9 @@ public sealed partial class HomeViewModel : PageViewModelBase
     }
 
     [RelayCommand]
+    private void OpenHistory() => _nav.Push(new HistoryViewModel(_service, _nav));
+
+    [RelayCommand]
     private async Task ReloadAsync()
     {
         var version = Interlocked.Increment(ref _loadVersion);

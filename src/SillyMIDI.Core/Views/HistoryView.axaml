@@ -1,0 +1,87 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SillyMIDI.ViewModels"
+             xmlns:behaviors="using:SillyMIDI.Behaviors"
+             xmlns:controls="using:SillyMIDI.Controls"
+             xmlns:theme="using:CCSWE.Avalonia.Material"
+             x:Class="SillyMIDI.Views.HistoryView"
+             x:DataType="vm:HistoryViewModel">
+  <Grid RowDefinitions="Auto,*" Margin="24,16,24,16" RowSpacing="12">
+    <StackPanel Grid.Row="0" Spacing="10">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <StackPanel Grid.Column="0" Spacing="2">
+          <TextBlock Classes="HeadlineMedium" Text="Listening History" />
+          <TextBlock Classes="BodyMedium" Text="Recently played tracks across your library." Foreground="{DynamicResource OnSurfaceVariant}" />
+        </StackPanel>
+        <Button Grid.Column="1" Classes="TransportIcon" Command="{Binding ReloadCommand}" ToolTip.Tip="Refresh history" AutomationProperties.Name="Refresh listening history" VerticalAlignment="Center">
+          <PathIcon Data="{DynamicResource IconRefresh}" Width="20" Height="20" />
+        </Button>
+      </Grid>
+
+      <Border IsVisible="{Binding HasError}" CornerRadius="16" Padding="16" Background="{DynamicResource ErrorContainer}">
+        <TextBlock Classes="BodyMedium" Text="{Binding ErrorMessage}" Foreground="{DynamicResource OnErrorContainer}" TextWrapping="Wrap" />
+      </Border>
+    </StackPanel>
+
+    <Panel Grid.Row="1">
+      <ListBox Classes="VirtualizedList"
+               ItemsSource="{Binding Tracks}"
+               IsVisible="{Binding !IsLoading}"
+               behaviors:ScrollPositionBehavior.RememberPosition="True">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:TrackRowViewModel">
+            <Border Classes="TrackRow" behaviors:MediaContextMenuBehavior.TrackMenu="True">
+              <Grid ColumnDefinitions="Auto,1.4*,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+                <controls:AsyncArtworkImage Grid.Column="0" Width="42" Height="42" DecodeWidth="96" ArtworkCornerRadius="10" ImageUrl="{Binding ImageUrl}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                  <TextBlock Classes="BodyLarge" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                  <Button Classes="Text" Padding="0" MinHeight="0" HorizontalAlignment="Left" IsVisible="{Binding CanOpenArtist}" Click="OnTrackArtistClick">
+                    <TextBlock Classes="BodySmall" Text="{Binding ArtistName}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                  </Button>
+                  <TextBlock Classes="BodySmall" Text="{Binding ArtistName}" IsVisible="{Binding !CanOpenArtist}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                </StackPanel>
+                <Panel Grid.Column="2" VerticalAlignment="Center">
+                  <Button Classes="Text" Padding="0" MinHeight="0" HorizontalAlignment="Left" IsVisible="{Binding CanOpenAlbum}" Click="OnTrackAlbumClick">
+                    <TextBlock Classes="BodySmall" Text="{Binding AlbumName}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                  </Button>
+                  <TextBlock Classes="BodySmall" Text="{Binding AlbumName}" IsVisible="{Binding !CanOpenAlbum}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                </Panel>
+                <TextBlock Grid.Column="3" Classes="BodySmall" Text="{Binding DurationText}" Foreground="{DynamicResource OnSurfaceVariant}" VerticalAlignment="Center" Margin="8,0" />
+                <Button Grid.Column="4" Classes="TransportIcon" Classes.Active="{Binding IsFavorite}" Click="OnToggleFavoriteClick" ToolTip.Tip="Favorite" AutomationProperties.Name="Toggle favorite">
+                  <Panel>
+                    <PathIcon Data="{DynamicResource IconHeartOutline}" Width="16" Height="16" IsVisible="{Binding !IsFavorite}" />
+                    <PathIcon Data="{DynamicResource IconHeart}" Width="16" Height="16" IsVisible="{Binding IsFavorite}" />
+                  </Panel>
+                </Button>
+                <Button Grid.Column="5" Classes="TransportIcon" Click="OnPlayTrackClick" ToolTip.Tip="Play now" AutomationProperties.Name="Play track">
+                  <PathIcon Data="{DynamicResource IconPlay}" Width="18" Height="18" />
+                </Button>
+                <Button Grid.Column="6" Classes="TransportIcon" Click="OnAddQueueClick" ToolTip.Tip="Add to queue" AutomationProperties.Name="Add to queue">
+                  <PathIcon Data="{DynamicResource IconQueueAdd}" Width="18" Height="18" />
+                </Button>
+                <Button Grid.Column="7" Classes="TransportIcon" Click="OnMoreClick" ToolTip.Tip="More actions" AutomationProperties.Name="More track actions">
+                  <PathIcon Data="{DynamicResource IconMoreVert}" Width="18" Height="18" />
+                </Button>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <StackPanel IsVisible="{Binding IsLoading}" Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <theme:CircularProgressIndicator IsIndeterminate="True" Width="36" Height="36" />
+        <TextBlock Classes="BodyMedium" Text="Loading history..." Foreground="{DynamicResource OnSurfaceVariant}" />
+      </StackPanel>
+
+      <StackPanel IsVisible="{Binding IsEmpty}" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <PathIcon Data="{DynamicResource IconTrack}" Width="40" Height="40" Foreground="{DynamicResource OnSurfaceVariant}" Opacity="0.6" />
+        <TextBlock Classes="TitleMedium" Text="No listening history yet" HorizontalAlignment="Center" />
+      </StackPanel>
+    </Panel>
+  </Grid>
+</UserControl>

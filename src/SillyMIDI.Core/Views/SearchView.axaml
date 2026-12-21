@@ -22,6 +22,47 @@
                     IsChecked="{Binding LibraryOnly}"
                     VerticalAlignment="Center" />
         </Grid>
+
+        <!-- Search Filter Chips -->
+        <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasAnyResults}">
+          <Button Classes="ThemeSegment" Classes.Selected="{Binding IsFilterAll}" Content="All" Command="{Binding SelectFilterAllCommand}" Padding="14,6" MinHeight="32" />
+          <Button Classes="ThemeSegment" Classes.Selected="{Binding IsFilterTracks}" Content="Tracks" Command="{Binding SelectFilterTracksCommand}" Padding="14,6" MinHeight="32" />
+          <Button Classes="ThemeSegment" Classes.Selected="{Binding IsFilterAlbums}" Content="Albums" Command="{Binding SelectFilterAlbumsCommand}" Padding="14,6" MinHeight="32" />
+          <Button Classes="ThemeSegment" Classes.Selected="{Binding IsFilterArtists}" Content="Artists" Command="{Binding SelectFilterArtistsCommand}" Padding="14,6" MinHeight="32" />
+          <Button Classes="ThemeSegment" Classes.Selected="{Binding IsFilterPlaylists}" Content="Playlists" Command="{Binding SelectFilterPlaylistsCommand}" Padding="14,6" MinHeight="32" />
+        </StackPanel>
+
+        <!-- Recent Searches -->
+        <StackPanel Spacing="8" IsVisible="{Binding HasRecentSearches}">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" Classes="LabelLarge" Text="Recent searches" Foreground="{DynamicResource OnSurfaceVariant}" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="Text" Content="Clear all" Command="{Binding ClearRecentSearchesCommand}" />
+          </Grid>
+          <ItemsControl ItemsSource="{Binding RecentSearches}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <Border CornerRadius="999"
+                        Padding="10,4,4,4"
+                        Margin="0,0,8,8"
+                        Background="{DynamicResource SurfaceContainerHigh}">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Button Classes="Text" Padding="2,0" MinHeight="0" Click="OnRecentSearchClick">
+                      <TextBlock Classes="LabelMedium" Text="{Binding}" VerticalAlignment="Center" />
+                    </Button>
+                    <Button Classes="TransportIcon" Width="22" Height="22" Click="OnRemoveRecentSearchClick" ToolTip.Tip="Remove" AutomationProperties.Name="Remove recent search">
+                      <PathIcon Data="{DynamicResource IconClose}" Width="12" Height="12" />
+                    </Button>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
       </StackPanel>
 
       <StackPanel IsVisible="{Binding IsLoading}"
