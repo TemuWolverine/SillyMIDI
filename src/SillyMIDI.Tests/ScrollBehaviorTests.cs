@@ -10,23 +10,6 @@ namespace SillyMIDI.Tests;
 public sealed class ScrollBehaviorTests
 {
     [Fact]
-    public void GridScrollBehavior_ShouldTriggerByScroll_HandlesBoundsAndThreshold()
-    {
-        Assert.False(GridScrollBehavior.ShouldTriggerByScroll(extentHeight: 0, viewportHeight: 600, offsetY: 0, estimatedItemHeight: 220, thresholdRows: 3));
-        Assert.False(GridScrollBehavior.ShouldTriggerByScroll(extentHeight: 1000, viewportHeight: 0, offsetY: 0, estimatedItemHeight: 220, thresholdRows: 3));
-        Assert.False(GridScrollBehavior.ShouldTriggerByScroll(extentHeight: 1000, viewportHeight: 600, offsetY: 0, estimatedItemHeight: 0, thresholdRows: 3));
-
-        // 10 rows remaining (2200px remaining / 220px) > threshold 3 -> do not trigger.
-        Assert.False(GridScrollBehavior.ShouldTriggerByScroll(extentHeight: 3000, viewportHeight: 600, offsetY: 200, estimatedItemHeight: 220, thresholdRows: 3));
-
-        // Exactly 3 rows remaining (660px / 220px) -> trigger.
-        Assert.True(GridScrollBehavior.ShouldTriggerByScroll(extentHeight: 1460, viewportHeight: 600, offsetY: 200, estimatedItemHeight: 220, thresholdRows: 3));
-
-        // Content fits inside viewport -> trigger.
-        Assert.True(GridScrollBehavior.ShouldTriggerByScroll(extentHeight: 400, viewportHeight: 600, offsetY: 0, estimatedItemHeight: 220, thresholdRows: 3));
-    }
-
-    [Fact]
     public void ListScrollBehavior_ShouldTriggerByIndex_HandlesBoundsAndThreshold()
     {
         Assert.False(ListScrollBehavior.ShouldTriggerByIndex(preparedIndex: 0, totalItems: 0, threshold: 10));

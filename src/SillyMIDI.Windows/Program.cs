@@ -14,7 +14,7 @@ internal static class Program
     {
         VelopackApp.Build().Run();
 
-        var paths = new WindowsPlatformPaths();
+        var paths = new DefaultPlatformPaths();
         using var singleInstance = SingleInstanceGuard.TryAcquire(paths.GetConfigDirectory());
         if (!singleInstance.IsPrimaryInstance)
         {
@@ -32,7 +32,7 @@ internal static class Program
     {
         App.ConfigureHostServices(services =>
         {
-            services.AddSingleton<IPlatformPaths>(_ => new WindowsPlatformPaths());
+            services.AddSingleton<IPlatformPaths>(_ => new DefaultPlatformPaths());
             services.AddSingleton<IAudioPlaybackService>(sp => new WindowsAudioPlaybackService(sp.GetRequiredService<ILoggerFactory>()));
             services.AddSingleton<IUpdateService>(sp => new VelopackUpdateService(
                 UpdateConstants.GitHubRepositoryUrl,

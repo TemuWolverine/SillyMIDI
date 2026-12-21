@@ -8,12 +8,23 @@ using Xunit;
 
 namespace SillyMIDI.Tests;
 
-public sealed class PlayerGroupingTests
+public sealed class PlayerGroupingTests : IDisposable
 {
-    private static AppConfigService CreateConfigService()
+    private readonly List<TempDirectory> _tempDirs = [];
+
+    private AppConfigService CreateConfigService()
     {
-        var tempPath = Path.Combine(Path.GetTempPath(), $"sillymidi-test-{Guid.NewGuid()}", "config.json");
-        return new AppConfigService(new AppConfigStore(tempPath));
+        var tempDir = new TempDirectory();
+        _tempDirs.Add(tempDir);
+        return new AppConfigService(new AppConfigStore(tempDir.FilePath("config.json")));
+    }
+
+    public void Dispose()
+    {
+        foreach (var dir in _tempDirs)
+        {
+            dir.Dispose();
+        }
     }
 
     [Fact]

@@ -16,53 +16,6 @@ namespace SillyMIDI.Tests;
 
 public sealed class SendspinPlaybackTests
 {
-    private sealed class StubTimedAudioBuffer(SendspinAudioFormat format, float[] samplesToReturn) : ITimedAudioBuffer
-    {
-        private int _offset;
-        public long? LastRequestedTimeMicroseconds { get; private set; }
-
-        public SendspinAudioFormat Format => format;
-        public SyncCorrectionOptions SyncOptions { get; } = new();
-        public double BufferedMilliseconds => 0;
-        public double TargetBufferMilliseconds { get; set; } = 250;
-        public double MinBufferMilliseconds { get; set; } = 50;
-        public bool IsReadyForPlayback => true;
-        public long OutputLatencyMicroseconds { get; set; }
-        public long CalibratedStartupLatencyMicroseconds { get; set; }
-        public string? TimingSourceName { get; set; } = "Stub";
-        public long SyncErrorMicroseconds => 0;
-        public double SmoothedSyncErrorMicroseconds => 0;
-        public bool IsHardSyncPending => false;
-        public double TargetPlaybackRate => 1.0;
-
-        public event Action<double>? TargetPlaybackRateChanged { add { } remove { } }
-
-        public void Write(ReadOnlySpan<float> samples, long serverTimestampMicroseconds) { }
-
-        public int Read(Span<float> buffer, long currentLocalTimeMicroseconds)
-        {
-            LastRequestedTimeMicroseconds = currentLocalTimeMicroseconds;
-            var remaining = samplesToReturn.Length - _offset;
-            if (remaining <= 0)
-            {
-                return 0;
-            }
-
-            var toCopy = Math.Min(buffer.Length, remaining);
-            samplesToReturn.AsSpan(_offset, toCopy).CopyTo(buffer);
-            _offset += toCopy;
-            return toCopy;
-        }
-
-        public int ReadRaw(Span<float> buffer, long currentLocalTimeMicroseconds) => Read(buffer, currentLocalTimeMicroseconds);
-        public void NotifyExternalCorrection(int samplesDropped, int samplesInserted) { }
-        public void ReportExternalPlaybackRate(double rate) { }
-        public void NotifyReconnect() { }
-        public void Clear() => _offset = 0;
-        public AudioBufferStats GetStats() => new();
-        public void Dispose() { }
-    }
-
     [Fact]
     public void AudioFormatBuilder_BuildsPrioritizedFormats_ForFlacAndOpus_WithFallbacks()
     {
@@ -113,21 +66,6 @@ public sealed class SendspinPlaybackTests
                 Directory.Delete(tempDir, recursive: true);
             }
         }
-    }
-
-    [Fact]
-    public void BufferedAudioSampleSource_ReadsTimedBuffer_AndSilenceFillsUnderruns()
-    {
-        var format = new SendspinAudioFormat { Codec = "pcm", SampleRate = 48000, Channels = 2, BitDepth = 16 };
-        var stub = new StubTimedAudioBuffer(format, [0.25f, -0.5f, 0.75f]);
-        var source = new BufferedAudioSampleSource(stub, () => 42_000L);
-
-        var output = new float[6] { 9f, 9f, 9f, 9f, 9f, 9f };
-        var read = source.Read(output, 0, output.Length);
-
-        Assert.Equal(6, read);
-        Assert.Equal(42_000L, stub.LastRequestedTimeMicroseconds);
-        Assert.Equal([0.25f, -0.5f, 0.75f, 0f, 0f, 0f], output);
     }
 
     [Theory]

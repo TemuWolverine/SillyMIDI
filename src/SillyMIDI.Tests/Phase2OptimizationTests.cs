@@ -8,12 +8,23 @@ using Xunit;
 
 namespace SillyMIDI.Tests;
 
-public sealed class Phase2OptimizationTests
+public sealed class Phase2OptimizationTests : IDisposable
 {
-    private static AppConfigService CreateConfigService()
+    private readonly List<TempDirectory> _tempDirs = [];
+
+    private AppConfigService CreateConfigService()
     {
-        var tempPath = Path.Combine(Path.GetTempPath(), $"sillymidi-test-{Guid.NewGuid()}", "config.json");
-        return new AppConfigService(new AppConfigStore(tempPath));
+        var tempDir = new TempDirectory();
+        _tempDirs.Add(tempDir);
+        return new AppConfigService(new AppConfigStore(tempDir.FilePath("config.json")));
+    }
+
+    public void Dispose()
+    {
+        foreach (var dir in _tempDirs)
+        {
+            dir.Dispose();
+        }
     }
 
     private sealed class TestableNavigationService : INavigationService
@@ -109,7 +120,7 @@ public sealed class Phase2OptimizationTests
 
         // Activating Now Playing flushes dirty track & queue state.
         nav.SetPage(nowPlaying);
-        await Task.Delay(50);
+        await TestHelpers.WaitUntilAsync(() => fake.GetQueueItemsCallCount == 1 && fake.GetTrackCallCount == 1);
 
         Assert.Equal(1, fake.GetQueueItemsCallCount);
         Assert.Equal(1, fake.GetTrackCallCount);
@@ -124,7 +135,7 @@ public sealed class Phase2OptimizationTests
 
         // Returning flushes the pending dirty queue update.
         nav.SetPage(nowPlaying);
-        await Task.Delay(50);
+        await TestHelpers.WaitUntilAsync(() => fake.GetQueueItemsCallCount == 2);
 
         Assert.Equal(2, fake.GetQueueItemsCallCount);
     }
@@ -220,7 +231,7 @@ public sealed class Phase2OptimizationTests
         }
         Assert.Single(fake.VolumeCalls);
 
-        await Task.Delay(120);
+        await TestHelpers.WaitUntilAsync(() => fake.VolumeCalls.Count == 2);
         Assert.Equal([("p1", 20), ("p1", 50)], fake.VolumeCalls);
     }
 

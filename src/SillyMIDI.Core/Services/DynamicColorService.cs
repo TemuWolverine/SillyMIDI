@@ -313,16 +313,7 @@ public sealed class DynamicColorService : IDynamicColorService
         return (lighter + 0.05) / (darker + 0.05);
     }
 
-    private static double RelativeLuminance(Color c)
-    {
-        static double Linearize(byte channel)
-        {
-            var s = channel / 255.0;
-            return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
-        }
-
-        return 0.2126 * Linearize(c.R) + 0.7152 * Linearize(c.G) + 0.0722 * Linearize(c.B);
-    }
+    private static double RelativeLuminance(Color c) => DominantColorExtractor.GetRelativeLuminance(c);
 
     private static Color EnsureContrast(Color preferred, Color background, double minRatio)
     {

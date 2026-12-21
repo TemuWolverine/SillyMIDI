@@ -41,6 +41,21 @@ jobs:
           echo "android-version-code=$ANDROID_CODE" >> "$GITHUB_OUTPUT"
           echo "Resolved version=$VER, android-version-code=$ANDROID_CODE"
 
+  test:
+    needs:
+      - generate-version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - name: Setup .NET 11.0.x
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '11.0.x'
+      - name: Run unit tests
+        run: dotnet test src/SillyMIDI.Tests/SillyMIDI.Tests.csproj -c Release --nologo
+
   windowsbuild:
     needs:
       - generate-version
@@ -184,6 +199,7 @@ jobs:
   velopack:
     needs:
       - generate-version
+      - test
       - windowsbuild
       - linuxbuild
       - linuxbuildarm64

@@ -3,13 +3,10 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>SillyMIDI.Linux</RootNamespace>
     <AssemblyName>SillyMIDI</AssemblyName>
     <PublishAot>true</PublishAot>
     <IsAotCompatible>true</IsAotCompatible>
-    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
     <OptimizationPreference>Speed</OptimizationPreference>
     <StripSymbols>true</StripSymbols>
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
@@ -17,16 +14,16 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia.HarfBuzz" Version="12.2.2" />
-    <PackageReference Include="Avalonia.Skia" Version="12.2.2" />
-    <PackageReference Include="Avalonia.X11" Version="12.2.2" />
-    <PackageReference Include="Silk.NET.OpenAL" Version="2.23.0" />
-    <PackageReference Include="Silk.NET.OpenAL.Soft.Native" Version="1.23.1" />
-    <PackageReference Include="Velopack" Version="1.2.161" />
+    <PackageReference Include="Avalonia.HarfBuzz" />
+    <PackageReference Include="Avalonia.Skia" />
+    <PackageReference Include="Avalonia.X11" />
+    <PackageReference Include="Silk.NET.OpenAL" />
+    <PackageReference Include="Silk.NET.OpenAL.Soft.Native" />
+    <PackageReference Include="Velopack" />
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\SillyMIDI.Windows\Platform\VelopackUpdateService.cs" Link="Platform\VelopackUpdateService.cs" />
+    <Compile Include="..\Shared\Platform\VelopackUpdateService.cs" Link="Platform\VelopackUpdateService.cs" />
   </ItemGroup>
 
   <ItemGroup>

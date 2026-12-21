@@ -162,7 +162,7 @@ public sealed class Phase1OptimizationTests
             transport.FetchBytesAsync(url)
         };
 
-        await Task.Delay(30);
+        await TestHelpers.WaitUntilAsync(() => Volatile.Read(ref handler.RequestCount) == 1);
         Assert.Equal(1, Volatile.Read(ref handler.RequestCount));
 
         cancelledCts.Cancel();

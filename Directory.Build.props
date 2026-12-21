@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup Condition="!$(MSBuildProjectDirectory.Contains('SillyMIDI.MusicAssistant'))">
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+</Project>

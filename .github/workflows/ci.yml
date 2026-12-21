@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Setup .NET SDKs
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: |
+            8.0.x
+            11.0.x
+
+      - name: Build SillyMIDI.MusicAssistant (net8.0 & net10.0)
+        run: dotnet build src/SillyMIDI.MusicAssistant/src/SillyMIDI.MusicAssistant/SillyMIDI.MusicAssistant.csproj -c Release --nologo
+
+      - name: Build SillyMIDI.Windows (managed check)
+        run: dotnet build src/SillyMIDI.Windows/SillyMIDI.Windows.csproj -c Release -p:PublishAot=false --nologo
+
+      - name: Build SillyMIDI.Linux (managed check)
+        run: dotnet build src/SillyMIDI.Linux/SillyMIDI.Linux.csproj -c Release -p:PublishAot=false --nologo
+
+      - name: Run unit tests
+        run: dotnet test src/SillyMIDI.Tests/SillyMIDI.Tests.csproj -c Release --nologo

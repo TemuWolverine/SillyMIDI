@@ -36,8 +36,29 @@ public sealed class OffUiThreadingTests
         var notifications = 0;
         vm.Tracks.CollectionChanged += (_, _) => notifications++;
 
-        var callerThreadId = Environment.CurrentManagedThreadId;
-        await vm.ReloadCommand.ExecuteAsync(null);
+        // Execute from a dedicated non-ThreadPool thread so Task.Run can never collide with the caller's thread ID.
+        var tcs = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var callerId = Environment.CurrentManagedThreadId;
+                vm.ReloadCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+                tcs.TrySetResult(callerId);
+            }
+            catch (Exception ex)
+            {
+                tcs.TrySetException(ex);
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "OffUiThreadingTests-Caller"
+        };
+        thread.Start();
+
+        var callerThreadId = await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        thread.Join(TimeSpan.FromSeconds(2));
 
         Assert.NotNull(fake.LastGetTracksThreadId);
         Assert.NotEqual(callerThreadId, fake.LastGetTracksThreadId);

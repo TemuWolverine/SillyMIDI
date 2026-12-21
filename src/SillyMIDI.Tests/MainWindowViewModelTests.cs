@@ -76,7 +76,7 @@ public sealed class MainWindowViewModelTests
             using (pbOn)
             {
                 await vmOn.InitializeAsync();
-                await Task.Delay(50);
+                await TestHelpers.WaitUntilAsync(() => updatesOn.CheckCallCount == 1 && vmOn.HasAvailableUpdate && vmOn.ShowUpdateBanner);
 
                 Assert.Equal(1, updatesOn.CheckCallCount);
                 Assert.True(vmOn.HasAvailableUpdate);

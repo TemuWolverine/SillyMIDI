@@ -212,7 +212,7 @@ public sealed class NowPlayingViewModelTests
 
             await playbackBar.LoadPlayersAsync();
             await nowPlaying.InitializeAsync();
-            await Task.Delay(50);
+            await TestHelpers.WaitUntilAsync(() => nowPlaying.QueueItems.Count == 2 && nowPlaying.TrackTitle == "The Distance");
 
             Assert.Equal("The Distance", nowPlaying.TrackTitle);
             Assert.Equal("CAKE", nowPlaying.ArtistName);
@@ -230,7 +230,7 @@ public sealed class NowPlayingViewModelTests
 
             // Switch to Lyrics tab -> triggers API lookup and syncs highlight with elapsed time.
             nowPlaying.SelectLyricsTabCommand.Execute(null);
-            await Task.Delay(50);
+            await TestHelpers.WaitUntilAsync(() => nowPlaying.HasLyrics && fakeService.GetTrackLyricsCallCount == 1);
 
             Assert.True(nowPlaying.ShowLyrics);
             Assert.True(nowPlaying.HasLyrics);

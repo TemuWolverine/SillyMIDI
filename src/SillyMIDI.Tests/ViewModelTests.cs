@@ -9,12 +9,23 @@ using Xunit;
 
 namespace SillyMIDI.Tests;
 
-public sealed class ViewModelTests
+public sealed class ViewModelTests : IDisposable
 {
-    private static AppConfigService CreateConfigService()
+    private readonly List<TempDirectory> _tempDirs = [];
+
+    private AppConfigService CreateConfigService()
     {
-        var tempPath = Path.Combine(Path.GetTempPath(), $"sillymidi-test-{Guid.NewGuid()}", "config.json");
-        return new AppConfigService(new AppConfigStore(tempPath));
+        var tempDir = new TempDirectory();
+        _tempDirs.Add(tempDir);
+        return new AppConfigService(new AppConfigStore(tempDir.FilePath("config.json")));
+    }
+
+    public void Dispose()
+    {
+        foreach (var dir in _tempDirs)
+        {
+            dir.Dispose();
+        }
     }
 
     [Fact]
@@ -120,7 +131,7 @@ public sealed class ViewModelTests
         using var vm = new PlaybackBarViewModel(fake, artworkBytes, dynamicColor, configService);
 
         await vm.LoadPlayersAsync();
-        await Task.Delay(50);
+        await TestHelpers.WaitUntilAsync(() => vm.WaveformPeaks is { Count: 4 });
 
         Assert.Equal([0.1, 0.5, 0.9, 0.3], vm.WaveformPeaks);
         Assert.Single(fake.WaveformCalls);
@@ -128,7 +139,7 @@ public sealed class ViewModelTests
         Assert.Equal(25.0, vm.ProgressPercent, precision: 3);
 
         fake.RaiseQueueUpdated(queue);
-        await Task.Delay(50);
+        await Task.Delay(30);
         Assert.Single(fake.WaveformCalls);
 
         await vm.CommitSeekPercentCommand.ExecuteAsync(50.0);
@@ -174,7 +185,7 @@ public sealed class ViewModelTests
         Assert.Equal(2, initialCallCount);
 
         waveformReady = true;
-        await Task.Delay(120);
+        await TestHelpers.WaitUntilAsync(() => fake.WaveformCalls.Count == initialCallCount + 1 && vm.WaveformPeaks is { Count: 3 });
 
         Assert.Equal(initialCallCount + 1, fake.WaveformCalls.Count);
         Assert.Equal(("trk-first", "tidal--abc"), fake.WaveformCalls[^1]);
@@ -220,7 +231,8 @@ public sealed class ViewModelTests
         Assert.Equal(2, track1InitialCalls);
 
         fake.RaiseQueueUpdated(new PlayerQueue { QueueId = "q1", ElapsedTime = 0, CurrentItem = track2 });
-        await Task.Delay(180);
+        await TestHelpers.WaitUntilAsync(() => fake.WaveformCalls.Count(c => c.ItemId == "trk-2") == 1 && vm.WaveformPeaks is { Count: 2 });
+        await Task.Delay(110);
 
         Assert.Equal(track1InitialCalls, fake.WaveformCalls.Count(c => c.ItemId == "trk-1"));
         Assert.Equal(1, fake.WaveformCalls.Count(c => c.ItemId == "trk-2"));
@@ -293,7 +305,7 @@ public sealed class ViewModelTests
         Assert.Equal("No player", vm.SelectedPlayerLabel);
 
         fake.RaisePlayerUpdated(new Player { PlayerId = "p_sillymidi", DisplayName = "SillyMIDI", Available = true, HideInUi = false });
-        await Task.Delay(30);
+        await TestHelpers.WaitUntilAsync(() => vm.HasSelectedPlayer);
 
         Assert.True(vm.HasSelectedPlayer);
         Assert.Equal("p_sillymidi", vm.SelectedPlayer?.PlayerId);

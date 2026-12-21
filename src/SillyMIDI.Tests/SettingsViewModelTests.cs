@@ -9,15 +9,26 @@ using Xunit;
 
 namespace SillyMIDI.Tests;
 
-public sealed class SettingsViewModelTests
+public sealed class SettingsViewModelTests : IDisposable
 {
-    private static (AppConfigService Config, FileLoggerSettings LogSettings, FakeLogFileLauncher Launcher) CreateDependencies()
+    private readonly List<TempDirectory> _tempDirs = [];
+
+    private (AppConfigService Config, FileLoggerSettings LogSettings, FakeLogFileLauncher Launcher) CreateDependencies()
     {
-        var tempDir = Path.Combine(Path.GetTempPath(), $"sillymidi-test-{Guid.NewGuid()}");
-        var configService = new AppConfigService(new AppConfigStore(Path.Combine(tempDir, "config.json")));
-        var logSettings = new FileLoggerSettings(Path.Combine(tempDir, "sillymidi.log"));
+        var tempDir = new TempDirectory();
+        _tempDirs.Add(tempDir);
+        var configService = new AppConfigService(new AppConfigStore(tempDir.FilePath("config.json")));
+        var logSettings = new FileLoggerSettings(tempDir.FilePath("sillymidi.log"));
         var launcher = new FakeLogFileLauncher();
         return (configService, logSettings, launcher);
+    }
+
+    public void Dispose()
+    {
+        foreach (var dir in _tempDirs)
+        {
+            dir.Dispose();
+        }
     }
 
     [Fact]
