@@ -17,13 +17,28 @@ namespace SillyMIDI.Android;
 public sealed class MainActivity : AvaloniaMainActivity
 {
     private const int LocalNetworkPermissionRequestCode = 1001;
+    private const int NotificationPermissionRequestCode = 1002;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
 
         VolumeControlStream = global::Android.Media.Stream.Music;
+        EnsureNotificationPermission();
         EnsureLocalNetworkPermission();
+    }
+
+    private void EnsureNotificationPermission()
+    {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(33))
+        {
+            return;
+        }
+
+        if (CheckSelfPermission(AndroidManifest.Permission.PostNotifications) != Permission.Granted)
+        {
+            RequestPermissions([AndroidManifest.Permission.PostNotifications], NotificationPermissionRequestCode);
+        }
     }
 
     private void EnsureLocalNetworkPermission()
