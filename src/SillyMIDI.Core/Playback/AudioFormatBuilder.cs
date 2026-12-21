@@ -16,6 +16,7 @@ public static class AudioFormatBuilder
         var formats = new List<AudioFormat>();
         var sampleRate = capabilities.NativeSampleRate;
         var bitDepth = capabilities.NativeBitDepth;
+        var flacBitDepth = Math.Min(bitDepth, 24);
         var channels = capabilities.Channels;
 
         if (string.Equals(preferredCodec, "flac", StringComparison.OrdinalIgnoreCase))
@@ -25,7 +26,7 @@ public static class AudioFormatBuilder
                 Codec = "flac",
                 SampleRate = sampleRate,
                 Channels = channels,
-                BitDepth = bitDepth
+                BitDepth = flacBitDepth
             });
 
             formats.Add(new AudioFormat
@@ -51,7 +52,7 @@ public static class AudioFormatBuilder
                 Codec = "flac",
                 SampleRate = sampleRate,
                 Channels = channels,
-                BitDepth = bitDepth
+                BitDepth = flacBitDepth
             });
         }
 

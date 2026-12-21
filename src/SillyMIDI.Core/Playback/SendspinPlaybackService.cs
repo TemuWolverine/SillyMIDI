@@ -27,10 +27,10 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
     private AudioPipeline? _audioPipeline;
     private SendspinIdentity? _identity;
     private Uri? _connectedEndpoint;
-    private AudioPlayerState _playerState = AudioPlayerState.Uninitialized;
-    private string? _lastError;
-    private bool _initialized;
-    private bool _disposed;
+    private volatile AudioPlayerState _playerState = AudioPlayerState.Uninitialized;
+    private volatile string? _lastError;
+    private volatile bool _initialized;
+    private int _disposed;
 
     public SendspinPlaybackService(
         IAudioPlaybackService audioPlayback,
@@ -108,18 +108,19 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
 
     private void EnsureInitialized()
     {
-        if (_disposed || !IsSupported || _initialized)
+        if (Volatile.Read(ref _disposed) != 0 || !IsSupported || _initialized)
         {
             return;
         }
 
         lock (_initLock)
         {
-            if (_disposed || _initialized)
+            if (Volatile.Read(ref _disposed) != 0 || _initialized)
             {
                 return;
             }
 
+            AudioPipeline? createdPipeline = null;
             try
             {
                 var sendspinDir = Path.Combine(_platformPaths.GetConfigDirectory(), "sendspin");
@@ -142,7 +143,7 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
 
                 var decoderFactory = new AudioDecoderFactory(_loggerFactory);
 
-                _audioPipeline = new AudioPipeline(
+                createdPipeline = new AudioPipeline(
                     _loggerFactory.CreateLogger<AudioPipeline>(),
                     decoderFactory,
                     clockSync,
@@ -165,6 +166,7 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
                     precisionTimer: null,
                     waitForConvergence: true,
                     convergenceTimeoutMs: 5000);
+                _audioPipeline = createdPipeline;
 
                 var capabilities = new ClientCapabilities
                 {
@@ -210,6 +212,19 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
             }
             catch (Exception ex)
             {
+                if (createdPipeline is not null && _sendspinClient is null)
+                {
+                    _audioPipeline = null;
+                    try
+                    {
+                        _ = Task.Run(async () => await createdPipeline.DisposeAsync().ConfigureAwait(false));
+                    }
+                    catch
+                    {
+                        // Best-effort cleanup of partially initialized pipeline.
+                    }
+                }
+
                 _playerState = AudioPlayerState.Error;
                 _lastError = $"Sendspin initialization failed: {ex.Message}";
                 _logger.LogError(ex, "Failed to initialize Sendspin playback service.");
@@ -219,7 +234,7 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
 
     public string? GetPairingToken()
     {
-        if (!IsSupported || _disposed)
+        if (!IsSupported || Volatile.Read(ref _disposed) != 0)
         {
             return null;
         }
@@ -240,7 +255,7 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
 
     public string? RotatePairingToken()
     {
-        if (!IsSupported || _disposed)
+        if (!IsSupported || Volatile.Read(ref _disposed) != 0)
         {
             return null;
         }
@@ -283,7 +298,7 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
         Func<string, CancellationToken, Task<bool>>? pairWithServerAsync = null,
         CancellationToken cancellationToken = default)
     {
-        if (!IsSupported || _disposed)
+        if (!IsSupported || Volatile.Read(ref _disposed) != 0)
         {
             return Task.CompletedTask;
         }
@@ -293,7 +308,7 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
             await _connectionGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                if (_disposed)
+                if (Volatile.Read(ref _disposed) != 0)
                 {
                     return;
                 }
@@ -312,7 +327,9 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
                     return;
                 }
 
-                if (IsConnected && _connectedEndpoint == endpointUri)
+                var currentState = _sendspinClient.ConnectionState;
+                if (_connectedEndpoint == endpointUri &&
+                    currentState is ConnectionState.Connected or ConnectionState.Connecting or ConnectionState.Handshaking or ConnectionState.Reconnecting)
                 {
                     return;
                 }
@@ -396,28 +413,53 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
             }
             finally
             {
-                _connectionGate.Release();
+                try
+                {
+                    _connectionGate.Release();
+                }
+                catch (ObjectDisposedException)
+                {
+                    // Ignore release races during disposal.
+                }
             }
         }, cancellationToken);
     }
 
     public Task DisconnectAsync()
     {
-        if (!IsSupported || _sendspinClient is null)
+        if (!IsSupported || Volatile.Read(ref _disposed) != 0 || _sendspinClient is null)
         {
             return Task.CompletedTask;
         }
 
         return Task.Run(async () =>
         {
-            await _connectionGate.WaitAsync().ConfigureAwait(false);
             try
             {
-                await DisconnectCoreAsync().ConfigureAwait(false);
+                await _connectionGate.WaitAsync().ConfigureAwait(false);
+            }
+            catch (ObjectDisposedException)
+            {
+                return;
+            }
+
+            try
+            {
+                if (Volatile.Read(ref _disposed) == 0)
+                {
+                    await DisconnectCoreAsync().ConfigureAwait(false);
+                }
             }
             finally
             {
-                _connectionGate.Release();
+                try
+                {
+                    _connectionGate.Release();
+                }
+                catch (ObjectDisposedException)
+                {
+                    // Ignore release races during disposal.
+                }
             }
         });
     }
@@ -536,14 +578,14 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
 
     public void Dispose()
     {
-        if (_disposed)
+        if (Volatile.Read(ref _disposed) != 0)
         {
             return;
         }
 
         try
         {
-            DisposeAsync().AsTask().Wait(DisposeTimeout);
+            Task.Run(() => DisposeAsync().AsTask()).Wait(DisposeTimeout);
         }
         catch
         {
@@ -553,12 +595,11 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
 
     public async ValueTask DisposeAsync()
     {
-        if (_disposed)
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
         {
             return;
         }
 
-        _disposed = true;
         UnsubscribeEvents();
 
         try
@@ -584,7 +625,5 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
         {
             _logger.LogDebug(ex, "Ignored error while disposing AudioPipeline.");
         }
-
-        _connectionGate.Dispose();
     }
 }

@@ -46,6 +46,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     private bool _suppressVolumeSend;
     private bool _suppressProgressSync;
     private bool _isUserSeeking;
+    private int _playerSelectionVersion;
     private double _elapsedAtLastSync;
     private DateTimeOffset _lastSyncUtc;
 
@@ -157,6 +158,16 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private string? _statusError;
+
+    public bool HasStatusError => !string.IsNullOrWhiteSpace(StatusError);
+
+    partial void OnStatusErrorChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasStatusError));
+    }
+
+    [RelayCommand]
+    private void DismissStatusError() => StatusError = null;
 
     public string ActiveGroupMembersLabel => ActiveGroupMemberCount == 1 ? "1 speaker" : $"{ActiveGroupMemberCount} speakers";
     public string VolumePercentText => $"{(int)Math.Round(VolumeLevel)}%";
@@ -272,6 +283,14 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     public void BeginSeek()
     {
         _isUserSeeking = true;
+    }
+
+    [RelayCommand]
+    public void CancelSeek()
+    {
+        _isUserSeeking = false;
+        ElapsedSeconds = _elapsedAtLastSync;
+        SyncProgressPercent();
     }
 
     [RelayCommand]
@@ -408,6 +427,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
             return;
         }
 
+        var selectionVersion = Interlocked.Increment(ref _playerSelectionVersion);
         foreach (var item in Players)
         {
             item.IsSelected = item.PlayerId == player.PlayerId;
@@ -442,6 +462,11 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         try
         {
             var queue = await _service.GetActiveQueueAsync(player.PlayerId);
+            if (selectionVersion != Volatile.Read(ref _playerSelectionVersion) ||
+                SelectedPlayer?.PlayerId != player.PlayerId)
+            {
+                return;
+            }
             ApplyQueueState(queue);
         }
         catch
@@ -777,7 +802,9 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (e.QueueId == ActiveQueue?.QueueId || e.QueueId == SelectedPlayer.PlayerId)
+        if (e.QueueId == ActiveQueue?.QueueId ||
+            e.QueueId == SelectedPlayer.PlayerId ||
+            e.QueueId == ResolveActiveGroupLeader()?.PlayerId)
         {
             _elapsedAtLastSync = e.ElapsedTime;
             _lastSyncUtc = DateTimeOffset.UtcNow;
@@ -938,9 +965,6 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         _waveformCts?.Dispose();
         _waveformCts = null;
 
-        _artworkColorCts?.Cancel();
-        _artworkColorCts?.Dispose();
-        _artworkColorCts = null;
         _lastWaveformTrackKey = null;
         WaveformPeaks = null;
     }
@@ -1664,6 +1688,53 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void SetStatusErrorOnUi(string message)
+    {
+        if (Application.Current is null || Dispatcher.UIThread.CheckAccess())
+        {
+            StatusError = message;
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(() => StatusError = message);
+        }
+    }
+
+    public void ResetForSignOut()
+    {
+        Interlocked.Increment(ref _playerSelectionVersion);
+        _progressTimer?.Stop();
+        CancelAllVolumeThrottles();
+        DetachAllPlayerHandlers();
+        _playersById.Clear();
+        Players.Clear();
+
+        _artworkColorCts?.Cancel();
+        _artworkColorCts?.Dispose();
+        _artworkColorCts = null;
+        _lastArtworkUrl = null;
+        _preferredPlayerId = null;
+        _isUserSeeking = false;
+        _elapsedAtLastSync = 0;
+
+        SelectedPlayer = null;
+        HasSelectedPlayer = false;
+        ActiveQueue = null;
+        IsPlaying = false;
+        IsGroupActive = false;
+        ActiveGroupMemberCount = 0;
+        CurrentTrackName = null;
+        CurrentArtistName = null;
+        TrackTitle = "Nothing playing";
+        TrackSubtitle = "Select a player to control playback";
+        SelectedPlayerLabel = "No player";
+        ArtworkUrl = null;
+        DurationSeconds = 0;
+        ElapsedSeconds = 0;
+        StatusError = null;
+        ClearWaveform();
+    }
+
     private async Task SendVolumeSafeAsync(string playerId, int volume)
     {
         try
@@ -1672,7 +1743,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            StatusError = ex.Message;
+            SetStatusErrorOnUi(ex.Message);
         }
     }
 
@@ -1684,7 +1755,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            StatusError = ex.Message;
+            SetStatusErrorOnUi(ex.Message);
         }
     }
 

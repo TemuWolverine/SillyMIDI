@@ -8,19 +8,23 @@ public sealed class SingleInstanceGuard : IDisposable
     private const string ActivateMessage = "ACTIVATE";
     private const string LockFileName = ".instance.lock";
 
+    private static readonly TimeSpan ReadMessageTimeout = TimeSpan.FromSeconds(2);
+
     private readonly FileStream? _lockStream;
+    private readonly bool _isPrimary;
     private readonly string _pipeName;
     private readonly CancellationTokenSource _cts = new();
     private Task? _listenerTask;
     private int _disposed;
 
-    private SingleInstanceGuard(FileStream? lockStream, string pipeName)
+    private SingleInstanceGuard(FileStream? lockStream, bool isPrimary, string pipeName)
     {
         _lockStream = lockStream;
+        _isPrimary = isPrimary;
         _pipeName = pipeName;
     }
 
-    public bool IsPrimaryInstance => _lockStream is not null;
+    public bool IsPrimaryInstance => _isPrimary;
 
     public event Action? ActivationRequested;
 
@@ -34,17 +38,22 @@ public sealed class SingleInstanceGuard : IDisposable
             Directory.CreateDirectory(lockDirectory);
             var lockPath = Path.Combine(lockDirectory, LockFileName);
             var stream = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-            return new SingleInstanceGuard(stream, resolvedPipeName);
+            return new SingleInstanceGuard(stream, isPrimary: true, resolvedPipeName);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (IOException)
         {
-            return new SingleInstanceGuard(lockStream: null, resolvedPipeName);
+            return new SingleInstanceGuard(lockStream: null, isPrimary: false, resolvedPipeName);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Cannot create/lock directory — fail open as primary rather than exiting silently.
+            return new SingleInstanceGuard(lockStream: null, isPrimary: true, resolvedPipeName);
         }
     }
 
     public void StartListening()
     {
-        if (!IsPrimaryInstance || _listenerTask is not null || Volatile.Read(ref _disposed) != 0)
+        if (_lockStream is null || _listenerTask is not null || Volatile.Read(ref _disposed) != 0)
         {
             return;
         }
@@ -91,18 +100,24 @@ public sealed class SingleInstanceGuard : IDisposable
         {
             try
             {
+                var pipeOptions = OperatingSystem.IsWindows()
+                    ? PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly
+                    : PipeOptions.Asynchronous;
+
                 await using var server = new NamedPipeServerStream(
                     _pipeName,
                     PipeDirection.In,
                     maxNumberOfServerInstances: 1,
                     PipeTransmissionMode.Byte,
-                    PipeOptions.Asynchronous);
+                    pipeOptions);
 
                 await server.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
 
+                using var readCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                readCts.CancelAfter(ReadMessageTimeout);
                 using var reader = new StreamReader(server, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 128, leaveOpen: true);
-                var message = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
-                if (message is null || string.Equals(message.Trim(), ActivateMessage, StringComparison.Ordinal))
+                var message = await reader.ReadLineAsync(readCts.Token).ConfigureAwait(false);
+                if (message is not null && string.Equals(message.Trim(), ActivateMessage, StringComparison.Ordinal))
                 {
                     ActivationRequested?.Invoke();
                 }
@@ -168,6 +183,18 @@ public sealed class SingleInstanceGuard : IDisposable
         catch
         {
             // Ignore cancellation errors during disposal.
+        }
+
+        if (_listenerTask is { } listener)
+        {
+            try
+            {
+                listener.Wait(250);
+            }
+            catch
+            {
+                // Best-effort wait during disposal.
+            }
         }
 
         _lockStream?.Dispose();

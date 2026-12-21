@@ -20,6 +20,7 @@ public sealed partial class ArtistsViewModel : LibraryPageViewModelBase
     {
         var version = NextLoadVersion();
         IsLoading = true;
+        IsLoadingMore = false;
         CanLoadMore = false;
         ErrorMessage = null;
         try
@@ -99,7 +100,10 @@ public sealed partial class ArtistsViewModel : LibraryPageViewModelBase
         }
         finally
         {
-            IsLoadingMore = false;
+            if (IsCurrentLoadVersion(version))
+            {
+                IsLoadingMore = false;
+            }
         }
     }
 

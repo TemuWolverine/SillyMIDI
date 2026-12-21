@@ -1,26 +1,35 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Velopack;
 using Velopack.Sources;
 
 namespace SillyMIDI.Platform;
 
-public sealed class VelopackUpdateService : IUpdateService
+public sealed class VelopackUpdateService : IUpdateService, IDisposable
 {
     private readonly SemaphoreSlim _operationLock = new(1, 1);
+    private readonly ILogger<VelopackUpdateService> _logger;
     private readonly UpdateManager? _updateManager;
     private UpdateInfo? _pendingUpdate;
     private VelopackAsset? _downloadedAsset;
+    private int _disposed;
 
-    public VelopackUpdateService(string repositoryUrl, bool includePrereleases = false)
+    public VelopackUpdateService(
+        string repositoryUrl,
+        bool includePrereleases = false,
+        ILogger<VelopackUpdateService>? logger = null)
     {
         RepositoryUrl = repositoryUrl;
+        _logger = logger ?? NullLogger<VelopackUpdateService>.Instance;
         try
         {
             var source = new GithubSource(repositoryUrl, accessToken: null, prerelease: includePrereleases);
             _updateManager = new UpdateManager(source);
         }
-        catch
+        catch (Exception ex)
         {
             // Keep startup resilient when running outside an installed Velopack environment.
+            _logger.LogDebug(ex, "Velopack UpdateManager unavailable for {RepositoryUrl}.", repositoryUrl);
             _updateManager = null;
         }
     }
@@ -128,12 +137,23 @@ public sealed class VelopackUpdateService : IUpdateService
 
     public void ApplyUpdatesAndRestart()
     {
-        var asset = _downloadedAsset ?? _updateManager?.UpdatePendingRestart ?? _pendingUpdate?.TargetFullRelease;
+        // Only apply assets that have actually been downloaded.
+        var asset = _downloadedAsset ?? _updateManager?.UpdatePendingRestart;
         if (!IsInstalled || _updateManager is null || asset is null)
         {
             return;
         }
 
         _updateManager.ApplyUpdatesAndRestart(asset);
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
+        _operationLock.Dispose();
     }
 }

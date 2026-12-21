@@ -33,7 +33,9 @@ internal static class Program
         {
             services.AddSingleton<IPlatformPaths>(_ => new LinuxPlatformPaths());
             services.AddSingleton<IAudioPlaybackService>(sp => new LinuxAudioPlaybackService(sp.GetRequiredService<ILoggerFactory>()));
-            services.AddSingleton<IUpdateService>(_ => new VelopackUpdateService(UpdateConstants.GitHubRepositoryUrl));
+            services.AddSingleton<IUpdateService>(sp => new VelopackUpdateService(
+                UpdateConstants.GitHubRepositoryUrl,
+                logger: sp.GetRequiredService<ILogger<VelopackUpdateService>>()));
         });
 
         return AppBuilder.Configure<App>()
@@ -44,6 +46,9 @@ internal static class Program
 #pragma warning restore AVALONIA_X11_CSD
             .UseSkia()
             .UseHarfBuzz()
-            .LogToTrace();
+#if DEBUG
+            .LogToTrace()
+#endif
+            ;
     }
 }

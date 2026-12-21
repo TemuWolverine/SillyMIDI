@@ -10,6 +10,7 @@ public sealed partial class HomeViewModel : PageViewModelBase
     private readonly IMusicAssistantService _service;
     private readonly INavigationService _nav;
     private bool _loaded;
+    private int _loadVersion;
 
     public HomeViewModel(IMusicAssistantService service, INavigationService nav)
     {
@@ -35,29 +36,60 @@ public sealed partial class HomeViewModel : PageViewModelBase
     [RelayCommand]
     private async Task ReloadAsync()
     {
+        var version = Interlocked.Increment(ref _loadVersion);
         IsLoading = true;
         ErrorMessage = null;
         try
         {
             var serverUrl = _service.CurrentServerUrl;
-            var recSections = await Task.Run(async () =>
+            var (recSections, errors) = await Task.Run(async () =>
             {
                 var recTask = _service.GetRecommendationsAsync();
                 var recentTask = _service.GetRecentlyPlayedAsync(16);
-                await Task.WhenAll(recTask, recentTask).ConfigureAwait(false);
+
+                var errorList = new List<string>();
+                IReadOnlyList<Recommendation> recommendations = [];
+                IReadOnlyList<Item> recentlyPlayed = [];
+
+                try
+                {
+                    recommendations = await recTask.ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    errorList.Add(ex.Message);
+                }
+
+                try
+                {
+                    recentlyPlayed = await recentTask.ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    errorList.Add(ex.Message);
+                }
 
                 var sections = new List<RecommendationSectionViewModel>();
-                if (recentTask.Result.Count > 0)
+                var hasRecentlyPlayedSection = false;
+                if (recentlyPlayed.Count > 0)
                 {
-                    var recentCards = recentTask.Result
+                    var recentCards = recentlyPlayed
                         .Select(i => new MediaCardViewModel(i, serverUrl, artworkSize: 256))
                         .ToList();
                     sections.Add(new RecommendationSectionViewModel("Recently played", null, recentCards, useWrapLayout: true));
+                    hasRecentlyPlayedSection = true;
                 }
 
-                foreach (var rec in recTask.Result)
+                foreach (var rec in recommendations)
                 {
                     if (rec.Items is not { Count: > 0 })
+                    {
+                        continue;
+                    }
+
+                    var title = rec.Name ?? string.Empty;
+                    var isRecentlyPlayed = string.Equals(title.Trim(), "Recently played", StringComparison.OrdinalIgnoreCase);
+                    if (hasRecentlyPlayedSection && isRecentlyPlayed)
                     {
                         continue;
                     }
@@ -66,27 +98,47 @@ public sealed partial class HomeViewModel : PageViewModelBase
                         .Take(12)
                         .Select(i => new MediaCardViewModel(i, serverUrl, artworkSize: 256))
                         .ToList();
-                    var title = rec.Name ?? string.Empty;
-                    var useWrapLayout = string.Equals(title.Trim(), "Recently played", StringComparison.OrdinalIgnoreCase);
-                    sections.Add(new RecommendationSectionViewModel(title, rec.Subtitle, cards, useWrapLayout));
+                    sections.Add(new RecommendationSectionViewModel(title, rec.Subtitle, cards, isRecentlyPlayed));
                 }
 
-                return sections;
+                return (sections, errorList);
             });
+
+            if (version != Volatile.Read(ref _loadVersion))
+            {
+                return;
+            }
+
+            if (recSections.Count == 0 && errors.Count >= 2)
+            {
+                ErrorMessage = $"Failed to load home feed: {errors[0]}";
+                IsEmpty = true;
+                return;
+            }
 
             Recommendations.ReplaceAll(recSections);
 
             _loaded = true;
             OnPropertyChanged(nameof(HasRecommendations));
             IsEmpty = Recommendations.Count == 0;
+            if (errors.Count > 0 && recSections.Count == 0)
+            {
+                ErrorMessage = $"Failed to load home feed: {errors[0]}";
+            }
         }
         catch (Exception ex)
         {
-            ErrorMessage = $"Failed to load home feed: {ex.Message}";
+            if (version == Volatile.Read(ref _loadVersion))
+            {
+                ErrorMessage = $"Failed to load home feed: {ex.Message}";
+            }
         }
         finally
         {
-            IsLoading = false;
+            if (version == Volatile.Read(ref _loadVersion))
+            {
+                IsLoading = false;
+            }
         }
     }
 

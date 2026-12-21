@@ -14,6 +14,8 @@ public interface IMusicAssistantService
     event Action<PlayerQueue>? QueueUpdated;
     event Action<string>? QueueItemsUpdated;
     event Action<QueueTimeUpdatedEvent>? QueueTimeUpdated;
+    event Action? Reconnected;
+    event Action<string?>? Disconnected;
 
     Task<AuthResult> LoginWithCredentialsAsync(string serverUrl, string username, string password, CancellationToken cancellationToken = default);
     Task<AuthResult> ConnectWithTokenAsync(string serverUrl, string token, CancellationToken cancellationToken = default);

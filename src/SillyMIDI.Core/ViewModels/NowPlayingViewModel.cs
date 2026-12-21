@@ -24,6 +24,7 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
     private string? _lastTrackKey;
     private string? _lastQueueId;
     private string? _loadedLyricsTrackKey;
+    private string? _inFlightLyricsTrackKey;
     private string? _lastBarArtworkUrl;
     private bool _isActive;
     private bool _trackDirty = true;
@@ -230,6 +231,7 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
             HasQueueItems = false;
             QueueSummaryText = string.Empty;
             _lastQueueId = null;
+            IsLoadingQueue = false;
             return;
         }
 
@@ -605,7 +607,8 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
             return;
         }
 
-        if (string.Equals(_loadedLyricsTrackKey, trackKey, StringComparison.Ordinal))
+        if (string.Equals(_loadedLyricsTrackKey, trackKey, StringComparison.Ordinal) ||
+            string.Equals(_inFlightLyricsTrackKey, trackKey, StringComparison.Ordinal))
         {
             return;
         }
@@ -647,6 +650,7 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
         var cts = new CancellationTokenSource();
         var token = cts.Token;
         _lyricsCts = cts;
+        _inFlightLyricsTrackKey = trackKey;
 
         IsLoadingLyrics = true;
         LyricsStatusMessage = "Loading lyrics...";
@@ -658,6 +662,11 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
         }
         catch (OperationCanceledException)
         {
+            if (ReferenceEquals(_lyricsCts, cts))
+            {
+                _inFlightLyricsTrackKey = null;
+                IsLoadingLyrics = false;
+            }
             return;
         }
         catch (Exception ex)
@@ -667,6 +676,11 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
 
         if (token.IsCancellationRequested || _isDisposed || !string.Equals(_lastTrackKey, trackKey, StringComparison.Ordinal))
         {
+            if (ReferenceEquals(_lyricsCts, cts))
+            {
+                _inFlightLyricsTrackKey = null;
+                IsLoadingLyrics = false;
+            }
             return;
         }
 
@@ -684,6 +698,10 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
                 return;
             }
 
+            if (ReferenceEquals(_lyricsCts, cts))
+            {
+                _inFlightLyricsTrackKey = null;
+            }
             _loadedLyricsTrackKey = trackKey;
             IsLoadingLyrics = false;
 
@@ -1028,6 +1046,50 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
         {
             Dispatcher.UIThread.Post(action);
         }
+    }
+
+    public void ResetForSignOut()
+    {
+        Interlocked.Increment(ref _queueLoadVersion);
+        _isActive = false;
+        _trackDirty = true;
+        _queueDirty = true;
+        _lastTrackKey = null;
+        _lastQueueId = null;
+        _loadedLyricsTrackKey = null;
+        _inFlightLyricsTrackKey = null;
+        _lastBarArtworkUrl = null;
+        _currentArtist = null;
+        _currentAlbum = null;
+        _currentFullTrack = null;
+        _lastHighlightedQueueIndex = -1;
+
+        _trackFetchCts?.Cancel();
+        _trackFetchCts?.Dispose();
+        _trackFetchCts = null;
+        _lyricsCts?.Cancel();
+        _lyricsCts?.Dispose();
+        _lyricsCts = null;
+
+        TrackTitle = "Nothing playing";
+        ArtistName = string.Empty;
+        AlbumName = string.Empty;
+        YearText = string.Empty;
+        AlbumAndYearText = string.Empty;
+        LargeArtworkUrl = null;
+        HasCurrentTrack = false;
+        HasArtist = false;
+        HasAlbumOrYear = false;
+        IsLoadingQueue = false;
+        IsLoadingLyrics = false;
+        Genres.Clear();
+        HasGenres = false;
+        QualityTags.Clear();
+        HasQualityTags = false;
+        QueueItems.Clear();
+        HasQueueItems = false;
+        QueueSummaryText = string.Empty;
+        ClearLyricsState("Select a playing track to view lyrics.");
     }
 
     public void Dispose()

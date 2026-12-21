@@ -32,7 +32,12 @@ public sealed class AppConfigStore
             return JsonSerializer.Deserialize(stream, AppJsonContext.Default.AppConfig)
                    ?? new AppConfig();
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        catch (JsonException)
+        {
+            BackupCorruptFile();
+            return new AppConfig();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return new AppConfig();
         }
@@ -53,11 +58,31 @@ public sealed class AppConfigStore
                 return await JsonSerializer.DeserializeAsync(stream, AppJsonContext.Default.AppConfig, cancellationToken).ConfigureAwait(false)
                        ?? new AppConfig();
             }
-            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+            catch (JsonException)
+            {
+                BackupCorruptFile();
+                return new AppConfig();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 return new AppConfig();
             }
         }, cancellationToken);
+    }
+
+    private void BackupCorruptFile()
+    {
+        try
+        {
+            if (File.Exists(_configPath))
+            {
+                File.Copy(_configPath, _configPath + ".corrupt", overwrite: true);
+            }
+        }
+        catch
+        {
+            // Best-effort backup of corrupt config.
+        }
     }
 
     public void SaveSync(AppConfig config)
@@ -70,13 +95,21 @@ public sealed class AppConfigStore
             Directory.CreateDirectory(directory);
         }
 
-        var tempPath = _configPath + ".tmp";
-        using (var stream = File.Create(tempPath))
+        var tempPath = $"{_configPath}.{Guid.NewGuid():N}.tmp";
+        try
         {
-            JsonSerializer.Serialize(stream, config, AppJsonContext.Default.AppConfig);
-        }
+            using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(stream, config, AppJsonContext.Default.AppConfig);
+                stream.Flush(flushToDisk: true);
+            }
 
-        File.Move(tempPath, _configPath, overwrite: true);
+            File.Move(tempPath, _configPath, overwrite: true);
+        }
+        finally
+        {
+            TryDeleteTemp(tempPath);
+        }
     }
 
     public Task SaveAsync(AppConfig config, CancellationToken cancellationToken = default)
@@ -91,13 +124,37 @@ public sealed class AppConfigStore
                 Directory.CreateDirectory(directory);
             }
 
-            var tempPath = _configPath + ".tmp";
-            await using (var stream = File.Create(tempPath))
+            var tempPath = $"{_configPath}.{Guid.NewGuid():N}.tmp";
+            try
             {
-                await JsonSerializer.SerializeAsync(stream, config, AppJsonContext.Default.AppConfig, cancellationToken).ConfigureAwait(false);
-            }
+                await using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, useAsync: true))
+                {
+                    await JsonSerializer.SerializeAsync(stream, config, AppJsonContext.Default.AppConfig, cancellationToken).ConfigureAwait(false);
+                    await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+                    stream.Flush(flushToDisk: true);
+                }
 
-            File.Move(tempPath, _configPath, overwrite: true);
+                File.Move(tempPath, _configPath, overwrite: true);
+            }
+            finally
+            {
+                TryDeleteTemp(tempPath);
+            }
         }, cancellationToken);
+    }
+
+    private static void TryDeleteTemp(string tempPath)
+    {
+        try
+        {
+            if (File.Exists(tempPath))
+            {
+                File.Delete(tempPath);
+            }
+        }
+        catch
+        {
+            // Best-effort cleanup.
+        }
     }
 }

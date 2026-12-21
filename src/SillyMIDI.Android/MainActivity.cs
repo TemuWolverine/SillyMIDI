@@ -37,4 +37,14 @@ public sealed class MainActivity : AvaloniaMainActivity
             RequestPermissions([AndroidManifest.Permission.AccessLocalNetwork], LocalNetworkPermissionRequestCode);
         }
     }
+
+    protected override void OnDestroy()
+    {
+        if (IsFinishing && Avalonia.Application.Current is App app)
+        {
+            app.DisposeServices();
+        }
+
+        base.OnDestroy();
+    }
 }

@@ -22,6 +22,7 @@ public sealed partial class AlbumsViewModel : LibraryPageViewModelBase
     {
         var version = NextLoadVersion();
         IsLoading = true;
+        IsLoadingMore = false;
         CanLoadMore = false;
         ErrorMessage = null;
         try
@@ -103,7 +104,10 @@ public sealed partial class AlbumsViewModel : LibraryPageViewModelBase
         }
         finally
         {
-            IsLoadingMore = false;
+            if (IsCurrentLoadVersion(version))
+            {
+                IsLoadingMore = false;
+            }
         }
     }
 

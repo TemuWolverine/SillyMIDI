@@ -19,6 +19,7 @@ public sealed partial class TracksViewModel : LibraryPageViewModelBase
     {
         var version = NextLoadVersion();
         IsLoading = true;
+        IsLoadingMore = false;
         CanLoadMore = false;
         ErrorMessage = null;
         try
@@ -98,7 +99,10 @@ public sealed partial class TracksViewModel : LibraryPageViewModelBase
         }
         finally
         {
-            IsLoadingMore = false;
+            if (IsCurrentLoadVersion(version))
+            {
+                IsLoadingMore = false;
+            }
         }
     }
 

@@ -118,7 +118,14 @@ public sealed class App : Application
 
         if (_mainViewModel is not null)
         {
-            await _mainViewModel.InitializeAsync();
+            try
+            {
+                await _mainViewModel.InitializeAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Main view model initialization failed.");
+            }
         }
     }
 
@@ -138,9 +145,11 @@ public sealed class App : Application
             var provider = _serviceProvider;
             _serviceProvider = null;
 
+            ImageLoader.AsyncImageLoader = null!;
+
             try
             {
-                provider.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));
+                Task.Run(() => provider.DisposeAsync().AsTask()).Wait(TimeSpan.FromSeconds(2));
             }
             catch
             {

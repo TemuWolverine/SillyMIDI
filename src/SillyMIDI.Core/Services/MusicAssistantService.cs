@@ -18,18 +18,44 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
     private static readonly TimeSpan ShutdownDisposeTimeout = TimeSpan.FromMilliseconds(300);
 
     private readonly ILogger<MusicAssistantService> _logger;
+    private readonly ILoggerFactory _loggerFactory;
+    private readonly SemaphoreSlim _connectionGate = new(1, 1);
     private MusicAssistantClient? _client;
+    private MusicAssistantClientWs? _subscribedWs;
     private IDisposable? _eventSubscription;
     private string? _currentServerUrl;
     private string? _currentUserName;
-    private bool _isConnected;
+    private volatile bool _isConnected;
 
-    public MusicAssistantService(ILogger<MusicAssistantService>? logger = null)
+    public MusicAssistantService(
+        ILogger<MusicAssistantService>? logger = null,
+        ILoggerFactory? loggerFactory = null)
     {
         _logger = logger ?? NullLogger<MusicAssistantService>.Instance;
+        _loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
     }
 
-    public bool IsConnected => _isConnected && _client is not null;
+    public bool IsConnected
+    {
+        get
+        {
+            if (!_isConnected || _client is not { } client)
+            {
+                return false;
+            }
+
+            try
+            {
+                var ws = client.WithWs();
+                return ws.IsConnected && ws.IsAuthenticated;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+    }
+
     public string? CurrentServerUrl => _currentServerUrl;
     public string? CurrentUserName => _currentUserName;
 
@@ -38,6 +64,8 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
     public event Action<PlayerQueue>? QueueUpdated;
     public event Action<string>? QueueItemsUpdated;
     public event Action<QueueTimeUpdatedEvent>? QueueTimeUpdated;
+    public event Action? Reconnected;
+    public event Action<string?>? Disconnected;
 
     private static Task<T> RunOffUiAsync<T>(Func<Task<T>> work, CancellationToken cancellationToken = default)
         => Task.Run(work, cancellationToken);
@@ -53,7 +81,7 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
     {
         return RunOffUiAsync(async () =>
         {
-            var normalized = ImageUrlHelper.NormalizeHost(serverUrl);
+            var normalized = ImageUrlHelper.NormalizeBaseUrl(serverUrl);
             if (string.IsNullOrWhiteSpace(normalized))
             {
                 return new AuthResult(false, ErrorMessage: "Please enter a Music Assistant server address (e.g. 10.0.1.20:8095).");
@@ -64,13 +92,17 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
                 return new AuthResult(false, ErrorMessage: "Please enter both username and password.");
             }
 
-            await DisconnectCoreAsync().ConfigureAwait(false);
-
+            await _connectionGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             MusicAssistantClient? client = null;
             var assigned = false;
             try
             {
-                client = new MusicAssistantClient(normalized);
+                await DisconnectCoreAsync().ConfigureAwait(false);
+
+                client = new MusicAssistantClient(normalized, new MusicAssistantClientOptions
+                {
+                    LoggerFactory = _loggerFactory
+                });
                 var authResult = await client.WithRpc().LoginRestAsync(username.Trim(), password, cancellationToken: cancellationToken).ConfigureAwait(false);
                 if (authResult is null || !authResult.Success || string.IsNullOrWhiteSpace(authResult.Token))
                 {
@@ -80,7 +112,6 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
 
                 var token = authResult.Token;
                 _ = client.WithWs();
-                _ = client.WithRpc();
                 client.SetToken(token);
 
                 var connected = await client.WithWs().ConnectAsync(cancellationToken).ConfigureAwait(false);
@@ -111,6 +142,7 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
                 {
                     await DisposeClientBestEffortAsync(client, DisconnectDisposeTimeout).ConfigureAwait(false);
                 }
+                _connectionGate.Release();
             }
         }, cancellationToken);
     }
@@ -122,21 +154,24 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
     {
         return RunOffUiAsync(async () =>
         {
-            var normalized = ImageUrlHelper.NormalizeHost(serverUrl);
+            var normalized = ImageUrlHelper.NormalizeBaseUrl(serverUrl);
             if (string.IsNullOrWhiteSpace(normalized) || string.IsNullOrWhiteSpace(token))
             {
                 return new AuthResult(false, ErrorMessage: "Missing saved server address or token.");
             }
 
-            await DisconnectCoreAsync().ConfigureAwait(false);
-
+            await _connectionGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             MusicAssistantClient? client = null;
             var assigned = false;
             try
             {
-                client = new MusicAssistantClient(normalized);
+                await DisconnectCoreAsync().ConfigureAwait(false);
+
+                client = new MusicAssistantClient(normalized, new MusicAssistantClientOptions
+                {
+                    LoggerFactory = _loggerFactory
+                });
                 _ = client.WithWs();
-                _ = client.WithRpc();
                 client.SetToken(token);
 
                 var connected = await client.WithWs().ConnectAsync(cancellationToken).ConfigureAwait(false);
@@ -174,17 +209,28 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
                 {
                     await DisposeClientBestEffortAsync(client, DisconnectDisposeTimeout).ConfigureAwait(false);
                 }
+                _connectionGate.Release();
             }
         }, cancellationToken);
     }
 
-    public Task DisconnectAsync() => RunOffUiAsync(DisconnectCoreAsync);
+    public Task DisconnectAsync() => RunOffUiAsync(async () =>
+    {
+        await _connectionGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            await DisconnectCoreAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            _connectionGate.Release();
+        }
+    });
 
     private async Task DisconnectCoreAsync()
     {
         _isConnected = false;
-        _eventSubscription?.Dispose();
-        _eventSubscription = null;
+        UnsubscribeEvents();
 
         var client = Interlocked.Exchange(ref _client, null);
         _currentUserName = null;
@@ -228,8 +274,45 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
 
     private void SubscribeEvents(MusicAssistantClient client)
     {
+        UnsubscribeEvents();
+        var ws = client.WithWs();
+        _subscribedWs = ws;
+        ws.Disconnected += OnWsDisconnected;
+        ws.Reconnected += OnWsReconnected;
+        ws.AuthenticationFailed += OnWsAuthenticationFailed;
+        _eventSubscription = ws.Events.Subscribe(DispatchWsEvent);
+    }
+
+    private void UnsubscribeEvents()
+    {
         _eventSubscription?.Dispose();
-        _eventSubscription = client.WithWs().Events.Subscribe(DispatchWsEvent);
+        _eventSubscription = null;
+
+        if (_subscribedWs is { } ws)
+        {
+            ws.Disconnected -= OnWsDisconnected;
+            ws.Reconnected -= OnWsReconnected;
+            ws.AuthenticationFailed -= OnWsAuthenticationFailed;
+            _subscribedWs = null;
+        }
+    }
+
+    private void OnWsDisconnected(Exception? ex)
+    {
+        _logger.LogWarning(ex, "Music Assistant WebSocket disconnected.");
+        DispatchToUi(() => Disconnected?.Invoke(ex?.Message));
+    }
+
+    private void OnWsReconnected()
+    {
+        _logger.LogInformation("Music Assistant WebSocket reconnected.");
+        DispatchToUi(() => Reconnected?.Invoke());
+    }
+
+    private void OnWsAuthenticationFailed(Exception? ex)
+    {
+        _logger.LogWarning(ex, "Music Assistant WebSocket re-authentication failed.");
+        DispatchToUi(() => Disconnected?.Invoke(ex?.Message ?? "Authentication failed."));
     }
 
     internal void DispatchWsEvent(BaseEventResponse? ev)
@@ -850,8 +933,7 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
 
     public void Dispose()
     {
-        _eventSubscription?.Dispose();
-        _eventSubscription = null;
+        UnsubscribeEvents();
         _isConnected = false;
 
         var client = Interlocked.Exchange(ref _client, null);
@@ -870,8 +952,7 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
 
     public async ValueTask DisposeAsync()
     {
-        _eventSubscription?.Dispose();
-        _eventSubscription = null;
+        UnsubscribeEvents();
         _isConnected = false;
 
         var client = Interlocked.Exchange(ref _client, null);

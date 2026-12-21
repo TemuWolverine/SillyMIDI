@@ -114,9 +114,11 @@
             </StackPanel>
 
             <!-- Navigation Rail Destinations -->
-            <ListBox Classes="NavigationRail"
+            <ListBox x:Name="NavigationRailList"
+                     Classes="NavigationRail"
                      SelectedIndex="{Binding SelectedNavIndex, Mode=TwoWay}"
                      VerticalAlignment="Top"
+                     PointerPressed="OnNavigationRailPointerPressed"
                      AutomationProperties.Name="Library navigation">
               <ListBoxItem Tag="Home" AutomationProperties.Name="Home">
                 <PathIcon Data="{DynamicResource IconHome}" Width="22" Height="22" />
@@ -227,6 +229,29 @@
                           Command="{Binding DismissUpdateBannerCommand}"
                           Foreground="{DynamicResource OnPrimaryContainer}" />
                 </StackPanel>
+              </Grid>
+            </Border>
+
+            <!-- Slim dismissible playback error banner -->
+            <Border DockPanel.Dock="Top"
+                    IsVisible="{Binding PlaybackBar.HasStatusError}"
+                    Margin="16,10,16,0"
+                    Padding="14,10"
+                    CornerRadius="16"
+                    Background="{DynamicResource ErrorContainer}">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock Grid.Column="0"
+                           Classes="BodySmall"
+                           Text="{Binding PlaybackBar.StatusError}"
+                           Foreground="{DynamicResource OnErrorContainer}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center" />
+                <Button Grid.Column="1"
+                        Classes="Text"
+                        Content="Dismiss"
+                        Command="{Binding PlaybackBar.DismissStatusErrorCommand}"
+                        Foreground="{DynamicResource OnErrorContainer}"
+                        VerticalAlignment="Center" />
               </Grid>
             </Border>
 

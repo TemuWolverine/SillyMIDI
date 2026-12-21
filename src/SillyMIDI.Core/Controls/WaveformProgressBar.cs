@@ -36,6 +36,9 @@ public class WaveformProgressBar : Control
     public static readonly StyledProperty<ICommand?> PointerReleasedCommandProperty =
         AvaloniaProperty.Register<WaveformProgressBar, ICommand?>(nameof(PointerReleasedCommand));
 
+    public static readonly StyledProperty<ICommand?> SeekCancelledCommandProperty =
+        AvaloniaProperty.Register<WaveformProgressBar, ICommand?>(nameof(SeekCancelledCommand));
+
     public static readonly DirectProperty<WaveformProgressBar, bool> IsScrubbingProperty =
         AvaloniaProperty.RegisterDirect<WaveformProgressBar, bool>(nameof(IsScrubbing), o => o.IsScrubbing);
 
@@ -112,6 +115,12 @@ public class WaveformProgressBar : Control
     {
         get => GetValue(PointerReleasedCommandProperty);
         set => SetValue(PointerReleasedCommandProperty, value);
+    }
+
+    public ICommand? SeekCancelledCommand
+    {
+        get => GetValue(SeekCancelledCommandProperty);
+        set => SetValue(SeekCancelledCommandProperty, value);
     }
 
     static WaveformProgressBar()
@@ -275,7 +284,14 @@ public class WaveformProgressBar : Control
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);
-        IsScrubbing = false;
+        if (IsScrubbing)
+        {
+            IsScrubbing = false;
+            if (SeekCancelledCommand?.CanExecute(null) == true)
+            {
+                SeekCancelledCommand.Execute(null);
+            }
+        }
     }
 
     private void UpdateProgressFromPointer(PointerEventArgs e)

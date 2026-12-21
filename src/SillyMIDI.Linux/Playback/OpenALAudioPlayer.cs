@@ -102,34 +102,39 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
 
         try
         {
-            _format = format;
-            _al = AL.GetApi();
-            _alc = ALContext.GetApi();
-
-            _device = (nint)_alc.OpenDevice((string?)null);
-            if (_device == 0)
+            lock (_lock)
             {
-                throw new InvalidOperationException("Failed to open default audio device.");
+                CleanupOpenAL();
+                _format = format;
+                _al = AL.GetApi();
+                _alc = ALContext.GetApi();
+
+                _device = (nint)_alc.OpenDevice((string?)null);
+                if (_device == 0)
+                {
+                    throw new InvalidOperationException("Failed to open default audio device.");
+                }
+
+                _context = (nint)_alc.CreateContext((Device*)_device, null);
+                if (_context == 0)
+                {
+                    _alc.CloseDevice((Device*)_device);
+                    _device = 0;
+                    throw new InvalidOperationException("Failed to create OpenAL context.");
+                }
+
+                _alc.MakeContextCurrent((Context*)_context);
+
+                _source = _al.GenSource();
+                _buffers = new uint[BufferCount];
+                for (var i = 0; i < BufferCount; i++)
+                {
+                    _buffers[i] = _al.GenBuffer();
+                }
+
+                ApplyVolumeLocked();
             }
 
-            _context = (nint)_alc.CreateContext((Device*)_device, null);
-            if (_context == 0)
-            {
-                _alc.CloseDevice((Device*)_device);
-                _device = 0;
-                throw new InvalidOperationException("Failed to create OpenAL context.");
-            }
-
-            _alc.MakeContextCurrent((Context*)_context);
-
-            _source = _al.GenSource();
-            _buffers = new uint[BufferCount];
-            for (var i = 0; i < BufferCount; i++)
-            {
-                _buffers[i] = _al.GenBuffer();
-            }
-
-            ApplyVolume();
             State = AudioPlayerState.Stopped;
             _logger?.LogInformation("OpenAL initialized: {Rate}Hz, {Channels}ch", format.SampleRate, format.Channels);
         }
@@ -209,7 +214,13 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
 
         lock (_lock)
         {
-            _al?.SourcePause(_source);
+            if (_al is not null)
+            {
+                // Stop and unqueue so resuming via Play() cleanly refills fresh synced audio
+                // instead of re-queuing still-queued OpenAL buffers (AL_INVALID_OPERATION).
+                _al.SourceStop(_source);
+                UnqueueAllBuffers();
+            }
             _state = AudioPlayerState.Paused;
         }
 
@@ -269,25 +280,29 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
         {
             lock (_lock)
             {
-                CleanupOpenAL();
+                var alc = _alc ?? ALContext.GetApi();
+                var al = _al ?? AL.GetApi();
 
-                _al = AL.GetApi();
-                _alc = ALContext.GetApi();
-
-                _device = (nint)_alc.OpenDevice(deviceId);
-                if (_device == 0)
+                // Open the new device and context before destroying the current one so failures stay recoverable.
+                var newDevice = (nint)alc.OpenDevice(deviceId);
+                if (newDevice == 0)
                 {
                     throw new InvalidOperationException($"Failed to open device: {deviceId ?? "default"}");
                 }
 
-                _context = (nint)_alc.CreateContext((Device*)_device, null);
-                if (_context == 0)
+                var newContext = (nint)alc.CreateContext((Device*)newDevice, null);
+                if (newContext == 0)
                 {
-                    _alc.CloseDevice((Device*)_device);
-                    _device = 0;
+                    alc.CloseDevice((Device*)newDevice);
                     throw new InvalidOperationException($"Failed to create OpenAL context for device: {deviceId ?? "default"}");
                 }
 
+                CleanupOpenAL();
+
+                _al = al;
+                _alc = alc;
+                _device = newDevice;
+                _context = newContext;
                 _alc.MakeContextCurrent((Context*)_context);
 
                 _source = _al.GenSource();
@@ -297,7 +312,7 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
                     _buffers[i] = _al.GenBuffer();
                 }
 
-                ApplyVolume();
+                ApplyVolumeLocked();
             }
 
             _logger?.LogInformation("OpenAL switched to device: {Device}", deviceId ?? "default");
@@ -319,15 +334,31 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
     public unsafe IReadOnlyList<AudioDeviceInfo> GetDevices()
     {
         var devices = new List<AudioDeviceInfo>();
-        if (_alc is null || _device == 0)
+        if (_alc is null)
         {
             return devices;
         }
 
         try
         {
-            var defaultName = _alc.GetContextProperty((Device*)_device, GetContextString.DeviceSpecifier);
-            if (!string.IsNullOrEmpty(defaultName))
+            var defaultName = _device != 0
+                ? _alc.GetContextProperty((Device*)_device, GetContextString.DeviceSpecifier)
+                : null;
+
+            // ALC_ALL_DEVICES_SPECIFIER (0x1013) returns a double-null-terminated UTF-8 string list.
+            const GetContextString AllDevicesSpecifier = (GetContextString)0x1013;
+            var ptr = _alc.GetContextProperty((Device*)null, AllDevicesSpecifier);
+            if (!string.IsNullOrEmpty(ptr))
+            {
+                devices.Add(new AudioDeviceInfo
+                {
+                    Id = ptr,
+                    Name = ptr,
+                    IsDefault = string.IsNullOrEmpty(defaultName) || string.Equals(ptr, defaultName, StringComparison.Ordinal)
+                });
+            }
+
+            if (devices.Count == 0 && !string.IsNullOrEmpty(defaultName))
             {
                 devices.Add(new AudioDeviceInfo { Id = defaultName, Name = defaultName, IsDefault = true });
             }
@@ -472,6 +503,14 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
 
     private void ApplyVolume()
     {
+        lock (_lock)
+        {
+            ApplyVolumeLocked();
+        }
+    }
+
+    private void ApplyVolumeLocked()
+    {
         if (_al is null || _source == 0)
         {
             return;
@@ -555,10 +594,7 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
     {
         if (code is AudioPlayerErrorCode.DeviceInitializationFailed or AudioPlayerErrorCode.DeviceLost or AudioPlayerErrorCode.DeviceNotFound)
         {
-            lock (_lock)
-            {
-                _state = AudioPlayerState.Error;
-            }
+            State = AudioPlayerState.Error;
         }
 
         ErrorOccurred?.Invoke(this, new AudioPlayerError($"[{code}] {msg}", ex));

@@ -90,7 +90,11 @@ public sealed class AndroidAudioTrackPlayer : IAudioPlayer
 
         try
         {
-            ReleaseAudioTrack();
+            StopPlaybackThread();
+            lock (_lock)
+            {
+                ReleaseAudioTrack();
+            }
 
             _format = format;
             var channelMask = format.Channels == 1 ? ChannelOut.Mono : ChannelOut.Stereo;
@@ -201,7 +205,6 @@ public sealed class AndroidAudioTrackPlayer : IAudioPlayer
     public void Pause()
     {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
-        StopPlaybackThread();
 
         lock (_lock)
         {
@@ -210,7 +213,21 @@ public sealed class AndroidAudioTrackPlayer : IAudioPlayer
                 return;
             }
 
-            _audioTrack.Pause();
+            // Pause native AudioTrack first so any blocking Write() unblocks immediately.
+            try
+            {
+                _audioTrack.Pause();
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogDebug(ex, "Ignored error pausing Android AudioTrack.");
+            }
+        }
+
+        StopPlaybackThread();
+
+        lock (_lock)
+        {
             _state = AudioPlayerState.Paused;
         }
 
@@ -220,12 +237,12 @@ public sealed class AndroidAudioTrackPlayer : IAudioPlayer
     public void Stop()
     {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
-        StopPlaybackThread();
 
         lock (_lock)
         {
             if (_audioTrack is not null)
             {
+                // Stop native AudioTrack first so any blocking Write() unblocks immediately.
                 try
                 {
                     _audioTrack.Stop();
@@ -236,7 +253,12 @@ public sealed class AndroidAudioTrackPlayer : IAudioPlayer
                     _logger?.LogDebug(ex, "Ignored error stopping Android AudioTrack.");
                 }
             }
+        }
 
+        StopPlaybackThread();
+
+        lock (_lock)
+        {
             _state = AudioPlayerState.Stopped;
         }
 
@@ -277,11 +299,27 @@ public sealed class AndroidAudioTrackPlayer : IAudioPlayer
                     Array.Clear(floatBuffer, read, floatBuffer.Length - read);
                 }
 
-                var written = track.Write(floatBuffer, 0, floatBuffer.Length, WriteMode.Blocking);
-                if (written < 0)
+                var offset = 0;
+                while (offset < floatBuffer.Length && !ct.IsCancellationRequested)
                 {
-                    _logger?.LogWarning("Android AudioTrack.Write returned error code {Code}.", written);
-                    break;
+                    var written = track.Write(floatBuffer, offset, floatBuffer.Length - offset, WriteMode.Blocking);
+                    if (written < 0)
+                    {
+                        _logger?.LogWarning("Android AudioTrack.Write returned error code {Code}.", written);
+                        if (!ct.IsCancellationRequested)
+                        {
+                            State = AudioPlayerState.Error;
+                            ErrorOccurred?.Invoke(this, new AudioPlayerError($"AudioTrack write failed with code {written}."));
+                        }
+                        return;
+                    }
+
+                    if (written == 0)
+                    {
+                        break;
+                    }
+
+                    offset += written;
                 }
             }
         }

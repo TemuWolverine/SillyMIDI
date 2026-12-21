@@ -25,25 +25,32 @@ public sealed class LogFileLauncher : ILogFileLauncher
         {
             if (OperatingSystem.IsWindows())
             {
-                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{logFilePath}\"")
+                var startInfo = new ProcessStartInfo("explorer.exe")
                 {
                     UseShellExecute = true
-                });
+                };
+                startInfo.ArgumentList.Add($"/select,{logFilePath}");
+                using var process = Process.Start(startInfo);
             }
             else if (OperatingSystem.IsMacOS())
             {
-                Process.Start(new ProcessStartInfo("open", $"-R \"{logFilePath}\"")
+                var startInfo = new ProcessStartInfo("open")
                 {
                     UseShellExecute = false
-                });
+                };
+                startInfo.ArgumentList.Add("-R");
+                startInfo.ArgumentList.Add(logFilePath);
+                using var process = Process.Start(startInfo);
             }
             else
             {
                 var directory = Path.GetDirectoryName(logFilePath) ?? logFilePath;
-                Process.Start(new ProcessStartInfo("xdg-open", directory)
+                var startInfo = new ProcessStartInfo("xdg-open")
                 {
                     UseShellExecute = false
-                });
+                };
+                startInfo.ArgumentList.Add(directory);
+                using var process = Process.Start(startInfo);
             }
 
             errorMessage = null;

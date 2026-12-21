@@ -5,6 +5,7 @@ public sealed class AppConfigService : IAppConfigService, IDisposable
     private readonly AppConfigStore _store;
     private readonly Lock _stateLock = new();
     private readonly SemaphoreSlim _writeLock = new(1, 1);
+    private int _disposed;
 
     public AppConfigService(AppConfigStore store)
     {
@@ -35,28 +36,39 @@ public sealed class AppConfigService : IAppConfigService, IDisposable
         ArgumentNullException.ThrowIfNull(mutate);
 
         AppConfig current;
-        AppConfig snapshot;
         lock (_stateLock)
         {
             mutate(Current);
             current = Current;
-            snapshot = CloneConfig(Current);
         }
 
         ConfigChanged?.Invoke(current);
 
-        _writeLock.Wait();
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
         try
         {
-            _store.SaveSync(snapshot);
+            _writeLock.Wait();
+            try
+            {
+                AppConfig snapshot;
+                lock (_stateLock)
+                {
+                    snapshot = CloneConfig(Current);
+                }
+                _store.SaveSync(snapshot);
+            }
+            finally
+            {
+                _writeLock.Release();
+            }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
         {
             // Non-fatal; app remains usable with the updated in-memory config.
-        }
-        finally
-        {
-            _writeLock.Release();
         }
     }
 
@@ -75,13 +87,12 @@ public sealed class AppConfigService : IAppConfigService, IDisposable
 
     public async Task SaveAsync(CancellationToken cancellationToken = default)
     {
-        AppConfig snapshot;
-        lock (_stateLock)
+        if (Volatile.Read(ref _disposed) != 0)
         {
-            snapshot = CloneConfig(Current);
+            return;
         }
 
-        await SaveSnapshotAsync(snapshot, cancellationToken).ConfigureAwait(false);
+        await SaveLatestAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task UpdateAsync(Action<AppConfig> mutate, CancellationToken cancellationToken = default)
@@ -89,31 +100,39 @@ public sealed class AppConfigService : IAppConfigService, IDisposable
         ArgumentNullException.ThrowIfNull(mutate);
 
         AppConfig current;
-        AppConfig snapshot;
         lock (_stateLock)
         {
             mutate(Current);
             current = Current;
-            snapshot = CloneConfig(Current);
         }
 
         ConfigChanged?.Invoke(current);
 
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
         try
         {
-            await SaveSnapshotAsync(snapshot, cancellationToken).ConfigureAwait(false);
+            await SaveLatestAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
         {
             // Non-fatal; app remains usable with the updated in-memory config.
         }
     }
 
-    private async Task SaveSnapshotAsync(AppConfig snapshot, CancellationToken cancellationToken)
+    private async Task SaveLatestAsync(CancellationToken cancellationToken)
     {
         await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            AppConfig snapshot;
+            lock (_stateLock)
+            {
+                snapshot = CloneConfig(Current);
+            }
             await _store.SaveAsync(snapshot, cancellationToken).ConfigureAwait(false);
         }
         finally
@@ -146,6 +165,18 @@ public sealed class AppConfigService : IAppConfigService, IDisposable
 
     public void Dispose()
     {
-        _writeLock.Dispose();
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            _writeLock.Wait(TimeSpan.FromSeconds(1));
+        }
+        catch
+        {
+            // Best-effort wait for in-flight write.
+        }
     }
 }

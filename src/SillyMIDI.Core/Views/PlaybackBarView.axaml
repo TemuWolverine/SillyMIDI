@@ -116,6 +116,7 @@
                                         UnplayedBrush="{DynamicResource SurfaceContainerHighest}"
                                         PointerPressedCommand="{Binding BeginSeekCommand}"
                                         SeekCommand="{Binding CommitSeekPercentCommand}"
+                                        SeekCancelledCommand="{Binding CancelSeekCommand}"
                                         VerticalAlignment="Center"
                                         AutomationProperties.Name="Playback progress" />
           <TextBlock Grid.Column="2"

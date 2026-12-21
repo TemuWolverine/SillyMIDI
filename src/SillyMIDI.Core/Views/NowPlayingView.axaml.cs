@@ -13,22 +13,38 @@ public partial class NowPlayingView : UserControl
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
+        Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
-        DetachViewModel();
-        if (DataContext is NowPlayingViewModel vm)
-        {
-            _subscribedViewModel = vm;
-            vm.ActiveLyricIndexChanged += OnActiveLyricIndexChanged;
-        }
+        AttachViewModel(DataContext as NowPlayingViewModel);
+    }
+
+    private void OnLoaded(object? sender, RoutedEventArgs e)
+    {
+        AttachViewModel(DataContext as NowPlayingViewModel);
     }
 
     private void OnUnloaded(object? sender, RoutedEventArgs e)
     {
         DetachViewModel();
+    }
+
+    private void AttachViewModel(NowPlayingViewModel? vm)
+    {
+        if (ReferenceEquals(_subscribedViewModel, vm))
+        {
+            return;
+        }
+
+        DetachViewModel();
+        if (vm is not null)
+        {
+            _subscribedViewModel = vm;
+            vm.ActiveLyricIndexChanged += OnActiveLyricIndexChanged;
+        }
     }
 
     private void DetachViewModel()

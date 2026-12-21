@@ -17,6 +17,8 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
     public event Action<PlayerQueue>? QueueUpdated;
     public event Action<string>? QueueItemsUpdated;
     public event Action<QueueTimeUpdatedEvent>? QueueTimeUpdated;
+    public event Action? Reconnected;
+    public event Action<string?>? Disconnected;
 
     public Task<AuthResult> LoginWithCredentialsAsync(string serverUrl, string username, string password, CancellationToken cancellationToken = default)
         => Task.FromResult(username == "ok"
@@ -267,5 +269,7 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
     public void RaisePlayerRemoved(string playerId) => PlayerRemoved?.Invoke(playerId);
     public void RaiseQueueUpdated(PlayerQueue queue) => QueueUpdated?.Invoke(queue);
     public void RaiseQueueItemsUpdated(string queueId) => QueueItemsUpdated?.Invoke(queueId);
-    public void Suppress() { PlayerUpdated?.ToString(); PlayerRemoved?.ToString(); QueueUpdated?.ToString(); QueueItemsUpdated?.ToString(); QueueTimeUpdated?.ToString(); }
+    public void RaiseReconnected() => Reconnected?.Invoke();
+    public void RaiseDisconnected(string? reason = null) => Disconnected?.Invoke(reason);
+    public void Suppress() { PlayerUpdated?.ToString(); PlayerRemoved?.ToString(); QueueUpdated?.ToString(); QueueItemsUpdated?.ToString(); QueueTimeUpdated?.ToString(); Reconnected?.ToString(); Disconnected?.ToString(); }
 }

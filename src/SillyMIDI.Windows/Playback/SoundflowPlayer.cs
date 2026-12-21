@@ -24,6 +24,8 @@ public sealed class SoundflowPlayer : IAudioPlayer
     private volatile AudioPlayerState _state = AudioPlayerState.Uninitialized;
     private float _volume = 1.0f;
     private bool _isMuted;
+    private bool _deviceStarted;
+    private int _disposed;
 
     public SoundflowPlayer(ILoggerFactory loggerFactory)
     {
@@ -40,21 +42,23 @@ public sealed class SoundflowPlayer : IAudioPlayer
 
     public bool IsMuted
     {
-        get => _isMuted;
-        set => _isMuted = value;
+        get => Volatile.Read(ref _isMuted);
+        set => Volatile.Write(ref _isMuted, value);
     }
 
     public float Volume
     {
-        get => _volume;
-        set => _volume = Math.Clamp(value, 0f, 1f);
+        get => Volatile.Read(ref _volume);
+        set => Volatile.Write(ref _volume, Math.Clamp(value, 0f, 1f));
     }
 
     public Task InitializeAsync(SendspinAudioFormat format, CancellationToken ct = default)
     {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         ArgumentNullException.ThrowIfNull(format);
         ct.ThrowIfCancellationRequested();
 
+        CleanupResources();
         _format = format;
         try
         {
@@ -80,7 +84,12 @@ public sealed class SoundflowPlayer : IAudioPlayer
             var deviceConfig = new MiniAudioDeviceConfig { NoFixedSizedCallback = true };
             _playbackDevice = _engine.InitializePlaybackDevice(null, sfFormat, deviceConfig);
             _sfFormat = sfFormat;
-            _playbackDevice.Start();
+            _deviceStarted = false;
+
+            if (_sampleSource is not null)
+            {
+                AttachSampleSource(_sampleSource);
+            }
 
             SetState(AudioPlayerState.Stopped);
             _logger.LogInformation(
@@ -99,6 +108,7 @@ public sealed class SoundflowPlayer : IAudioPlayer
 
     public void SetSampleSource(IAudioSampleSource source)
     {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         _sampleSource = source ?? throw new ArgumentNullException(nameof(source));
 
         if (_engine is null || _playbackDevice is null || _sfFormat is null)
@@ -108,16 +118,7 @@ public sealed class SoundflowPlayer : IAudioPlayer
 
         try
         {
-            DetachAndDisposeSoundPlayer();
-
-            _provider = new SoundFlowSampleSourceProvider(
-                _sampleSource,
-                _sfFormat.Value,
-                () => Volatile.Read(ref _volume),
-                () => Volatile.Read(ref _isMuted));
-
-            _soundPlayer = new SoundPlayer(_engine, _sfFormat.Value, _provider);
-            _playbackDevice.MasterMixer.AddComponent(_soundPlayer);
+            AttachSampleSource(_sampleSource);
         }
         catch (Exception ex)
         {
@@ -125,16 +126,35 @@ public sealed class SoundflowPlayer : IAudioPlayer
         }
     }
 
+    private void AttachSampleSource(IAudioSampleSource source)
+    {
+        DetachAndDisposeSoundPlayer();
+
+        _provider = new SoundFlowSampleSourceProvider(
+            source,
+            _sfFormat!.Value,
+            () => Volatile.Read(ref _volume),
+            () => Volatile.Read(ref _isMuted));
+
+        _soundPlayer = new SoundPlayer(_engine!, _sfFormat.Value, _provider);
+        _playbackDevice!.MasterMixer.AddComponent(_soundPlayer);
+    }
+
     public void Play()
     {
-        if (_format is null)
+        if (Volatile.Read(ref _disposed) != 0 || _format is null || _soundPlayer is null || _playbackDevice is null)
         {
             return;
         }
 
         try
         {
-            _soundPlayer?.Play();
+            if (!_deviceStarted)
+            {
+                _playbackDevice.Start();
+                _deviceStarted = true;
+            }
+            _soundPlayer.Play();
             SetState(AudioPlayerState.Playing);
         }
         catch (Exception ex)
@@ -221,7 +241,8 @@ public sealed class SoundflowPlayer : IAudioPlayer
                 return Task.CompletedTask;
             }
 
-            _engine.SwitchDevice(_playbackDevice, target, null);
+            var deviceConfig = new MiniAudioDeviceConfig { NoFixedSizedCallback = true };
+            _engine.SwitchDevice(_playbackDevice, target, deviceConfig);
             _logger.LogInformation("SoundFlow switched playback device to \"{Name}\".", target.Name);
         }
         catch (Exception ex)
@@ -298,7 +319,7 @@ public sealed class SoundflowPlayer : IAudioPlayer
         }
     }
 
-    public ValueTask DisposeAsync()
+    private void CleanupResources()
     {
         DetachAndDisposeSoundPlayer();
 
@@ -322,6 +343,17 @@ public sealed class SoundflowPlayer : IAudioPlayer
 
         _playbackDevice = null;
         _engine = null;
+        _deviceStarted = false;
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return ValueTask.CompletedTask;
+        }
+
+        CleanupResources();
         return ValueTask.CompletedTask;
     }
 }

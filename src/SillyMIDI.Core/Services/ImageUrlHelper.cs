@@ -62,6 +62,25 @@ public static class ImageUrlHelper
         return trimmed;
     }
 
+    public static string NormalizeBaseUrl(string? serverUrl)
+    {
+        if (string.IsNullOrWhiteSpace(serverUrl))
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            var uri = SillyMIDI.MusicAssistant.MusicAssistantClient.NormalizeBaseUri(serverUrl);
+            var basePath = uri.AbsolutePath.TrimEnd('/');
+            return $"{uri.Scheme}://{uri.Authority}{basePath}";
+        }
+        catch
+        {
+            return string.Empty;
+        }
+    }
+
     public static string? ResolveMediaImageUrl(MediaItemBase? item, string? serverUrl, int size = DefaultSize)
     {
         if (item is null)
@@ -95,8 +114,8 @@ public static class ImageUrlHelper
             return absoluteUri.ToString();
         }
 
-        var host = NormalizeHost(serverUrl);
-        if (string.IsNullOrEmpty(host))
+        var baseUrl = NormalizeBaseUrl(serverUrl);
+        if (string.IsNullOrEmpty(baseUrl))
         {
             return Uri.TryCreate(path, UriKind.Absolute, out var fallbackUri) ? fallbackUri.ToString() : null;
         }
@@ -104,13 +123,13 @@ public static class ImageUrlHelper
         var normalizedSize = NormalizeSize(size);
         if (!string.IsNullOrWhiteSpace(image.ProxyId))
         {
-            return $"http://{host}/imageproxy/{Uri.EscapeDataString(image.ProxyId.Trim())}?size={normalizedSize}";
+            return $"{baseUrl}/imageproxy/{Uri.EscapeDataString(image.ProxyId.Trim())}?size={normalizedSize}";
         }
 
         var provider = string.IsNullOrWhiteSpace(image.Provider) ? "builtin" : image.Provider.Trim();
         var escapedPath = Uri.EscapeDataString(path);
         var escapedProvider = Uri.EscapeDataString(provider);
-        return $"http://{host}/imageproxy?path={escapedPath}&provider={escapedProvider}&size={normalizedSize}";
+        return $"{baseUrl}/imageproxy?path={escapedPath}&provider={escapedProvider}&size={normalizedSize}";
     }
 
     public static string? ResolveCurrentMediaImageUrl(CurrentMedia? media, string? serverUrl, int size = DefaultSize)
@@ -128,8 +147,8 @@ public static class ImageUrlHelper
             return NormalizeProxySizeQuery(abs.ToString());
         }
 
-        var host = NormalizeHost(serverUrl);
-        if (string.IsNullOrEmpty(host))
+        var baseUrl = NormalizeBaseUrl(serverUrl);
+        if (string.IsNullOrEmpty(baseUrl))
         {
             return null;
         }
@@ -139,7 +158,7 @@ public static class ImageUrlHelper
             url = "/" + url;
         }
 
-        return NormalizeProxySizeQuery($"http://{host}{url}");
+        return NormalizeProxySizeQuery($"{baseUrl}{url}");
     }
 
     private static string NormalizeProxySizeQuery(string url)

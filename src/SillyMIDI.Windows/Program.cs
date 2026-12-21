@@ -34,7 +34,9 @@ internal static class Program
         {
             services.AddSingleton<IPlatformPaths>(_ => new WindowsPlatformPaths());
             services.AddSingleton<IAudioPlaybackService>(sp => new WindowsAudioPlaybackService(sp.GetRequiredService<ILoggerFactory>()));
-            services.AddSingleton<IUpdateService>(_ => new VelopackUpdateService(UpdateConstants.GitHubRepositoryUrl));
+            services.AddSingleton<IUpdateService>(sp => new VelopackUpdateService(
+                UpdateConstants.GitHubRepositoryUrl,
+                logger: sp.GetRequiredService<ILogger<VelopackUpdateService>>()));
         });
 
         return AppBuilder.Configure<App>()

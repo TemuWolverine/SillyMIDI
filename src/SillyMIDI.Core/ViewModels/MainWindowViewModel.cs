@@ -28,6 +28,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly bool _ownsNowPlaying;
 
     private bool _updateBannerDismissed;
+    private bool _syncingNavSelection;
     private HomeViewModel? _homeViewModel;
     private SearchViewModel? _searchViewModel;
     private ArtistsViewModel? _artistsViewModel;
@@ -92,6 +93,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Settings.UpdateStateChanged += OnUpdateStateChanged;
         PlaybackBar.NowPlayingRequested += OnNowPlayingRequested;
         PlaybackBar.PropertyChanged += OnPlaybackBarPropertyChanged;
+        _service.Reconnected += OnServiceReconnected;
         _navigation.StateChanged += OnNavigationStateChanged;
         ArtworkColors.PropertyChanged += OnArtworkColorsPropertyChanged;
         _configService.ConfigChanged += OnConfigChanged;
@@ -145,12 +147,22 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     partial void OnSelectedNavIndexChanged(int value)
     {
-        if (!IsAuthenticated || value < 0)
+        if (_syncingNavSelection || !IsAuthenticated || value < 0)
         {
             return;
         }
 
         NavigateToIndex(value);
+    }
+
+    public void SelectNavDestination(int index)
+    {
+        if (!IsAuthenticated || index < 0)
+        {
+            return;
+        }
+
+        NavigateToIndex(index);
     }
 
     public async Task InitializeAsync()
@@ -194,12 +206,26 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private void OnAuthenticated(string serverUrl, string token)
     {
-        _ = _configService.UpdateAsync(c =>
+        _ = HandleAuthenticatedAsync(serverUrl, token);
+    }
+
+    private async Task HandleAuthenticatedAsync(string serverUrl, string token)
+    {
+        try
         {
-            c.ServerUrl = serverUrl;
-            c.AuthToken = token;
-        });
-        _ = EnterAuthenticatedShellAsync();
+            await _configService.UpdateAsync(c =>
+            {
+                c.ServerUrl = serverUrl;
+                c.AuthToken = token;
+            });
+            await EnterAuthenticatedShellAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to enter authenticated shell after login.");
+            Login.ErrorMessage = $"Could not finish sign-in: {ex.Message}";
+            IsAuthenticated = false;
+        }
     }
 
     private async Task EnterAuthenticatedShellAsync()
@@ -316,6 +342,59 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         CurrentPage = _navigation.CurrentPage;
         CanGoBack = _navigation.CanGoBack;
+
+        _syncingNavSelection = true;
+        try
+        {
+            if (ReferenceEquals(CurrentPage, _homeViewModel))
+                SelectedNavIndex = 0;
+            else if (ReferenceEquals(CurrentPage, _searchViewModel))
+                SelectedNavIndex = 1;
+            else if (ReferenceEquals(CurrentPage, _artistsViewModel))
+                SelectedNavIndex = 2;
+            else if (ReferenceEquals(CurrentPage, _albumsViewModel))
+                SelectedNavIndex = 3;
+            else if (ReferenceEquals(CurrentPage, _tracksViewModel))
+                SelectedNavIndex = 4;
+            else if (ReferenceEquals(CurrentPage, _playlistsViewModel))
+                SelectedNavIndex = 5;
+
+            IsSettingsSelected = ReferenceEquals(CurrentPage, Settings);
+        }
+        finally
+        {
+            _syncingNavSelection = false;
+        }
+    }
+
+    private void OnServiceReconnected()
+    {
+        if (!IsAuthenticated)
+        {
+            return;
+        }
+
+        _ = HandleServiceReconnectedAsync();
+    }
+
+    private async Task HandleServiceReconnectedAsync()
+    {
+        try
+        {
+            _logger.LogInformation("Music Assistant reconnected; refreshing players.");
+            var preferredId = PlaybackBar.SelectedPlayer?.PlayerId ?? _configService.Current.LastSelectedPlayerId;
+            await PlaybackBar.LoadPlayersAsync(preferredId);
+
+            var serverUrl = _service.CurrentServerUrl ?? _configService.Current.ServerUrl;
+            if (_sendspin is { IsSupported: true, IsConnected: false } && !string.IsNullOrWhiteSpace(serverUrl))
+            {
+                await ConnectSendspinAsync(serverUrl);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to resync state after reconnect.");
+        }
     }
 
     private void OnSignOutRequested() => _ = SignOutAsync();
@@ -349,9 +428,27 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _logger.LogInformation("Signing out of Music Assistant.");
         if (_sendspin is not null)
         {
-            await _sendspin.DisconnectAsync();
+            try
+            {
+                await _sendspin.DisconnectAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Sendspin disconnect failed during sign-out.");
+            }
         }
-        await _service.DisconnectAsync();
+
+        try
+        {
+            await _service.DisconnectAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Music Assistant disconnect failed during sign-out.");
+        }
+
+        PlaybackBar.ResetForSignOut();
+        NowPlaying.ResetForSignOut();
         ArtworkColors.Clear();
         _dynamicColor.Clear();
         _navigation.Clear();
@@ -440,6 +537,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Settings.UpdateStateChanged -= OnUpdateStateChanged;
         PlaybackBar.NowPlayingRequested -= OnNowPlayingRequested;
         PlaybackBar.PropertyChanged -= OnPlaybackBarPropertyChanged;
+        _service.Reconnected -= OnServiceReconnected;
         _navigation.StateChanged -= OnNavigationStateChanged;
         ArtworkColors.PropertyChanged -= OnArtworkColorsPropertyChanged;
         _configService.ConfigChanged -= OnConfigChanged;

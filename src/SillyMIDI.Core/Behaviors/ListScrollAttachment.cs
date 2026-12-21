@@ -47,6 +47,15 @@ internal sealed class ListScrollAttachment
 
     public void OnLoadingStateChanged()
     {
+        var totalItems = _listBox.ItemCount;
+        if (totalItems == _lastKnownItemCount)
+        {
+            // Load finished without adding items (e.g. error or empty tail);
+            // keep _hasTriggeredForCurrentBatch = true to prevent an infinite retry storm.
+            return;
+        }
+
+        _lastKnownItemCount = totalItems;
         _hasTriggeredForCurrentBatch = false;
         ScheduleProximityCheck();
     }
@@ -183,6 +192,10 @@ internal sealed class ListScrollAttachment
         if (remainingScroll <= threshold * _estimatedRowHeight)
         {
             TryExecuteLoadMore();
+        }
+        else if (_hasTriggeredForCurrentBatch && !ListScrollBehavior.GetIsLoading(_listBox))
+        {
+            _hasTriggeredForCurrentBatch = false;
         }
     }
 

@@ -77,7 +77,9 @@ public static class ServiceCollectionExtensions
             new AppConfigService(sp.GetRequiredService<AppConfigStore>()));
 
         services.AddSingleton<IMusicAssistantService>(sp =>
-            new MusicAssistantService(sp.GetRequiredService<ILogger<MusicAssistantService>>()));
+            new MusicAssistantService(
+                sp.GetRequiredService<ILogger<MusicAssistantService>>(),
+                sp.GetRequiredService<ILoggerFactory>()));
         services.AddSingleton<ISendspinPlaybackService>(sp =>
             new SendspinPlaybackService(
                 sp.GetRequiredService<IAudioPlaybackService>(),

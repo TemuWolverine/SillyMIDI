@@ -8,13 +8,15 @@ namespace SillyMIDI.Windows.Playback;
 
 public sealed class SoundFlowSampleSourceProvider : ISoundDataProvider, IDisposable
 {
+    private const int InitialScratchBufferSize = 8192;
+
     private readonly IAudioSampleSource _source;
     private readonly SoundFlow.Structs.AudioFormat _sfFormat;
     private readonly Func<float> _getVolume;
     private readonly Func<bool> _getMuted;
-    private float[] _scratchBuffer = [];
-    private int _position;
-    private bool _disposed;
+    private float[] _scratchBuffer = new float[InitialScratchBufferSize];
+    private long _totalSamples;
+    private volatile bool _disposed;
 
     public SoundFlowSampleSourceProvider(
         IAudioSampleSource source,
@@ -28,14 +30,15 @@ public sealed class SoundFlowSampleSourceProvider : ISoundDataProvider, IDisposa
         _getMuted = getMuted ?? (() => false);
     }
 
-    public event EventHandler<EventArgs>? EndOfStreamReached;
+    // Live streaming source never ends; satisfy ISoundDataProvider without raising CS0067.
+    public event EventHandler<EventArgs>? EndOfStreamReached { add { } remove { } }
     public event EventHandler<PositionChangedEventArgs>? PositionChanged;
 
     public bool CanSeek => false;
     public SoundFormatInfo? FormatInfo => null;
     public bool IsDisposed => _disposed;
     public int Length => -1;
-    public int Position => _position;
+    public int Position => (int)(Volatile.Read(ref _totalSamples) & int.MaxValue);
     public SampleFormat SampleFormat => _sfFormat.Format;
 
     public int SampleRate
@@ -82,15 +85,17 @@ public sealed class SoundFlowSampleSourceProvider : ISoundDataProvider, IDisposa
                 _scratchBuffer.AsSpan(0, read).CopyTo(buffer);
             }
 
-            _position += read;
-            PositionChanged?.Invoke(this, new PositionChangedEventArgs(_position));
-        }
-        else
-        {
-            EndOfStreamReached?.Invoke(this, EventArgs.Empty);
+            _totalSamples += read;
+            if (PositionChanged is { } handler)
+            {
+                handler(this, new PositionChangedEventArgs(Position));
+            }
+            return read;
         }
 
-        return read;
+        // Live streaming source: output silence on transient underrun rather than ending the stream.
+        buffer.Clear();
+        return buffer.Length;
     }
 
     public void Seek(int offset) => throw new NotSupportedException();
