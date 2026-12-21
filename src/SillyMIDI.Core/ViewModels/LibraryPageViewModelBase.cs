@@ -484,6 +484,7 @@ public abstract partial class LibraryPageViewModelBase : PageViewModelBase
     [RelayCommand]
     private Task ReloadAsync()
     {
+        SillyMIDI.Behaviors.ScrollPositionBehavior.ResetOffset(this);
         if (_hasAttemptedFilterLoad && !_filterOptionsLoaded && !IsLoadingFilterOptions)
         {
             _ = LoadFilterOptionsAsync();

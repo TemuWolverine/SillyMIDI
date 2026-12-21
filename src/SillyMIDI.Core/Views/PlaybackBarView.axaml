@@ -9,34 +9,50 @@
           MinHeight="84">
     <Grid ColumnDefinitions="*,1.4*,*" ColumnSpacing="16">
 
-      <!-- Left: Now Playing Info (click to open Now Playing page) -->
-      <Button Grid.Column="0"
-              Classes="NowPlayingTrigger"
-              Command="{Binding OpenNowPlayingCommand}"
-              HorizontalAlignment="Stretch"
-              VerticalAlignment="Center"
-              ToolTip.Tip="Open Now Playing"
-              AutomationProperties.Name="Open Now Playing">
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" VerticalAlignment="Center">
-          <controls:AsyncArtworkImage Grid.Column="0"
-                                      Width="56"
-                                      Height="56"
-                                      DecodeWidth="128"
-                                      ArtworkCornerRadius="12"
-                                      ImageUrl="{Binding ArtworkUrl}" />
-          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-            <TextBlock Classes="TitleSmall"
-                       Text="{Binding TrackTitle}"
-                       TextTrimming="CharacterEllipsis"
-                       MaxLines="1" />
-            <TextBlock Classes="BodySmall"
-                       Text="{Binding TrackSubtitle}"
-                       Foreground="{DynamicResource OnSurfaceVariant}"
-                       TextTrimming="CharacterEllipsis"
-                       MaxLines="1" />
-          </StackPanel>
-        </Grid>
-      </Button>
+      <!-- Left: Now Playing Info (click to open Now Playing page) + Favorite -->
+      <Grid Grid.Column="0" ColumnDefinitions="*,Auto" ColumnSpacing="4" VerticalAlignment="Center">
+        <Button Grid.Column="0"
+                Classes="NowPlayingTrigger"
+                Command="{Binding OpenNowPlayingCommand}"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Center"
+                ToolTip.Tip="Open Now Playing"
+                AutomationProperties.Name="Open Now Playing">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" VerticalAlignment="Center">
+            <controls:AsyncArtworkImage Grid.Column="0"
+                                        Width="56"
+                                        Height="56"
+                                        DecodeWidth="128"
+                                        ArtworkCornerRadius="12"
+                                        ImageUrl="{Binding ArtworkUrl}" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+              <TextBlock Classes="TitleSmall"
+                         Text="{Binding TrackTitle}"
+                         TextTrimming="CharacterEllipsis"
+                         MaxLines="1" />
+              <TextBlock Classes="BodySmall"
+                         Text="{Binding TrackSubtitle}"
+                         Foreground="{DynamicResource OnSurfaceVariant}"
+                         TextTrimming="CharacterEllipsis"
+                         MaxLines="1" />
+            </StackPanel>
+          </Grid>
+        </Button>
+
+        <Button Grid.Column="1"
+                Classes="TransportIcon"
+                Classes.Active="{Binding IsCurrentTrackFavorite}"
+                IsVisible="{Binding CanToggleCurrentFavorite}"
+                Command="{Binding ToggleCurrentFavoriteCommand}"
+                ToolTip.Tip="Toggle favorite"
+                AutomationProperties.Name="Toggle current track favorite"
+                VerticalAlignment="Center">
+          <Panel>
+            <PathIcon Data="{DynamicResource IconHeartOutline}" Width="18" Height="18" IsVisible="{Binding !IsCurrentTrackFavorite}" />
+            <PathIcon Data="{DynamicResource IconHeart}" Width="18" Height="18" IsVisible="{Binding IsCurrentTrackFavorite}" />
+          </Panel>
+        </Button>
+      </Grid>
 
       <!-- Center: Transport Controls + Progress Slider -->
       <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Stretch">
@@ -119,12 +135,20 @@
                                         SeekCancelledCommand="{Binding CancelSeekCommand}"
                                         VerticalAlignment="Center"
                                         AutomationProperties.Name="Playback progress" />
-          <TextBlock Grid.Column="2"
-                     Classes="LabelSmall"
-                     Text="{Binding DurationText}"
-                     Foreground="{DynamicResource OnSurfaceVariant}"
-                     VerticalAlignment="Center"
-                     MinWidth="34" />
+          <Button Grid.Column="2"
+                  Classes="Text"
+                  Padding="2,0"
+                  MinWidth="40"
+                  MinHeight="0"
+                  Command="{Binding ToggleRemainingTimeCommand}"
+                  ToolTip.Tip="Toggle remaining time"
+                  AutomationProperties.Name="Toggle remaining time"
+                  VerticalAlignment="Center">
+            <TextBlock Classes="LabelSmall"
+                       Text="{Binding DurationDisplayText}"
+                       Foreground="{DynamicResource OnSurfaceVariant}"
+                       VerticalAlignment="Center" />
+          </Button>
         </Grid>
       </StackPanel>
 

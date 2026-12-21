@@ -34,4 +34,12 @@ public partial class PlaylistDetailView : UserControl
             _ = vm.ToggleTrackFavoriteCommand.ExecuteAsync(row);
         }
     }
+
+    private void OnTrackArtistClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is PlaylistDetailViewModel vm && sender is Button { DataContext: TrackRowViewModel row })
+        {
+            vm.OpenTrackArtistCommand.Execute(row);
+        }
+    }
 }

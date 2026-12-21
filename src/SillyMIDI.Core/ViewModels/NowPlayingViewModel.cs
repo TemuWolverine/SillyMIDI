@@ -218,6 +218,24 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
         }
     }
 
+    public bool IsFavorite => _playbackBar.IsCurrentTrackFavorite;
+    public bool CanToggleFavorite => _playbackBar.CanToggleCurrentFavorite;
+
+    [RelayCommand]
+    private Task ToggleFavoriteAsync() => _playbackBar.ToggleCurrentFavoriteCommand.ExecuteAsync(null);
+
+    [RelayCommand]
+    private Task StartRadioAsync() => _playbackBar.StartCurrentTrackRadioAsync();
+
+    [RelayCommand]
+    private Task StopPlaybackAsync() => _playbackBar.StopAsync();
+
+    [RelayCommand]
+    private Task SkipBack10Async() => _playbackBar.SkipBack10Async();
+
+    [RelayCommand]
+    private Task SkipForward10Async() => _playbackBar.SkipForward10Async();
+
     [RelayCommand]
     private async Task RefreshQueueAsync()
     {
@@ -366,6 +384,14 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
 
         switch (e.PropertyName)
         {
+            case nameof(PlaybackBarViewModel.IsCurrentTrackFavorite):
+                OnPropertyChanged(nameof(IsFavorite));
+                break;
+
+            case nameof(PlaybackBarViewModel.CanToggleCurrentFavorite):
+                OnPropertyChanged(nameof(CanToggleFavorite));
+                break;
+
             case nameof(PlaybackBarViewModel.ElapsedSeconds):
                 if (IsSyncedLyrics && _parsedLines.Count > 0)
                 {

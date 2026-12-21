@@ -68,6 +68,39 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase
     }
 
     [RelayCommand]
+    private async Task ShufflePlayPlaylistAsync()
+    {
+        await _nav.ShufflePlayItemAsync(Playlist);
+    }
+
+    [RelayCommand]
+    private async Task QueuePlaylistNextAsync()
+    {
+        await _nav.PlayItemAsync(Playlist, PlayMode.Next);
+    }
+
+    [RelayCommand]
+    private async Task AddPlaylistToQueueAsync()
+    {
+        await _nav.PlayItemAsync(Playlist, PlayMode.Add);
+    }
+
+    [RelayCommand]
+    private async Task StartPlaylistRadioAsync()
+    {
+        await _nav.PlayItemAsync(Playlist, PlayMode.Replace, radioMode: true);
+    }
+
+    [RelayCommand]
+    private void OpenTrackArtist(TrackRowViewModel? row)
+    {
+        if (row?.PrimaryArtist is { } artist && row.CanOpenArtist)
+        {
+            _nav.OpenArtist(artist);
+        }
+    }
+
+    [RelayCommand]
     private async Task TogglePlaylistFavoriteAsync()
     {
         await _nav.ToggleFavoriteAsync(Playlist);

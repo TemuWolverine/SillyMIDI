@@ -70,6 +70,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         _configService = configService;
         _logger = logger ?? NullLogger<PlaybackBarViewModel>.Instance;
         _lastDynamicColorEnabled = configService.Current.DynamicColorEnabled;
+        _showRemainingTime = configService.Current.ShowRemainingTime;
 
         _service.PlayerUpdated += OnPlayerUpdated;
         _service.PlayerRemoved += OnPlayerRemoved;
@@ -145,6 +146,18 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     private string _durationText = "0:00";
 
     [ObservableProperty]
+    private bool _showRemainingTime;
+
+    [ObservableProperty]
+    private string _durationDisplayText = "0:00";
+
+    [ObservableProperty]
+    private bool _isCurrentTrackFavorite;
+
+    [ObservableProperty]
+    private bool _canToggleCurrentFavorite;
+
+    [ObservableProperty]
     private string _selectedPlayerLabel = "No player";
 
     [ObservableProperty]
@@ -183,6 +196,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     partial void OnElapsedSecondsChanged(double value)
     {
         ElapsedText = TrackRowViewModel.FormatTime(value);
+        UpdateDurationDisplayText();
         if (!_isUserSeeking)
         {
             SyncProgressPercent();
@@ -192,10 +206,37 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     partial void OnDurationSecondsChanged(double value)
     {
         DurationText = TrackRowViewModel.FormatTime(value);
+        UpdateDurationDisplayText();
         if (!_isUserSeeking)
         {
             SyncProgressPercent();
         }
+    }
+
+    partial void OnShowRemainingTimeChanged(bool value)
+    {
+        UpdateDurationDisplayText();
+    }
+
+    private void UpdateDurationDisplayText()
+    {
+        if (ShowRemainingTime && DurationSeconds > 0)
+        {
+            var remaining = Math.Max(0.0, DurationSeconds - Math.Max(0.0, ElapsedSeconds));
+            DurationDisplayText = $"-{TrackRowViewModel.FormatTime(remaining)}";
+        }
+        else
+        {
+            DurationDisplayText = DurationText;
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleRemainingTime()
+    {
+        ShowRemainingTime = !ShowRemainingTime;
+        var show = ShowRemainingTime;
+        _ = _configService.UpdateAsync(c => c.ShowRemainingTime = show);
     }
 
     partial void OnProgressPercentChanged(double value)
@@ -410,6 +451,11 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
     private void OnConfigChanged(AppConfig config)
     {
+        if (config.ShowRemainingTime != ShowRemainingTime)
+        {
+            ShowRemainingTime = config.ShowRemainingTime;
+        }
+
         if (config.DynamicColorEnabled == _lastDynamicColorEnabled)
         {
             return;
@@ -564,6 +610,99 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    public async Task StopAsync()
+    {
+        if (SelectedPlayer is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _service.StopAsync(SelectedPlayer.PlayerId);
+        }
+        catch (Exception ex)
+        {
+            StatusError = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    public Task SkipBack10Async()
+    {
+        if (ActiveQueueId is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var target = Math.Max(0.0, ElapsedSeconds - 10.0);
+        return CommitSeekAsync(target);
+    }
+
+    [RelayCommand]
+    public Task SkipForward10Async()
+    {
+        if (ActiveQueueId is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var max = DurationSeconds > 0 ? DurationSeconds : ElapsedSeconds + 10.0;
+        var target = Math.Min(max, ElapsedSeconds + 10.0);
+        return CommitSeekAsync(target);
+    }
+
+    [RelayCommand]
+    private async Task ToggleCurrentFavoriteAsync()
+    {
+        var item = ActiveQueue?.CurrentItem?.MediaItem;
+        if (item is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _service.ToggleFavoriteAsync(item);
+            IsCurrentTrackFavorite = item.Favorite ?? false;
+        }
+        catch (Exception ex)
+        {
+            StatusError = ex.Message;
+        }
+    }
+
+    public void SyncCurrentFavoriteFromItem(MediaItemBase item)
+    {
+        var current = ActiveQueue?.CurrentItem?.MediaItem;
+        if (current is null)
+        {
+            return;
+        }
+
+        if (ReferenceEquals(current, item) ||
+            (!string.IsNullOrEmpty(current.ItemId) &&
+             string.Equals(current.ItemId, item.ItemId, StringComparison.Ordinal) &&
+             string.Equals(current.Provider, item.Provider, StringComparison.Ordinal)))
+        {
+            current.Favorite = item.Favorite;
+            IsCurrentTrackFavorite = item.Favorite ?? false;
+        }
+    }
+
+    [RelayCommand]
+    public async Task StartCurrentTrackRadioAsync()
+    {
+        var item = ActiveQueue?.CurrentItem?.MediaItem;
+        if (item is null)
+        {
+            return;
+        }
+
+        await PlayItemAsync(item, PlayMode.Replace, radioMode: true);
+    }
+
+    [RelayCommand]
     private async Task NextAsync()
     {
         if (SelectedPlayer is null)
@@ -670,7 +809,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         }
     }
 
-    public async Task PlayItemAsync(MediaItemBase item, PlayMode mode = PlayMode.Play)
+    public async Task PlayItemAsync(MediaItemBase item, PlayMode mode = PlayMode.Play, bool radioMode = false)
     {
         var queueId = ActiveQueueId;
         if (string.IsNullOrEmpty(queueId))
@@ -681,7 +820,28 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
         try
         {
-            await _service.PlayMediaAsync(queueId, item, mode);
+            await _service.PlayMediaAsync(queueId, item, mode, radioMode);
+        }
+        catch (Exception ex)
+        {
+            StatusError = ex.Message;
+        }
+    }
+
+    public async Task ShufflePlayItemAsync(MediaItemBase item)
+    {
+        var queueId = ActiveQueueId;
+        if (string.IsNullOrEmpty(queueId))
+        {
+            StatusError = "Select a player before starting playback.";
+            return;
+        }
+
+        try
+        {
+            await _service.SetShuffleAsync(queueId, true);
+            ShuffleEnabled = true;
+            await _service.PlayMediaAsync(queueId, item, PlayMode.Replace, radioMode: false);
         }
         catch (Exception ex)
         {
@@ -872,6 +1032,9 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         {
             if (current.MediaItem is { } mi)
             {
+                CanToggleCurrentFavorite = true;
+                IsCurrentTrackFavorite = mi.Favorite ?? false;
+
                 var queueTrackName = !string.IsNullOrWhiteSpace(mi.Name)
                     ? mi.Name.Trim()
                     : (!string.IsNullOrWhiteSpace(current.Name) ? current.Name.Trim() : null);
@@ -910,6 +1073,8 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         }
         else if ((ResolveActiveGroupLeader()?.Model.CurrentMedia ?? SelectedPlayer?.Model.CurrentMedia) is null)
         {
+            CanToggleCurrentFavorite = false;
+            IsCurrentTrackFavorite = false;
             CurrentTrackName = null;
             CurrentArtistName = null;
         }
@@ -1729,6 +1894,8 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         TrackSubtitle = "Select a player to control playback";
         SelectedPlayerLabel = "No player";
         ArtworkUrl = null;
+        CanToggleCurrentFavorite = false;
+        IsCurrentTrackFavorite = false;
         DurationSeconds = 0;
         ElapsedSeconds = 0;
         StatusError = null;

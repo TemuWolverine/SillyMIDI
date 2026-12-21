@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:SillyMIDI.ViewModels"
+             xmlns:behaviors="using:SillyMIDI.Behaviors"
              xmlns:controls="using:SillyMIDI.Controls"
              xmlns:theme="using:CCSWE.Avalonia.Material"
              x:Class="SillyMIDI.Views.NowPlayingView"
@@ -70,6 +71,48 @@
                        TextTrimming="CharacterEllipsis"
                        MaxLines="1" />
           </Panel>
+        </StackPanel>
+
+        <!-- Quick Track Actions (Favorite, Radio, Skip -10s, Stop, Skip +10s) -->
+        <StackPanel Orientation="Horizontal"
+                    Spacing="8"
+                    HorizontalAlignment="Center"
+                    IsVisible="{Binding HasCurrentTrack}">
+          <Button Classes="TransportIcon"
+                  Classes.Active="{Binding IsFavorite}"
+                  IsVisible="{Binding CanToggleFavorite}"
+                  Command="{Binding ToggleFavoriteCommand}"
+                  ToolTip.Tip="Toggle favorite"
+                  AutomationProperties.Name="Toggle favorite">
+            <Panel>
+              <PathIcon Data="{DynamicResource IconHeartOutline}" Width="20" Height="20" IsVisible="{Binding !IsFavorite}" />
+              <PathIcon Data="{DynamicResource IconHeart}" Width="20" Height="20" IsVisible="{Binding IsFavorite}" />
+            </Panel>
+          </Button>
+          <Button Classes="TransportIcon"
+                  Command="{Binding StartRadioCommand}"
+                  ToolTip.Tip="Start radio"
+                  AutomationProperties.Name="Start radio from current track">
+            <PathIcon Data="{DynamicResource IconRadio}" Width="20" Height="20" />
+          </Button>
+          <Button Classes="TransportIcon"
+                  Command="{Binding SkipBack10Command}"
+                  ToolTip.Tip="Back 10 seconds"
+                  AutomationProperties.Name="Skip back 10 seconds">
+            <PathIcon Data="{DynamicResource IconReplay10}" Width="20" Height="20" />
+          </Button>
+          <Button Classes="TransportIcon"
+                  Command="{Binding StopPlaybackCommand}"
+                  ToolTip.Tip="Stop playback"
+                  AutomationProperties.Name="Stop playback">
+            <PathIcon Data="{DynamicResource IconStop}" Width="20" Height="20" />
+          </Button>
+          <Button Classes="TransportIcon"
+                  Command="{Binding SkipForward10Command}"
+                  ToolTip.Tip="Forward 10 seconds"
+                  AutomationProperties.Name="Skip forward 10 seconds">
+            <PathIcon Data="{DynamicResource IconForward10}" Width="20" Height="20" />
+          </Button>
         </StackPanel>
 
         <!-- Genres -->
@@ -194,7 +237,9 @@
           <Panel IsVisible="{Binding ShowQueue}">
             <ListBox Classes="VirtualizedList"
                      ItemsSource="{Binding QueueItems}"
-                     IsVisible="{Binding !IsLoadingQueue}">
+                     IsVisible="{Binding !IsLoadingQueue}"
+                     behaviors:ScrollPositionBehavior.RememberPosition="True"
+                     behaviors:ScrollPositionBehavior.Key="queue">
               <ListBox.ItemsPanel>
                 <ItemsPanelTemplate>
                   <VirtualizingStackPanel />

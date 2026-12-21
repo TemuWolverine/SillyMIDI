@@ -371,6 +371,7 @@ public sealed class HomeViewModelTests
         public Task PlayQueueItemAsync(string queueId, string indexOrItemId) => _inner.PlayQueueItemAsync(queueId, indexOrItemId);
         public Task PlayMediaAsync(string queueId, MediaItemBase item, PlayMode mode = PlayMode.Play, bool radioMode = false) => _inner.PlayMediaAsync(queueId, item, mode, radioMode);
         public Task PlayPauseAsync(string playerId) => _inner.PlayPauseAsync(playerId);
+        public Task StopAsync(string playerId) => _inner.StopAsync(playerId);
         public Task NextAsync(string playerId) => _inner.NextAsync(playerId);
         public Task PreviousAsync(string playerId) => _inner.PreviousAsync(playerId);
         public Task SeekAsync(string queueId, int positionSeconds) => _inner.SeekAsync(queueId, positionSeconds);

@@ -424,6 +424,11 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
         await RequireWs().PlayersCmdPlayPauseAsync(playerId).ConfigureAwait(false);
     }
 
+    public async Task StopAsync(string playerId)
+    {
+        await RequireWs().PlayersCmdStopAsync(playerId).ConfigureAwait(false);
+    }
+
     public async Task NextAsync(string playerId)
     {
         await RequireWs().PlayersCmdNextAsync(playerId).ConfigureAwait(false);

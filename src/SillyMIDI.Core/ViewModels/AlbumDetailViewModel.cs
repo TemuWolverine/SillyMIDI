@@ -74,6 +74,18 @@ public sealed partial class AlbumDetailViewModel : PageViewModelBase
     }
 
     [RelayCommand]
+    private async Task ShufflePlayAlbumAsync()
+    {
+        await _nav.ShufflePlayItemAsync(Album);
+    }
+
+    [RelayCommand]
+    private async Task StartAlbumRadioAsync()
+    {
+        await _nav.PlayItemAsync(Album, PlayMode.Replace, radioMode: true);
+    }
+
+    [RelayCommand]
     private async Task QueueAlbumNextAsync()
     {
         await _nav.PlayItemAsync(Album, PlayMode.Next);

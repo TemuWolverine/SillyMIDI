@@ -34,4 +34,12 @@ public partial class SearchView : UserControl
             _ = vm.AddToQueueCommand.ExecuteAsync(row);
         }
     }
+
+    private void OnTrackArtistClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is SearchViewModel vm && sender is Button { DataContext: TrackRowViewModel row })
+        {
+            vm.OpenTrackArtistCommand.Execute(row);
+        }
+    }
 }

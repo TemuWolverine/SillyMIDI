@@ -34,4 +34,20 @@ public partial class TracksView : UserControl
             _ = vm.ToggleFavoriteCommand.ExecuteAsync(row);
         }
     }
+
+    private void OnTrackArtistClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is TracksViewModel vm && sender is Button { DataContext: TrackRowViewModel row })
+        {
+            vm.OpenTrackArtistCommand.Execute(row);
+        }
+    }
+
+    private void OnTrackAlbumClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is TracksViewModel vm && sender is Button { DataContext: TrackRowViewModel row })
+        {
+            vm.OpenTrackAlbumCommand.Execute(row);
+        }
+    }
 }

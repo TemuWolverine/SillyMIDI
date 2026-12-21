@@ -1,11 +1,13 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:SillyMIDI.ViewModels"
+             xmlns:behaviors="using:SillyMIDI.Behaviors"
              xmlns:theme="using:CCSWE.Avalonia.Material"
              x:Class="SillyMIDI.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                VerticalScrollBarVisibility="Auto">
+                VerticalScrollBarVisibility="Auto"
+                behaviors:ScrollPositionBehavior.RememberPosition="True">
     <StackPanel Margin="24,16,24,32"
                 Spacing="24"
                 MaxWidth="780"

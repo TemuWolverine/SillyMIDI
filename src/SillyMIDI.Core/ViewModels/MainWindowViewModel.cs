@@ -95,6 +95,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         PlaybackBar.PropertyChanged += OnPlaybackBarPropertyChanged;
         _service.Reconnected += OnServiceReconnected;
         _navigation.StateChanged += OnNavigationStateChanged;
+        _navigation.FavoriteChanged += OnFavoriteChanged;
         ArtworkColors.PropertyChanged += OnArtworkColorsPropertyChanged;
         _configService.ConfigChanged += OnConfigChanged;
         UpdateShowArtworkGradient();
@@ -124,6 +125,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private bool _canGoBack;
+
+    [ObservableProperty]
+    private bool _canGoForward;
+
+    public bool ShowNavigationBar => CanGoBack || CanGoForward;
+
+    partial void OnCanGoBackChanged(bool value) => OnPropertyChanged(nameof(ShowNavigationBar));
+    partial void OnCanGoForwardChanged(bool value) => OnPropertyChanged(nameof(ShowNavigationBar));
 
     [ObservableProperty]
     private bool _hasAvailableUpdate;
@@ -306,6 +315,27 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private void GoBack() => _navigation.GoBack();
 
     [RelayCommand]
+    private void GoForward() => _navigation.GoForward();
+
+    [RelayCommand]
+    private void OpenLikedTracks()
+    {
+        if (!IsAuthenticated)
+        {
+            return;
+        }
+
+        var tracksVm = _tracksViewModel ??= _libraryPageFactory.CreateTracks();
+        IsSettingsSelected = false;
+        tracksVm.FavoritesOnly = true;
+        _navigation.NavigateTo(tracksVm, initialize: true);
+        if (tracksVm.Tracks.Count > 0 || !tracksVm.IsLoading)
+        {
+            _ = tracksVm.ReloadCommand.ExecuteAsync(null);
+        }
+    }
+
+    [RelayCommand]
     private void OpenSettings()
     {
         if (!IsAuthenticated)
@@ -342,6 +372,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         CurrentPage = _navigation.CurrentPage;
         CanGoBack = _navigation.CanGoBack;
+        CanGoForward = _navigation.CanGoForward;
 
         _syncingNavSelection = true;
         try
@@ -365,6 +396,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             _syncingNavSelection = false;
         }
+    }
+
+    private void OnFavoriteChanged(SillyMIDI.MusicAssistant.Models.MediaItemBase item)
+    {
+        PlaybackBar.SyncCurrentFavoriteFromItem(item);
     }
 
     private void OnServiceReconnected()
@@ -539,6 +575,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         PlaybackBar.PropertyChanged -= OnPlaybackBarPropertyChanged;
         _service.Reconnected -= OnServiceReconnected;
         _navigation.StateChanged -= OnNavigationStateChanged;
+        _navigation.FavoriteChanged -= OnFavoriteChanged;
         ArtworkColors.PropertyChanged -= OnArtworkColorsPropertyChanged;
         _configService.ConfigChanged -= OnConfigChanged;
         ResetLibraryViewModels();

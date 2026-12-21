@@ -10,6 +10,7 @@ public sealed class AppConfig
     public string? LastSelectedPlayerId { get; set; }
     public AppThemeMode ThemeMode { get; set; } = AppThemeMode.System;
     public bool DynamicColorEnabled { get; set; } = true;
+    public bool ShowRemainingTime { get; set; }
     public bool AutoCheckForUpdates { get; set; } = true;
     public bool LoggingEnabled { get; set; }
 

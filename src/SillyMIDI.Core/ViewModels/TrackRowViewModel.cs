@@ -17,6 +17,8 @@ public sealed partial class TrackRowViewModel : ObservableObject
         switch (item)
         {
             case Track t:
+                PrimaryArtist = t.Artists?.FirstOrDefault();
+                AlbumItem = t.Album;
                 ArtistName = t.Artists is { Count: > 0 }
                     ? string.Join(", ", t.Artists.Select(a => a.Name))
                     : string.Empty;
@@ -25,6 +27,8 @@ public sealed partial class TrackRowViewModel : ObservableObject
                 TrackNumber = t.TrackNumber > 0 ? t.TrackNumber : index;
                 break;
             case Item g:
+                PrimaryArtist = g.Artists?.FirstOrDefault();
+                AlbumItem = g.Album;
                 ArtistName = g.Artists is { Count: > 0 }
                     ? string.Join(", ", g.Artists.Select(a => a.Name))
                     : string.Empty;
@@ -45,6 +49,10 @@ public sealed partial class TrackRowViewModel : ObservableObject
     }
 
     public MediaItemBase Item { get; }
+    public Artist? PrimaryArtist { get; }
+    public Album? AlbumItem { get; }
+    public bool CanOpenArtist => PrimaryArtist is { ItemId.Length: > 0, Provider.Length: > 0 };
+    public bool CanOpenAlbum => AlbumItem is { ItemId.Length: > 0, Provider.Length: > 0 };
     public int Index { get; }
     public int TrackNumber { get; }
     public string TrackNumberText { get; }

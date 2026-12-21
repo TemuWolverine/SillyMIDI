@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:SillyMIDI.ViewModels"
+             xmlns:behaviors="using:SillyMIDI.Behaviors"
              xmlns:views="using:SillyMIDI.Views"
              xmlns:controls="using:SillyMIDI.Controls"
              xmlns:theme="using:CCSWE.Avalonia.Material"
@@ -148,7 +149,8 @@
     <Panel Grid.Row="1">
       <ListBox Classes="VirtualizedList"
                ItemsSource="{Binding Recommendations}"
-               IsVisible="{Binding !IsLoading}">
+               IsVisible="{Binding !IsLoading}"
+               behaviors:ScrollPositionBehavior.RememberPosition="True">
         <ListBox.ItemsPanel>
           <ItemsPanelTemplate>
             <VirtualizingStackPanel />

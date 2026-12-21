@@ -28,6 +28,7 @@ public interface IMusicAssistantService
     Task PlayQueueItemAsync(string queueId, string indexOrItemId);
     Task PlayMediaAsync(string queueId, MediaItemBase item, PlayMode mode = PlayMode.Play, bool radioMode = false);
     Task PlayPauseAsync(string playerId);
+    Task StopAsync(string playerId);
     Task NextAsync(string playerId);
     Task PreviousAsync(string playerId);
     Task SeekAsync(string queueId, int positionSeconds);

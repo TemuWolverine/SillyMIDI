@@ -8,16 +8,20 @@ public interface INavigationService
 {
     PageViewModelBase? CurrentPage { get; }
     bool CanGoBack { get; }
+    bool CanGoForward { get; }
     event Action? StateChanged;
+    event Action<MediaItemBase>? FavoriteChanged;
 
     void NavigateTo(PageViewModelBase page, bool initialize = true);
     void Push(PageViewModelBase page, bool initialize = true);
     void GoBack();
+    void GoForward();
     void Clear();
 
     void OpenArtist(Artist artist);
     void OpenAlbum(Album album);
     void OpenPlaylist(Playlist playlist);
-    Task PlayItemAsync(MediaItemBase item, PlayMode mode);
+    Task PlayItemAsync(MediaItemBase item, PlayMode mode, bool radioMode = false);
+    Task ShufflePlayItemAsync(MediaItemBase item);
     Task ToggleFavoriteAsync(MediaItemBase item);
 }

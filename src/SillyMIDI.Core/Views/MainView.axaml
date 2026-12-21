@@ -89,11 +89,18 @@
                    ToolTip.Tip="SillyMIDI"
                    AutomationProperties.Name="SillyMIDI" />
 
-            <!-- Bottom utility controls: Settings, Sign Out -->
+            <!-- Bottom utility controls: Liked Tracks, Settings, Sign Out -->
             <StackPanel DockPanel.Dock="Bottom"
                         Spacing="6"
                         Margin="0,8,0,14"
                         HorizontalAlignment="Center">
+              <Button Classes="RailUtility"
+                      Command="{Binding OpenLikedTracksCommand}"
+                      ToolTip.Tip="Liked tracks"
+                      AutomationProperties.Name="Liked tracks">
+                <PathIcon Data="{DynamicResource IconHeart}" Width="20" Height="20" />
+              </Button>
+
               <Button Classes="RailUtility"
                       Classes.Active="{Binding IsSettingsSelected}"
                       Command="{Binding OpenSettingsCommand}"
@@ -120,22 +127,22 @@
                      VerticalAlignment="Top"
                      PointerPressed="OnNavigationRailPointerPressed"
                      AutomationProperties.Name="Library navigation">
-              <ListBoxItem Tag="Home" AutomationProperties.Name="Home">
+              <ListBoxItem Tag="Home" ToolTip.Tip="Home" AutomationProperties.Name="Home">
                 <PathIcon Data="{DynamicResource IconHome}" Width="22" Height="22" />
               </ListBoxItem>
-              <ListBoxItem Tag="Search" AutomationProperties.Name="Search">
+              <ListBoxItem Tag="Search" ToolTip.Tip="Search" AutomationProperties.Name="Search">
                 <PathIcon Data="{DynamicResource IconSearch}" Width="22" Height="22" />
               </ListBoxItem>
-              <ListBoxItem Tag="Artists" AutomationProperties.Name="Artists">
+              <ListBoxItem Tag="Artists" ToolTip.Tip="Artists" AutomationProperties.Name="Artists">
                 <PathIcon Data="{DynamicResource IconArtist}" Width="22" Height="22" />
               </ListBoxItem>
-              <ListBoxItem Tag="Albums" AutomationProperties.Name="Albums">
+              <ListBoxItem Tag="Albums" ToolTip.Tip="Albums" AutomationProperties.Name="Albums">
                 <PathIcon Data="{DynamicResource IconAlbum}" Width="22" Height="22" />
               </ListBoxItem>
-              <ListBoxItem Tag="Tracks" AutomationProperties.Name="Tracks">
+              <ListBoxItem Tag="Tracks" ToolTip.Tip="Tracks" AutomationProperties.Name="Tracks">
                 <PathIcon Data="{DynamicResource IconTrack}" Width="22" Height="22" />
               </ListBoxItem>
-              <ListBoxItem Tag="Playlists" AutomationProperties.Name="Playlists">
+              <ListBoxItem Tag="Playlists" ToolTip.Tip="Playlists" AutomationProperties.Name="Playlists">
                 <PathIcon Data="{DynamicResource IconPlaylist}" Width="22" Height="22" />
               </ListBoxItem>
             </ListBox>
@@ -255,18 +262,34 @@
               </Grid>
             </Border>
 
-            <!-- Contextual back bar for detail drill-downs -->
+            <!-- Contextual back / forward bar for detail drill-downs -->
             <Border DockPanel.Dock="Top"
-                    IsVisible="{Binding CanGoBack}"
+                    IsVisible="{Binding ShowNavigationBar}"
                     Padding="16,10,16,4">
-              <Button Classes="Text"
-                      Command="{Binding GoBackCommand}"
-                      HorizontalAlignment="Left">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <PathIcon Data="{DynamicResource IconBack}" Width="18" Height="18" />
-                  <TextBlock Classes="LabelLarge" Text="Back" VerticalAlignment="Center" />
-                </StackPanel>
-              </Button>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button Classes="Text"
+                        Command="{Binding GoBackCommand}"
+                        IsEnabled="{Binding CanGoBack}"
+                        ToolTip.Tip="Back"
+                        AutomationProperties.Name="Back"
+                        HorizontalAlignment="Left">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Data="{DynamicResource IconBack}" Width="18" Height="18" />
+                    <TextBlock Classes="LabelLarge" Text="Back" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="Text"
+                        Command="{Binding GoForwardCommand}"
+                        IsEnabled="{Binding CanGoForward}"
+                        ToolTip.Tip="Forward"
+                        AutomationProperties.Name="Forward"
+                        HorizontalAlignment="Left">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Classes="LabelLarge" Text="Forward" VerticalAlignment="Center" />
+                    <PathIcon Data="{DynamicResource IconForward}" Width="18" Height="18" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
             </Border>
 
               <ContentControl Content="{Binding CurrentPage}" />

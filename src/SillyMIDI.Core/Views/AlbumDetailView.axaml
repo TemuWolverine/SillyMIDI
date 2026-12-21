@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:SillyMIDI.ViewModels"
+             xmlns:behaviors="using:SillyMIDI.Behaviors"
              xmlns:controls="using:SillyMIDI.Controls"
              xmlns:theme="using:CCSWE.Avalonia.Material"
              x:Class="SillyMIDI.Views.AlbumDetailView"
@@ -21,8 +22,23 @@
                 <TextBlock Text="Play" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
+            <Button Classes="FilledTonal"
+                    Command="{Binding ShufflePlayAlbumCommand}"
+                    ToolTip.Tip="Shuffle play"
+                    AutomationProperties.Name="Shuffle play album">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{DynamicResource IconShuffle}" Width="16" Height="16" />
+                <TextBlock Text="Shuffle" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
             <Button Classes="FilledTonal" Content="Play next" Command="{Binding QueueAlbumNextCommand}" />
             <Button Classes="Outlined" Content="Add to queue" Command="{Binding AddAlbumToQueueCommand}" />
+            <Button Classes="TransportIcon"
+                    Command="{Binding StartAlbumRadioCommand}"
+                    ToolTip.Tip="Start radio"
+                    AutomationProperties.Name="Start album radio">
+              <PathIcon Data="{DynamicResource IconRadio}" Width="20" Height="20" />
+            </Button>
             <Button Classes="TransportIcon"
                     Classes.Active="{Binding IsFavorite}"
                     Command="{Binding ToggleAlbumFavoriteCommand}"
@@ -46,7 +62,8 @@
     <Panel Grid.Row="1">
       <ListBox Classes="VirtualizedList"
                ItemsSource="{Binding Tracks}"
-               IsVisible="{Binding !IsLoading}">
+               IsVisible="{Binding !IsLoading}"
+               behaviors:ScrollPositionBehavior.RememberPosition="True">
         <ListBox.ItemsPanel>
           <ItemsPanelTemplate>
             <VirtualizingStackPanel />

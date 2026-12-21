@@ -31,7 +31,9 @@ public sealed class Phase2OptimizationTests : IDisposable
     {
         public PageViewModelBase? CurrentPage { get; private set; }
         public bool CanGoBack => false;
+        public bool CanGoForward => false;
         public event Action? StateChanged;
+        public event Action<MediaItemBase>? FavoriteChanged { add { } remove { } }
 
         public void SetPage(PageViewModelBase? page)
         {
@@ -42,11 +44,13 @@ public sealed class Phase2OptimizationTests : IDisposable
         public void NavigateTo(PageViewModelBase page, bool initialize = true) => SetPage(page);
         public void Push(PageViewModelBase page, bool initialize = true) => SetPage(page);
         public void GoBack() => SetPage(null);
+        public void GoForward() => SetPage(null);
         public void Clear() => SetPage(null);
         public void OpenArtist(Artist artist) { }
         public void OpenAlbum(Album album) { }
         public void OpenPlaylist(Playlist playlist) { }
-        public Task PlayItemAsync(MediaItemBase item, PlayMode mode) => Task.CompletedTask;
+        public Task PlayItemAsync(MediaItemBase item, PlayMode mode, bool radioMode = false) => Task.CompletedTask;
+        public Task ShufflePlayItemAsync(MediaItemBase item) => Task.CompletedTask;
         public Task ToggleFavoriteAsync(MediaItemBase item) => Task.CompletedTask;
     }
 

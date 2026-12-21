@@ -142,6 +142,7 @@ public sealed partial class SearchViewModel : PageViewModelBase, IDisposable
             return;
         }
 
+        SillyMIDI.Behaviors.ScrollPositionBehavior.ResetOffset(this);
         IsLoading = true;
         ErrorMessage = null;
         try
@@ -233,5 +234,14 @@ public sealed partial class SearchViewModel : PageViewModelBase, IDisposable
     private async Task AddToQueueAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Add);
+    }
+
+    [RelayCommand]
+    private void OpenTrackArtist(TrackRowViewModel? row)
+    {
+        if (row?.PrimaryArtist is { } artist && row.CanOpenArtist)
+        {
+            _nav.OpenArtist(artist);
+        }
     }
 }

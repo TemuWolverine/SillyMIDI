@@ -10,6 +10,9 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
     public string? CurrentServerUrl { get; set; } = "10.0.1.20:8095";
     public string? CurrentUserName { get; set; } = "tester";
     public bool PlayPauseCalled { get; private set; }
+    public bool StopCalled { get; private set; }
+    public bool LastPlayRadioMode { get; private set; }
+    public PlayMode? LastPlayMode { get; private set; }
     public RepeatMode? LastRepeatMode { get; private set; }
 
     public event Action<Player>? PlayerUpdated;
@@ -56,8 +59,14 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
         return Task.CompletedTask;
     }
 
-    public Task PlayMediaAsync(string queueId, MediaItemBase item, PlayMode mode = PlayMode.Play, bool radioMode = false) => Task.CompletedTask;
+    public Task PlayMediaAsync(string queueId, MediaItemBase item, PlayMode mode = PlayMode.Play, bool radioMode = false)
+    {
+        LastPlayMode = mode;
+        LastPlayRadioMode = radioMode;
+        return Task.CompletedTask;
+    }
     public Task PlayPauseAsync(string playerId) { PlayPauseCalled = true; return Task.CompletedTask; }
+    public Task StopAsync(string playerId) { StopCalled = true; return Task.CompletedTask; }
     public Task NextAsync(string playerId) => Task.CompletedTask;
     public Task PreviousAsync(string playerId) => Task.CompletedTask;
     public int? LastSeekPositionSeconds { get; private set; }

@@ -26,7 +26,8 @@
                IsVisible="{Binding !IsLoading}"
                behaviors:ListScrollBehavior.HasMoreItems="{Binding CanLoadMore}"
                behaviors:ListScrollBehavior.IsLoading="{Binding IsLoadingMore}"
-               behaviors:ListScrollBehavior.LoadMoreCommand="{Binding LoadMoreCommand}">
+               behaviors:ListScrollBehavior.LoadMoreCommand="{Binding LoadMoreCommand}"
+               behaviors:ScrollPositionBehavior.RememberPosition="True">
         <ListBox.ItemsPanel>
           <ItemsPanelTemplate>
             <VirtualizingStackPanel />
@@ -39,9 +40,17 @@
                 <controls:AsyncArtworkImage Grid.Column="0" Width="42" Height="42" DecodeWidth="96" ArtworkCornerRadius="10" ImageUrl="{Binding ImageUrl}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                   <TextBlock Classes="BodyLarge" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
-                  <TextBlock Classes="BodySmall" Text="{Binding ArtistName}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                  <Button Classes="Text" Padding="0" MinHeight="0" HorizontalAlignment="Left" IsVisible="{Binding CanOpenArtist}" Click="OnTrackArtistClick">
+                    <TextBlock Classes="BodySmall" Text="{Binding ArtistName}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                  </Button>
+                  <TextBlock Classes="BodySmall" Text="{Binding ArtistName}" IsVisible="{Binding !CanOpenArtist}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
                 </StackPanel>
-                <TextBlock Grid.Column="2" Classes="BodySmall" Text="{Binding AlbumName}" Foreground="{DynamicResource OnSurfaceVariant}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                <Panel Grid.Column="2" VerticalAlignment="Center">
+                  <Button Classes="Text" Padding="0" MinHeight="0" HorizontalAlignment="Left" IsVisible="{Binding CanOpenAlbum}" Click="OnTrackAlbumClick">
+                    <TextBlock Classes="BodySmall" Text="{Binding AlbumName}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                  </Button>
+                  <TextBlock Classes="BodySmall" Text="{Binding AlbumName}" IsVisible="{Binding !CanOpenAlbum}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                </Panel>
                 <TextBlock Grid.Column="3" Classes="BodySmall" Text="{Binding DurationText}" Foreground="{DynamicResource OnSurfaceVariant}" VerticalAlignment="Center" Margin="8,0" />
                 <Button Grid.Column="4" Classes="TransportIcon" Classes.Active="{Binding IsFavorite}" Click="OnToggleFavoriteClick" ToolTip.Tip="Favorite" AutomationProperties.Name="Toggle favorite">
                   <Panel>

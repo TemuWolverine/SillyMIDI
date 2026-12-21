@@ -100,6 +100,30 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase
     }
 
     [RelayCommand]
+    private async Task ShufflePlayArtistAsync()
+    {
+        await _nav.ShufflePlayItemAsync(Artist);
+    }
+
+    [RelayCommand]
+    private async Task QueueArtistNextAsync()
+    {
+        await _nav.PlayItemAsync(Artist, PlayMode.Next);
+    }
+
+    [RelayCommand]
+    private async Task AddArtistToQueueAsync()
+    {
+        await _nav.PlayItemAsync(Artist, PlayMode.Add);
+    }
+
+    [RelayCommand]
+    private async Task StartArtistRadioAsync()
+    {
+        await _nav.PlayItemAsync(Artist, PlayMode.Replace, radioMode: true);
+    }
+
+    [RelayCommand]
     private void OpenAlbum(MediaCardViewModel? card)
     {
         if (card?.Item is Album album)

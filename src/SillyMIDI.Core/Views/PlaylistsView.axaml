@@ -27,7 +27,8 @@
                behaviors:ListScrollBehavior.HasMoreItems="{Binding CanLoadMore}"
                behaviors:ListScrollBehavior.IsLoading="{Binding IsLoadingMore}"
                behaviors:ListScrollBehavior.LoadMoreCommand="{Binding LoadMoreCommand}"
-               behaviors:ListScrollBehavior.Threshold="3">
+               behaviors:ListScrollBehavior.Threshold="3"
+               behaviors:ScrollPositionBehavior.RememberPosition="True">
         <ListBox.ItemsPanel>
           <ItemsPanelTemplate>
             <VirtualizingStackPanel />

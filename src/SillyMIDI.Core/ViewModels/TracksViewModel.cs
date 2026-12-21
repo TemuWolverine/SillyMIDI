@@ -131,4 +131,22 @@ public sealed partial class TracksViewModel : LibraryPageViewModelBase
         await Navigation.ToggleFavoriteAsync(row.Item);
         row.IsFavorite = row.Item.Favorite ?? false;
     }
+
+    [RelayCommand]
+    private void OpenTrackArtist(TrackRowViewModel? row)
+    {
+        if (row?.PrimaryArtist is { } artist && row.CanOpenArtist)
+        {
+            Navigation.OpenArtist(artist);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenTrackAlbum(TrackRowViewModel? row)
+    {
+        if (row?.AlbumItem is { } album && row.CanOpenAlbum)
+        {
+            Navigation.OpenAlbum(album);
+        }
+    }
 }

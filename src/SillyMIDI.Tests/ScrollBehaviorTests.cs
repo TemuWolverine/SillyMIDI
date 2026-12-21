@@ -1,3 +1,4 @@
+using Avalonia;
 using SillyMIDI.Behaviors;
 using SillyMIDI.MusicAssistant.Models;
 using SillyMIDI.MusicAssistant.Models.Enums;
@@ -54,5 +55,44 @@ public sealed class ScrollBehaviorTests
         Assert.Equal(65, vm.Playlists.Count);
         Assert.False(vm.CanLoadMore);
         Assert.False(vm.IsLoadingMore);
+    }
+
+    [Fact]
+    public void ScrollPositionBehavior_SavesGetsAndResetsOffsetsPerOwnerAndKey()
+    {
+        var ownerA = new object();
+        var ownerB = new object();
+
+        Assert.Null(ScrollPositionBehavior.GetSavedOffset(ownerA));
+
+        ScrollPositionBehavior.SaveOffset(ownerA, null, new Vector(0, 240));
+        ScrollPositionBehavior.SaveOffset(ownerA, "queue", new Vector(0, 120));
+        ScrollPositionBehavior.SaveOffset(ownerB, null, new Vector(0, 500));
+
+        Assert.Equal(new Vector(0, 240), ScrollPositionBehavior.GetSavedOffset(ownerA));
+        Assert.Equal(new Vector(0, 120), ScrollPositionBehavior.GetSavedOffset(ownerA, "queue"));
+        Assert.Equal(new Vector(0, 500), ScrollPositionBehavior.GetSavedOffset(ownerB));
+
+        ScrollPositionBehavior.ResetOffset(ownerA, "queue");
+        Assert.Null(ScrollPositionBehavior.GetSavedOffset(ownerA, "queue"));
+        Assert.Equal(new Vector(0, 240), ScrollPositionBehavior.GetSavedOffset(ownerA));
+
+        ScrollPositionBehavior.ResetOffset(ownerA);
+        Assert.Null(ScrollPositionBehavior.GetSavedOffset(ownerA));
+        Assert.Equal(new Vector(0, 500), ScrollPositionBehavior.GetSavedOffset(ownerB));
+    }
+
+    [Fact]
+    public async Task LibraryPageViewModelBase_Reload_ResetsSavedScrollOffset()
+    {
+        var service = new FakeMusicAssistantService();
+        var nav = new FakeNavigationService();
+        var vm = new PlaylistsViewModel(service, nav);
+
+        ScrollPositionBehavior.SaveOffset(vm, null, new Vector(0, 320));
+        Assert.Equal(new Vector(0, 320), ScrollPositionBehavior.GetSavedOffset(vm));
+
+        await vm.ReloadCommand.ExecuteAsync(null);
+        Assert.Null(ScrollPositionBehavior.GetSavedOffset(vm));
     }
 }
