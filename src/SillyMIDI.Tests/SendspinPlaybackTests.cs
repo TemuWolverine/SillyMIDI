@@ -142,7 +142,11 @@ public sealed class SendspinPlaybackTests
                 () => new ArtistsViewModel(fakeMa, nav),
                 () => new AlbumsViewModel(fakeMa, nav),
                 () => new TracksViewModel(fakeMa, nav),
-                () => new PlaylistsViewModel(fakeMa, nav));
+                () => new PlaylistsViewModel(fakeMa, nav),
+                () => new AudiobooksViewModel(fakeMa, nav),
+                () => new PodcastsViewModel(fakeMa, nav),
+                () => new RadioViewModel(fakeMa, nav),
+                () => new GenresViewModel(fakeMa, nav));
 
             using var vm = new MainWindowViewModel(
                 configService,

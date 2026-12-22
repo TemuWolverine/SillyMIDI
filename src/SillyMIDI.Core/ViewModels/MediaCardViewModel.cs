@@ -33,6 +33,14 @@ public sealed partial class MediaCardViewModel : ObservableObject
             : album.Year is > 0 ? album.Year.Value.ToString() : "Album",
         Artist => "Artist",
         Playlist pl => string.IsNullOrWhiteSpace(pl.Owner) ? "Playlist" : pl.Owner,
+        Audiobook ab => string.Join(", ", ab.Authors ?? []) is { Length: > 0 } authors
+            ? authors
+            : !string.IsNullOrWhiteSpace(ab.Publisher) ? ab.Publisher : "Audiobook",
+        Podcast pc => !string.IsNullOrWhiteSpace(pc.Publisher)
+            ? pc.Publisher
+            : pc.TotalEpisodes is > 0 ? $"{pc.TotalEpisodes} episodes" : "Podcast",
+        Radio => "Radio",
+        Genre => "Genre",
         Track tr => string.Join(", ", tr.Artists?.Select(a => a.Name) ?? []) is { Length: > 0 } ta ? ta : "Track",
         Item generic => generic.Artists is { Count: > 0 } ga
             ? string.Join(", ", ga.Select(a => a.Name))

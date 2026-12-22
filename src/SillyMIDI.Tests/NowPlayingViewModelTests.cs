@@ -293,7 +293,11 @@ public sealed class NowPlayingViewModelTests
                 () => new ArtistsViewModel(fakeService, nav),
                 () => new AlbumsViewModel(fakeService, nav),
                 () => new TracksViewModel(fakeService, nav),
-                () => new PlaylistsViewModel(fakeService, nav));
+                () => new PlaylistsViewModel(fakeService, nav),
+                () => new AudiobooksViewModel(fakeService, nav),
+                () => new PodcastsViewModel(fakeService, nav),
+                () => new RadioViewModel(fakeService, nav),
+                () => new GenresViewModel(fakeService, nav));
 
             using var vm = new MainWindowViewModel(
                 configService,

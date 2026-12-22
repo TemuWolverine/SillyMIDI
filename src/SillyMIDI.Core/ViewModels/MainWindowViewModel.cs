@@ -42,6 +42,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
     private AlbumsViewModel? _albumsViewModel;
     private TracksViewModel? _tracksViewModel;
     private PlaylistsViewModel? _playlistsViewModel;
+    private AudiobooksViewModel? _audiobooksViewModel;
+    private PodcastsViewModel? _podcastsViewModel;
+    private RadioViewModel? _radioViewModel;
+    private GenresViewModel? _genresViewModel;
 
     public MainWindowViewModel(
         IAppConfigService configService,
@@ -304,6 +308,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
         _albumsViewModel = null;
         _tracksViewModel = null;
         _playlistsViewModel = null;
+        _audiobooksViewModel = null;
+        _podcastsViewModel = null;
+        _radioViewModel = null;
+        _genresViewModel = null;
     }
 
     private void NavigateToIndex(int index)
@@ -316,6 +324,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
             3 => _albumsViewModel ??= _libraryPageFactory.CreateAlbums(),
             4 => _tracksViewModel ??= _libraryPageFactory.CreateTracks(),
             5 => _playlistsViewModel ??= _libraryPageFactory.CreatePlaylists(),
+            6 => _audiobooksViewModel ??= _libraryPageFactory.CreateAudiobooks(),
+            7 => _podcastsViewModel ??= _libraryPageFactory.CreatePodcasts(),
+            8 => _radioViewModel ??= _libraryPageFactory.CreateRadio(),
+            9 => _genresViewModel ??= _libraryPageFactory.CreateGenres(),
             _ => _homeViewModel ??= _libraryPageFactory.CreateHome()
         };
 
@@ -459,6 +471,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
                 SelectedNavIndex = 4;
             else if (ReferenceEquals(CurrentPage, _playlistsViewModel))
                 SelectedNavIndex = 5;
+            else if (ReferenceEquals(CurrentPage, _audiobooksViewModel))
+                SelectedNavIndex = 6;
+            else if (ReferenceEquals(CurrentPage, _podcastsViewModel))
+                SelectedNavIndex = 7;
+            else if (ReferenceEquals(CurrentPage, _radioViewModel))
+                SelectedNavIndex = 8;
+            else if (ReferenceEquals(CurrentPage, _genresViewModel))
+                SelectedNavIndex = 9;
 
             IsSettingsSelected = ReferenceEquals(CurrentPage, Settings);
             UpdateSendspinPairingBanner();

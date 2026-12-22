@@ -57,6 +57,10 @@ public sealed class DependencyInjectionTests
         Assert.NotNull(libraryFactory.CreateAlbums());
         Assert.NotNull(libraryFactory.CreateTracks());
         Assert.NotNull(libraryFactory.CreatePlaylists());
+        Assert.NotNull(libraryFactory.CreateAudiobooks());
+        Assert.NotNull(libraryFactory.CreatePodcasts());
+        Assert.NotNull(libraryFactory.CreateRadio());
+        Assert.NotNull(libraryFactory.CreateGenres());
 
         // Detail factories produce typed detail ViewModels.
         Assert.NotNull(detailFactory.CreateArtistDetail(new Artist { Name = "A" }, navigation));

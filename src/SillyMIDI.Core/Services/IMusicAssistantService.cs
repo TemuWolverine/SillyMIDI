@@ -66,6 +66,10 @@ public interface IMusicAssistantService
     Task<IReadOnlyList<Item>> GetTracksAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null);
     Task<IReadOnlyList<Playlist>> GetPlaylistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null);
     Task<IReadOnlyList<Item>> GetPlaylistTracksAsync(string playlistId, string provider);
+    Task<IReadOnlyList<Audiobook>> GetAudiobooksAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null) => Task.FromResult<IReadOnlyList<Audiobook>>([]);
+    Task<IReadOnlyList<Podcast>> GetPodcastsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null) => Task.FromResult<IReadOnlyList<Podcast>>([]);
+    Task<IReadOnlyList<Radio>> GetRadiosAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null) => Task.FromResult<IReadOnlyList<Radio>>([]);
+    Task<IReadOnlyList<Genre>> GetGenresPageAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<string>? providers = null) => Task.FromResult<IReadOnlyList<Genre>>([]);
     Task<IReadOnlyList<Genre>> GetGenresAsync(MediaType? mediaType = null, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<LibrarySource>> GetLibrarySourcesAsync(CancellationToken cancellationToken = default);
     Task<int?> GetLibraryItemCountAsync(MediaType mediaType, bool favoriteOnly = false, IReadOnlyList<AlbumType>? albumTypes = null, CancellationToken cancellationToken = default) => Task.FromResult<int?>(null);

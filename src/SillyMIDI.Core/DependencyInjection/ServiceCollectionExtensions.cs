@@ -174,6 +174,14 @@ public static class ServiceCollectionExtensions
             new TracksViewModel(sp.GetRequiredService<IMusicAssistantService>(), sp.GetRequiredService<INavigationService>()));
         services.AddTransient<PlaylistsViewModel>(sp =>
             new PlaylistsViewModel(sp.GetRequiredService<IMusicAssistantService>(), sp.GetRequiredService<INavigationService>()));
+        services.AddTransient<AudiobooksViewModel>(sp =>
+            new AudiobooksViewModel(sp.GetRequiredService<IMusicAssistantService>(), sp.GetRequiredService<INavigationService>()));
+        services.AddTransient<PodcastsViewModel>(sp =>
+            new PodcastsViewModel(sp.GetRequiredService<IMusicAssistantService>(), sp.GetRequiredService<INavigationService>()));
+        services.AddTransient<RadioViewModel>(sp =>
+            new RadioViewModel(sp.GetRequiredService<IMusicAssistantService>(), sp.GetRequiredService<INavigationService>()));
+        services.AddTransient<GenresViewModel>(sp =>
+            new GenresViewModel(sp.GetRequiredService<IMusicAssistantService>(), sp.GetRequiredService<INavigationService>()));
 
         services.AddSingleton<Func<HomeViewModel>>(sp => () => sp.GetRequiredService<HomeViewModel>());
         services.AddSingleton<Func<SearchViewModel>>(sp => () => sp.GetRequiredService<SearchViewModel>());
@@ -181,6 +189,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<Func<AlbumsViewModel>>(sp => () => sp.GetRequiredService<AlbumsViewModel>());
         services.AddSingleton<Func<TracksViewModel>>(sp => () => sp.GetRequiredService<TracksViewModel>());
         services.AddSingleton<Func<PlaylistsViewModel>>(sp => () => sp.GetRequiredService<PlaylistsViewModel>());
+        services.AddSingleton<Func<AudiobooksViewModel>>(sp => () => sp.GetRequiredService<AudiobooksViewModel>());
+        services.AddSingleton<Func<PodcastsViewModel>>(sp => () => sp.GetRequiredService<PodcastsViewModel>());
+        services.AddSingleton<Func<RadioViewModel>>(sp => () => sp.GetRequiredService<RadioViewModel>());
+        services.AddSingleton<Func<GenresViewModel>>(sp => () => sp.GetRequiredService<GenresViewModel>());
 
         services.AddSingleton<ILibraryPageFactory>(sp =>
             new LibraryPageFactory(
@@ -189,7 +201,11 @@ public static class ServiceCollectionExtensions
                 sp.GetRequiredService<Func<ArtistsViewModel>>(),
                 sp.GetRequiredService<Func<AlbumsViewModel>>(),
                 sp.GetRequiredService<Func<TracksViewModel>>(),
-                sp.GetRequiredService<Func<PlaylistsViewModel>>()));
+                sp.GetRequiredService<Func<PlaylistsViewModel>>(),
+                sp.GetRequiredService<Func<AudiobooksViewModel>>(),
+                sp.GetRequiredService<Func<PodcastsViewModel>>(),
+                sp.GetRequiredService<Func<RadioViewModel>>(),
+                sp.GetRequiredService<Func<GenresViewModel>>()));
 
         return services;
     }

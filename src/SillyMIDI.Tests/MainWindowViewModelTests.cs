@@ -40,7 +40,11 @@ public sealed class MainWindowViewModelTests
             () => new ArtistsViewModel(fakeService, navigation),
             () => new AlbumsViewModel(fakeService, navigation),
             () => new TracksViewModel(fakeService, navigation),
-            () => new PlaylistsViewModel(fakeService, navigation));
+            () => new PlaylistsViewModel(fakeService, navigation),
+            () => new AudiobooksViewModel(fakeService, navigation),
+            () => new PodcastsViewModel(fakeService, navigation),
+            () => new RadioViewModel(fakeService, navigation),
+            () => new GenresViewModel(fakeService, navigation));
 
         var vm = new MainWindowViewModel(
             configService,

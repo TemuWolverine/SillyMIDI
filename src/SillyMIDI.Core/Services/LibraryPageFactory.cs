@@ -10,6 +10,10 @@ public sealed class LibraryPageFactory : ILibraryPageFactory
     private readonly Func<AlbumsViewModel> _albumsFactory;
     private readonly Func<TracksViewModel> _tracksFactory;
     private readonly Func<PlaylistsViewModel> _playlistsFactory;
+    private readonly Func<AudiobooksViewModel> _audiobooksFactory;
+    private readonly Func<PodcastsViewModel> _podcastsFactory;
+    private readonly Func<RadioViewModel> _radioFactory;
+    private readonly Func<GenresViewModel> _genresFactory;
 
     public LibraryPageFactory(
         Func<HomeViewModel> homeFactory,
@@ -17,7 +21,11 @@ public sealed class LibraryPageFactory : ILibraryPageFactory
         Func<ArtistsViewModel> artistsFactory,
         Func<AlbumsViewModel> albumsFactory,
         Func<TracksViewModel> tracksFactory,
-        Func<PlaylistsViewModel> playlistsFactory)
+        Func<PlaylistsViewModel> playlistsFactory,
+        Func<AudiobooksViewModel> audiobooksFactory,
+        Func<PodcastsViewModel> podcastsFactory,
+        Func<RadioViewModel> radioFactory,
+        Func<GenresViewModel> genresFactory)
     {
         _homeFactory = homeFactory;
         _searchFactory = searchFactory;
@@ -25,6 +33,10 @@ public sealed class LibraryPageFactory : ILibraryPageFactory
         _albumsFactory = albumsFactory;
         _tracksFactory = tracksFactory;
         _playlistsFactory = playlistsFactory;
+        _audiobooksFactory = audiobooksFactory;
+        _podcastsFactory = podcastsFactory;
+        _radioFactory = radioFactory;
+        _genresFactory = genresFactory;
     }
 
     public HomeViewModel CreateHome() => _homeFactory();
@@ -33,4 +45,8 @@ public sealed class LibraryPageFactory : ILibraryPageFactory
     public AlbumsViewModel CreateAlbums() => _albumsFactory();
     public TracksViewModel CreateTracks() => _tracksFactory();
     public PlaylistsViewModel CreatePlaylists() => _playlistsFactory();
+    public AudiobooksViewModel CreateAudiobooks() => _audiobooksFactory();
+    public PodcastsViewModel CreatePodcasts() => _podcastsFactory();
+    public RadioViewModel CreateRadio() => _radioFactory();
+    public GenresViewModel CreateGenres() => _genresFactory();
 }

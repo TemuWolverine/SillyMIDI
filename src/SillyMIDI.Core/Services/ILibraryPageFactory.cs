@@ -10,4 +10,8 @@ public interface ILibraryPageFactory
     AlbumsViewModel CreateAlbums();
     TracksViewModel CreateTracks();
     PlaylistsViewModel CreatePlaylists();
+    AudiobooksViewModel CreateAudiobooks();
+    PodcastsViewModel CreatePodcasts();
+    RadioViewModel CreateRadio();
+    GenresViewModel CreateGenres();
 }

@@ -170,6 +170,77 @@ public sealed partial class MusicAssistantService
         return response.Result ?? [];
     }
 
+    public async Task<IReadOnlyList<Audiobook>> GetAudiobooksAsync(
+        int limit = 50,
+        int offset = 0,
+        bool favoriteOnly = false,
+        OrderBy order = OrderBy.name,
+        IReadOnlyList<int>? genreIds = null,
+        IReadOnlyList<string>? providers = null)
+    {
+        var response = await RequireWs().MusicAudiobooksLibraryItemsAsync(
+            favorite: favoriteOnly ? true : null,
+            limit: limit,
+            offset: offset,
+            orderBy: order == OrderBy.Unknown ? null : order.ToString(),
+            provider: providers is { Count: > 0 } ? [.. providers] : null,
+            genre: genreIds is { Count: > 0 } ? [.. genreIds] : null).ConfigureAwait(false);
+        return response.Result ?? [];
+    }
+
+    public async Task<IReadOnlyList<Podcast>> GetPodcastsAsync(
+        int limit = 50,
+        int offset = 0,
+        bool favoriteOnly = false,
+        OrderBy order = OrderBy.name,
+        IReadOnlyList<int>? genreIds = null,
+        IReadOnlyList<string>? providers = null)
+    {
+        var response = await RequireWs().MusicPodcastsLibraryItemsAsync(
+            favorite: favoriteOnly ? true : null,
+            limit: limit,
+            offset: offset,
+            orderBy: order == OrderBy.Unknown ? null : order.ToString(),
+            provider: providers is { Count: > 0 } ? [.. providers] : null,
+            genre: genreIds is { Count: > 0 } ? [.. genreIds] : null).ConfigureAwait(false);
+        return response.Result ?? [];
+    }
+
+    public async Task<IReadOnlyList<Radio>> GetRadiosAsync(
+        int limit = 50,
+        int offset = 0,
+        bool favoriteOnly = false,
+        OrderBy order = OrderBy.name,
+        IReadOnlyList<int>? genreIds = null,
+        IReadOnlyList<string>? providers = null)
+    {
+        var response = await RequireWs().MusicRadiosLibraryItemsAsync(
+            favorite: favoriteOnly ? true : null,
+            limit: limit,
+            offset: offset,
+            orderBy: order == OrderBy.Unknown ? null : order.ToString(),
+            provider: providers is { Count: > 0 } ? [.. providers] : null,
+            genre: genreIds is { Count: > 0 } ? [.. genreIds] : null).ConfigureAwait(false);
+        return response.Result ?? [];
+    }
+
+    public async Task<IReadOnlyList<Genre>> GetGenresPageAsync(
+        int limit = 50,
+        int offset = 0,
+        bool favoriteOnly = false,
+        OrderBy order = OrderBy.name,
+        IReadOnlyList<string>? providers = null)
+    {
+        var response = await RequireWs().MusicGenresLibraryItemsAsync(
+            favorite: favoriteOnly ? true : null,
+            limit: limit,
+            offset: offset,
+            orderBy: order == OrderBy.Unknown ? null : order.ToString(),
+            provider: providers is { Count: > 0 } ? [.. providers] : null,
+            hideEmpty: true).ConfigureAwait(false);
+        return response.Result ?? [];
+    }
+
     public async Task<int?> GetLibraryItemCountAsync(
         MediaType mediaType,
         bool favoriteOnly = false,
@@ -188,6 +259,10 @@ public sealed partial class MusicAssistantService
                 cancellationToken: cancellationToken).ConfigureAwait(false),
             MediaType.Playlist => await ws.MusicPlaylistsCountAsync(favoriteOnly: fav, cancellationToken: cancellationToken).ConfigureAwait(false),
             MediaType.Track => await ws.MusicTracksCountAsync(favoriteOnly: fav, cancellationToken: cancellationToken).ConfigureAwait(false),
+            MediaType.Audiobook => await ws.MusicAudiobooksCountAsync(favoriteOnly: fav, cancellationToken: cancellationToken).ConfigureAwait(false),
+            MediaType.Podcast => await ws.MusicPodcastsCountAsync(favoriteOnly: fav, cancellationToken: cancellationToken).ConfigureAwait(false),
+            MediaType.Radio => await ws.MusicRadiosCountAsync(favoriteOnly: fav, cancellationToken: cancellationToken).ConfigureAwait(false),
+            MediaType.Genre => await ws.MusicGenresCountAsync(favoriteOnly: fav, cancellationToken: cancellationToken).ConfigureAwait(false),
             _ => null
         };
 

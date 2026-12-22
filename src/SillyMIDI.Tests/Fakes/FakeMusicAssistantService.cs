@@ -220,6 +220,10 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
     public List<RecordedLibraryQuery> AlbumQueries { get; } = [];
     public List<RecordedLibraryQuery> TrackQueries { get; } = [];
     public List<RecordedLibraryQuery> PlaylistQueries { get; } = [];
+    public List<RecordedLibraryQuery> AudiobookQueries { get; } = [];
+    public List<RecordedLibraryQuery> PodcastQueries { get; } = [];
+    public List<RecordedLibraryQuery> RadioQueries { get; } = [];
+    public List<RecordedLibraryQuery> GenrePageQueries { get; } = [];
 
     public IReadOnlyList<Genre> GenresToReturn { get; set; } = [];
     public MediaType? LastGenreMediaType { get; private set; }
@@ -227,6 +231,10 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
     public Func<int, int, bool, IReadOnlyList<Artist>>? ArtistsProvider { get; set; }
     public Func<int, int, bool, IReadOnlyList<Album>>? AlbumsProvider { get; set; }
     public Func<int, int, bool, IReadOnlyList<Playlist>>? PlaylistsProvider { get; set; }
+    public Func<int, int, bool, IReadOnlyList<Audiobook>>? AudiobooksProvider { get; set; }
+    public Func<int, int, bool, IReadOnlyList<Podcast>>? PodcastsProvider { get; set; }
+    public Func<int, int, bool, IReadOnlyList<Radio>>? RadiosProvider { get; set; }
+    public Func<int, int, bool, IReadOnlyList<Genre>>? GenresPageProvider { get; set; }
 
     public Task<IReadOnlyList<Artist>> GetArtistsAsync(
         int limit = 50,
@@ -327,6 +335,69 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
         }
 
         return Task.FromResult(PlaylistsProvider is not null ? PlaylistsProvider(limit, offset, favoriteOnly) : []);
+    }
+
+    public Task<IReadOnlyList<Audiobook>> GetAudiobooksAsync(
+        int limit = 50,
+        int offset = 0,
+        bool favoriteOnly = false,
+        OrderBy order = OrderBy.name,
+        IReadOnlyList<int>? genreIds = null,
+        IReadOnlyList<string>? providers = null)
+    {
+        lock (_queryLock)
+        {
+            AudiobookQueries.Add(new RecordedLibraryQuery(limit, offset, favoriteOnly, order, genreIds, null, providers));
+        }
+
+        return Task.FromResult(AudiobooksProvider is not null ? AudiobooksProvider(limit, offset, favoriteOnly) : []);
+    }
+
+    public Task<IReadOnlyList<Podcast>> GetPodcastsAsync(
+        int limit = 50,
+        int offset = 0,
+        bool favoriteOnly = false,
+        OrderBy order = OrderBy.name,
+        IReadOnlyList<int>? genreIds = null,
+        IReadOnlyList<string>? providers = null)
+    {
+        lock (_queryLock)
+        {
+            PodcastQueries.Add(new RecordedLibraryQuery(limit, offset, favoriteOnly, order, genreIds, null, providers));
+        }
+
+        return Task.FromResult(PodcastsProvider is not null ? PodcastsProvider(limit, offset, favoriteOnly) : []);
+    }
+
+    public Task<IReadOnlyList<Radio>> GetRadiosAsync(
+        int limit = 50,
+        int offset = 0,
+        bool favoriteOnly = false,
+        OrderBy order = OrderBy.name,
+        IReadOnlyList<int>? genreIds = null,
+        IReadOnlyList<string>? providers = null)
+    {
+        lock (_queryLock)
+        {
+            RadioQueries.Add(new RecordedLibraryQuery(limit, offset, favoriteOnly, order, genreIds, null, providers));
+        }
+
+        return Task.FromResult(RadiosProvider is not null ? RadiosProvider(limit, offset, favoriteOnly) : []);
+    }
+
+    public Task<IReadOnlyList<Genre>> GetGenresPageAsync(
+        int limit = 50,
+        int offset = 0,
+        bool favoriteOnly = false,
+        OrderBy order = OrderBy.name,
+        IReadOnlyList<string>? providers = null)
+    {
+        lock (_queryLock)
+        {
+            GenrePageQueries.Add(new RecordedLibraryQuery(limit, offset, favoriteOnly, order, null, null, providers));
+        }
+
+        return Task.FromResult(GenresPageProvider is not null ? GenresPageProvider(limit, offset, favoriteOnly) : []);
     }
 
     public Task<IReadOnlyList<Genre>> GetGenresAsync(MediaType? mediaType = null, CancellationToken cancellationToken = default)

@@ -356,7 +356,11 @@ public sealed class Phase1ResilienceTests
                 () => new ArtistsViewModel(failingService, nav),
                 () => new AlbumsViewModel(failingService, nav),
                 () => new TracksViewModel(failingService, nav),
-                () => new PlaylistsViewModel(failingService, nav));
+                () => new PlaylistsViewModel(failingService, nav),
+                () => new AudiobooksViewModel(failingService, nav),
+                () => new PodcastsViewModel(failingService, nav),
+                () => new RadioViewModel(failingService, nav),
+                () => new GenresViewModel(failingService, nav));
 
             using var vm = new MainWindowViewModel(
                 configService, failingService, theme, dynamicColor, new FakeUpdateService(), nav, login, pb, settings, factory);

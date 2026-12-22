@@ -126,7 +126,11 @@ public sealed class Phase3OptimizationTests
                 () => { artistsCreated++; return new ArtistsViewModel(fakeService, nav); },
                 () => { albumsCreated++; return new AlbumsViewModel(fakeService, nav); },
                 () => { tracksCreated++; return new TracksViewModel(fakeService, nav); },
-                () => { playlistsCreated++; return new PlaylistsViewModel(fakeService, nav); });
+                () => { playlistsCreated++; return new PlaylistsViewModel(fakeService, nav); },
+                () => new AudiobooksViewModel(fakeService, nav),
+                () => new PodcastsViewModel(fakeService, nav),
+                () => new RadioViewModel(fakeService, nav),
+                () => new GenresViewModel(fakeService, nav));
 
             using var vm = new MainWindowViewModel(
                 configService,

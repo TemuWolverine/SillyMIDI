@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SillyMIDI.ViewModels"
+             xmlns:behaviors="using:SillyMIDI.Behaviors"
+             xmlns:controls="using:SillyMIDI.Controls"
+             xmlns:theme="using:CCSWE.Avalonia.Material"
+             x:Class="SillyMIDI.Views.RadioView"
+             x:DataType="vm:RadioViewModel">
+  <Grid RowDefinitions="Auto,*,Auto" Margin="24,16,24,16" RowSpacing="12">
+    <StackPanel Grid.Row="0" Spacing="12">
+      <controls:LibraryFilterBar />
+
+      <Border IsVisible="{Binding HasError}" CornerRadius="16" Padding="18" Background="{DynamicResource ErrorContainer}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <TextBlock Grid.Column="0" Classes="BodyMedium" Text="{Binding ErrorMessage}" Foreground="{DynamicResource OnErrorContainer}" VerticalAlignment="Center" TextWrapping="Wrap" />
+          <Button Grid.Column="1" Classes="FilledTonal" Content="Retry" Command="{Binding ReloadCommand}" />
+        </Grid>
+      </Border>
+    </StackPanel>
+
+    <Panel Grid.Row="1">
+      <ListBox x:Name="CardsListBox"
+               Classes="VirtualizedList"
+               IsVisible="{Binding !IsLoading}"
+               behaviors:ListScrollBehavior.HasMoreItems="{Binding CanLoadMore}"
+               behaviors:ListScrollBehavior.IsLoading="{Binding IsLoadingMore}"
+               behaviors:ListScrollBehavior.LoadMoreCommand="{Binding LoadMoreCommand}"
+               behaviors:ListScrollBehavior.Threshold="3"
+               behaviors:ScrollPositionBehavior.RememberPosition="True">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <StaticResource ResourceKey="SquareMediaCardRowTemplate" />
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <StackPanel IsVisible="{Binding IsLoading}"
+                  Spacing="10"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center">
+        <theme:MaterialCircularProgressIndicator IsIndeterminate="True" Width="36" Height="36" />
+        <TextBlock Classes="BodyMedium" Text="Loading radio stations..." Foreground="{DynamicResource OnSurfaceVariant}" />
+      </StackPanel>
+
+      <StackPanel IsVisible="{Binding IsEmpty}"
+                  Spacing="8"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center">
+        <PathIcon Data="{DynamicResource IconRadio}" Width="40" Height="40" Foreground="{DynamicResource OnSurfaceVariant}" Opacity="0.6" />
+        <TextBlock Classes="TitleMedium" Text="No radio stations found" HorizontalAlignment="Center" />
+        <Button Classes="FilledTonal"
+                Content="Clear filters"
+                Command="{Binding ClearFiltersCommand}"
+                IsVisible="{Binding HasActiveFilters}"
+                HorizontalAlignment="Center"
+                Margin="0,4,0,0" />
+      </StackPanel>
+    </Panel>
+
+    <StackPanel Grid.Row="2"
+                Orientation="Horizontal"
+                Spacing="8"
+                HorizontalAlignment="Center"
+                IsVisible="{Binding IsLoadingMore}"
+                Margin="0,4,0,0">
+      <theme:MaterialCircularProgressIndicator IsIndeterminate="True" Width="20" Height="20" />
+      <TextBlock Classes="BodySmall"
+                 Text="Loading more..."
+                 Foreground="{DynamicResource OnSurfaceVariant}"
+                 VerticalAlignment="Center" />
+    </StackPanel>
+  </Grid>
+</UserControl>

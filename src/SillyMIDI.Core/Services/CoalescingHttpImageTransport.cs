@@ -171,6 +171,11 @@ public sealed class CoalescingHttpImageTransport : IImageTransport, IDisposable
                 return null;
             }
 
+            if (!IsSupportedImageContentType(response.Content.Headers.ContentType?.MediaType))
+            {
+                return null;
+            }
+
             if (response.Content.Headers.ContentLength is long contentLength && contentLength > _maxResponseBytes)
             {
                 return null;
@@ -212,6 +217,21 @@ public sealed class CoalescingHttpImageTransport : IImageTransport, IDisposable
             _inFlight.TryRemove(new KeyValuePair<string, Lazy<InFlightDownload>>(url, entry));
             state.DisposeCts();
         }
+    }
+
+    internal static bool IsSupportedImageContentType(string? mediaType)
+    {
+        if (string.IsNullOrWhiteSpace(mediaType))
+        {
+            return true;
+        }
+
+        if (mediaType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return string.Equals(mediaType, "application/octet-stream", StringComparison.OrdinalIgnoreCase);
     }
 
     public void Dispose()
