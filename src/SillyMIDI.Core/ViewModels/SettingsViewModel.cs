@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Sendspin.SDK.Client;
 using SillyMIDI.Configuration;
+using SillyMIDI.Extensions;
 using SillyMIDI.Logging;
 using SillyMIDI.Platform;
 using SillyMIDI.Playback;
@@ -425,11 +426,25 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
         OnPropertyChanged(nameof(CopyTokenButtonText));
     }
 
+    private CancellationTokenSource? _copiedResetCts;
+
     public void MarkPairingTokenCopied()
     {
         PairingTokenCopied = true;
         SendspinActionMessage = "Pairing token copied to clipboard. Paste it into Music Assistant to authorize this player.";
-        _ = ResetCopiedIndicatorAsync();
+
+        var oldCts = Interlocked.Exchange(ref _copiedResetCts, new CancellationTokenSource());
+        if (oldCts is not null)
+        {
+            try { oldCts.Cancel(); } catch (ObjectDisposedException) { }
+            oldCts.Dispose();
+        }
+
+        var cts = _copiedResetCts;
+        if (cts is not null)
+        {
+            _ = ResetCopiedIndicatorAsync(cts.Token);
+        }
     }
 
     public Uri? GetMusicAssistantPlayersSettingsUri()
@@ -457,9 +472,17 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
             : null;
     }
 
-    private async Task ResetCopiedIndicatorAsync()
+    private async Task ResetCopiedIndicatorAsync(CancellationToken cancellationToken)
     {
-        await Task.Delay(TimeSpan.FromSeconds(2.5));
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(2.5), cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
         DispatchToUi(() => PairingTokenCopied = false);
     }
 
@@ -846,20 +869,17 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
         return $"Installed version {CurrentVersion}.";
     }
 
-    private static void DispatchToUi(Action action)
-    {
-        if (Application.Current is null || Dispatcher.UIThread.CheckAccess())
-        {
-            action();
-        }
-        else
-        {
-            Dispatcher.UIThread.Post(action);
-        }
-    }
+    private static void DispatchToUi(Action action) => UiThread.PostOrInvoke(action);
 
     public void Dispose()
     {
+        var cts = Interlocked.Exchange(ref _copiedResetCts, null);
+        if (cts is not null)
+        {
+            try { cts.Cancel(); } catch (ObjectDisposedException) { }
+            cts.Dispose();
+        }
+
         _sendspin?.StateChanged -= OnSendspinStateChanged;
     }
 }

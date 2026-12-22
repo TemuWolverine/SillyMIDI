@@ -51,7 +51,7 @@ public sealed class ArtistDetailViewModelTests
         Assert.Equal(8, vm.AllAlbums.Count);
         Assert.True(vm.HasMoreAlbums);
 
-        Assert.Equal(20, vm.Tracks.Count);
+        Assert.Equal(10, vm.Tracks.Count);
         Assert.Equal(25, vm.AllTracks.Count);
         Assert.True(vm.HasMoreTracks);
 
@@ -102,7 +102,7 @@ public sealed class ArtistDetailViewModelTests
         var service = new FakeMusicAssistantService
         {
             ArtistAlbumsProvider = (_, _) => Enumerable.Range(1, 5).Select(i => CreateAlbum($"al{i}", $"Album {i}")).ToList(),
-            ArtistTracksProvider = (_, _) => Enumerable.Range(1, 20).Select(i => CreateTrack($"t{i}", $"Track {i}")).ToList()
+            ArtistTracksProvider = (_, _) => Enumerable.Range(1, 10).Select(i => CreateTrack($"t{i}", $"Track {i}")).ToList()
         };
         var nav = new FakeNavigationService();
 
@@ -111,7 +111,7 @@ public sealed class ArtistDetailViewModelTests
 
         Assert.Equal(5, vm.Albums.Count);
         Assert.False(vm.HasMoreAlbums);
-        Assert.Equal(20, vm.Tracks.Count);
+        Assert.Equal(10, vm.Tracks.Count);
         Assert.False(vm.HasMoreTracks);
         Assert.False(vm.HasSimilarArtists);
         Assert.DoesNotContain(vm.DisplayItems, item => item is ArtistSimilarArtistsSection);

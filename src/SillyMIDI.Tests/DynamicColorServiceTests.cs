@@ -1,36 +1,10 @@
 using SillyMIDI.Services;
-using SkiaSharp;
 using Xunit;
 
 namespace SillyMIDI.Tests;
 
 public sealed class DynamicColorServiceTests
 {
-    private static byte[] CreateSolidPng(byte r, byte g, byte b)
-    {
-        using var bitmap = new SKBitmap(32, 32);
-        using (var canvas = new SKCanvas(bitmap))
-        {
-            canvas.Clear(new SKColor(r, g, b));
-        }
-
-        using var image = SKImage.FromBitmap(bitmap);
-        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
-        return data.ToArray();
-    }
-
-    [Fact]
-    public void ExtractSeedColor_DetectsVibrantColor_AndRejectsGrayscale()
-    {
-        var vibrant = CreateSolidPng(220, 48, 82);
-        var seed = DynamicColorService.ExtractSeedColor(vibrant);
-        Assert.NotNull(seed);
-        Assert.True(seed.Value.R > seed.Value.G);
-
-        var gray = CreateSolidPng(120, 120, 120);
-        Assert.Null(DynamicColorService.ExtractSeedColor(gray));
-    }
-
     [Theory]
     [InlineData(220, 48, 82)]
     [InlineData(30, 144, 255)]

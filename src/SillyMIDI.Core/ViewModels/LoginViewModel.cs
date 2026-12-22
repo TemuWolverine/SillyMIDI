@@ -1,17 +1,17 @@
-using Avalonia;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SillyMIDI.Extensions;
 using SillyMIDI.Services;
 using SillyMIDI.Services.Discovery;
 
 namespace SillyMIDI.ViewModels;
 
-public sealed partial class LoginViewModel : ObservableObject
+public sealed partial class LoginViewModel : ObservableObject, IDisposable
 {
     private readonly IMusicAssistantService _service;
     private readonly IMassServerDiscovery? _discovery;
     private bool _discoveryStarted;
+    private bool _disposed;
 
     public LoginViewModel(IMusicAssistantService service, IMassServerDiscovery? discovery = null)
     {
@@ -222,14 +222,21 @@ public sealed partial class LoginViewModel : ObservableObject
         }
     }
 
-    private static void PostToUi(Action action)
+    private static void PostToUi(Action action) => UiThread.PostOrInvoke(action);
+
+    public void Dispose()
     {
-        if (Application.Current is null || Dispatcher.UIThread.CheckAccess())
+        if (_disposed)
         {
-            action();
             return;
         }
 
-        Dispatcher.UIThread.Post(action);
+        _disposed = true;
+        StopDiscovery();
+        if (_discovery is not null)
+        {
+            _discovery.ServerDiscovered -= OnServerDiscovered;
+            _discovery.ServerLost -= OnServerLost;
+        }
     }
 }

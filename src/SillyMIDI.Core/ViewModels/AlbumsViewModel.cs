@@ -9,8 +9,16 @@ public sealed partial class AlbumsViewModel : LibraryPageViewModelBase
 {
     private readonly IReadOnlyList<MediaCardViewModel>? _scopedAlbums;
 
+    public BulkObservableCollection<MediaCardViewModel> Albums { get; } = [];
+
+    public override bool ShowFilters => _scopedAlbums is null;
+
+    public override bool SupportsAlbumTypeFilter => true;
+
+    protected override MediaType FilterMediaType => MediaType.Album;
+
     public AlbumsViewModel(IMusicAssistantService service, INavigationService nav)
-        : base(service, nav, "Albums")
+                        : base(service, nav, "Albums")
     {
     }
 
@@ -31,19 +39,57 @@ public sealed partial class AlbumsViewModel : LibraryPageViewModelBase
         INavigationService nav)
         => new(artist, albums, service, nav);
 
-    public override bool ShowFilters => _scopedAlbums is null;
+    protected override async Task LoadMoreCoreAsync()
+    {
+        if (_scopedAlbums is not null || IsLoading || IsLoadingMore || !CanLoadMore) return;
+        var version = CurrentLoadVersion();
+        var offset = Albums.Count;
+        var query = CaptureQuerySnapshot();
+        var serverUrl = Service.CurrentServerUrl;
+        IsLoadingMore = true;
+        try
+        {
+            var (cards, count) = await Task.Run(async () =>
+            {
+                var items = await Service.GetAlbumsAsync(
+                    limit: PageSize,
+                    offset: offset,
+                    favoriteOnly: query.FavoriteOnly,
+                    order: query.OrderBy,
+                    genreIds: query.GenreIds,
+                    albumTypes: query.AlbumTypes,
+                    providers: query.Providers).ConfigureAwait(false);
+                var list = items.Select(a => new MediaCardViewModel(a, serverUrl, artworkSize: 256)).ToList();
+                return (list, items.Count);
+            });
 
-    public BulkObservableCollection<MediaCardViewModel> Albums { get; } = [];
+            if (!IsCurrentLoadVersion(version)) return;
 
-    protected override MediaType FilterMediaType => MediaType.Album;
-
-    public override bool SupportsAlbumTypeFilter => true;
+            Albums.AddRange(cards);
+            CanLoadMore = count >= PageSize;
+        }
+        catch (Exception ex)
+        {
+            if (IsCurrentLoadVersion(version))
+            {
+                ErrorMessage = $"Failed to load more albums: {ex.Message}";
+            }
+        }
+        finally
+        {
+            if (IsCurrentLoadVersion(version))
+            {
+                IsLoadingMore = false;
+            }
+        }
+    }
 
     protected override async Task ReloadCoreAsync()
     {
         if (_scopedAlbums is not null)
         {
             Albums.ReplaceAll(_scopedAlbums);
+            TotalCount = _scopedAlbums.Count;
             CanLoadMore = false;
             IsEmpty = Albums.Count == 0;
             IsLoading = false;
@@ -93,51 +139,6 @@ public sealed partial class AlbumsViewModel : LibraryPageViewModelBase
             if (IsCurrentLoadVersion(version))
             {
                 IsLoading = false;
-            }
-        }
-    }
-
-    protected override async Task LoadMoreCoreAsync()
-    {
-        if (_scopedAlbums is not null || IsLoading || IsLoadingMore || !CanLoadMore) return;
-        var version = CurrentLoadVersion();
-        var offset = Albums.Count;
-        var query = CaptureQuerySnapshot();
-        var serverUrl = Service.CurrentServerUrl;
-        IsLoadingMore = true;
-        try
-        {
-            var (cards, count) = await Task.Run(async () =>
-            {
-                var items = await Service.GetAlbumsAsync(
-                    limit: PageSize,
-                    offset: offset,
-                    favoriteOnly: query.FavoriteOnly,
-                    order: query.OrderBy,
-                    genreIds: query.GenreIds,
-                    albumTypes: query.AlbumTypes,
-                    providers: query.Providers).ConfigureAwait(false);
-                var list = items.Select(a => new MediaCardViewModel(a, serverUrl, artworkSize: 256)).ToList();
-                return (list, items.Count);
-            });
-
-            if (!IsCurrentLoadVersion(version)) return;
-
-            Albums.AddRange(cards);
-            CanLoadMore = count >= PageSize;
-        }
-        catch (Exception ex)
-        {
-            if (IsCurrentLoadVersion(version))
-            {
-                ErrorMessage = $"Failed to load more albums: {ex.Message}";
-            }
-        }
-        finally
-        {
-            if (IsCurrentLoadVersion(version))
-            {
-                IsLoadingMore = false;
             }
         }
     }

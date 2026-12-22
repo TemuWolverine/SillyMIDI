@@ -7,6 +7,11 @@ public interface IAppConfigService
     event Action<AppConfig>? ConfigChanged;
 
     AppConfig LoadSync();
+
+    /// <summary>
+    /// Updates and persists configuration synchronously with a bounded wait.
+    /// Intended only for shutdown paths (e.g., saving window placement on close); prefer <see cref="UpdateAsync"/> elsewhere.
+    /// </summary>
     void UpdateSync(Action<AppConfig> mutate);
 
     Task<AppConfig> LoadAsync(CancellationToken cancellationToken = default);

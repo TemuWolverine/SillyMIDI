@@ -9,9 +9,30 @@ namespace SillyMIDI.ViewModels;
 
 public sealed partial class AlbumDetailViewModel : PageViewModelBase
 {
-    private readonly IMusicAssistantService _service;
     private readonly INavigationService _nav;
+    private readonly IMusicAssistantService _service;
     private List<TrackRowViewModel> _allTracks = [];
+
+    public Album Album { get; }
+
+    public string ArtistText { get; }
+
+    [ObservableProperty]
+    public partial string FilterText { get; set; } = string.Empty;
+
+    public string? ImageUrl { get; }
+
+    [ObservableProperty]
+    public partial bool IsFavorite { get; set; }
+
+    public TrackSelectionState Selection { get; }
+
+    [ObservableProperty]
+    public partial string Subtitle { get; set; } = string.Empty;
+
+    public BulkObservableCollection<TrackRowViewModel> Tracks { get; } = [];
+
+    public string YearText { get; }
 
     public AlbumDetailViewModel(Album album, IMusicAssistantService service, INavigationService nav)
     {
@@ -28,25 +49,6 @@ public sealed partial class AlbumDetailViewModel : PageViewModelBase
         IsFavorite = album.Favorite ?? false;
         Selection = new TrackSelectionState(nav);
     }
-
-    public Album Album { get; }
-    public string ArtistText { get; }
-    public string YearText { get; }
-    public string? ImageUrl { get; }
-
-    [ObservableProperty]
-    public partial string Subtitle { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string FilterText { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial bool IsFavorite { get; set; }
-
-    partial void OnFilterTextChanged(string value) => ApplyFilter();
-
-    public BulkObservableCollection<TrackRowViewModel> Tracks { get; } = [];
-    public TrackSelectionState Selection { get; }
 
     public override async Task InitializeAsync()
     {
@@ -84,6 +86,18 @@ public sealed partial class AlbumDetailViewModel : PageViewModelBase
         }
     }
 
+    [RelayCommand]
+    private async Task AddAlbumToQueueAsync()
+    {
+        await _nav.PlayItemAsync(Album, PlayMode.Add);
+    }
+
+    [RelayCommand]
+    private async Task AddToQueueAsync(TrackRowViewModel? row)
+    {
+        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Add);
+    }
+
     private void ApplyFilter()
     {
         var query = FilterText.Trim();
@@ -105,10 +119,30 @@ public sealed partial class AlbumDetailViewModel : PageViewModelBase
         IsEmpty = Tracks.Count == 0;
     }
 
+    partial void OnFilterTextChanged(string value) => ApplyFilter();
+
     [RelayCommand]
     private async Task PlayAlbumAsync()
     {
         await _nav.PlayItemAsync(Album, PlayMode.Replace);
+    }
+
+    [RelayCommand]
+    private async Task PlayTrackAsync(TrackRowViewModel? row)
+    {
+        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Play);
+    }
+
+    [RelayCommand]
+    private async Task QueueAlbumNextAsync()
+    {
+        await _nav.PlayItemAsync(Album, PlayMode.Next);
+    }
+
+    [RelayCommand]
+    private async Task QueueNextAsync(TrackRowViewModel? row)
+    {
+        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Next);
     }
 
     [RelayCommand]
@@ -124,40 +158,10 @@ public sealed partial class AlbumDetailViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private async Task QueueAlbumNextAsync()
-    {
-        await _nav.PlayItemAsync(Album, PlayMode.Next);
-    }
-
-    [RelayCommand]
-    private async Task AddAlbumToQueueAsync()
-    {
-        await _nav.PlayItemAsync(Album, PlayMode.Add);
-    }
-
-    [RelayCommand]
     private async Task ToggleAlbumFavoriteAsync()
     {
         await _nav.ToggleFavoriteAsync(Album);
         IsFavorite = Album.Favorite ?? false;
-    }
-
-    [RelayCommand]
-    private async Task PlayTrackAsync(TrackRowViewModel? row)
-    {
-        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Play);
-    }
-
-    [RelayCommand]
-    private async Task QueueNextAsync(TrackRowViewModel? row)
-    {
-        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Next);
-    }
-
-    [RelayCommand]
-    private async Task AddToQueueAsync(TrackRowViewModel? row)
-    {
-        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Add);
     }
 
     [RelayCommand]

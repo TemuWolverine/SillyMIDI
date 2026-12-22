@@ -18,12 +18,51 @@ public sealed record ArtistSimilarArtistsSection(ArtistDetailViewModel ViewModel
 public sealed partial class ArtistDetailViewModel : PageViewModelBase
 {
     public const int MaxDisplayedAlbums = 5;
-    public const int MaxDisplayedTracks = 20;
+    public const int MaxDisplayedTracks = 10;
 
-    private readonly IMusicAssistantService _service;
     private readonly INavigationService _nav;
+    private readonly IMusicAssistantService _service;
     private List<MediaCardViewModel> _allAlbums = [];
     private List<TrackRowViewModel> _allTracks = [];
+
+    public BulkObservableCollection<MediaCardViewModel> Albums { get; } = [];
+
+    public IReadOnlyList<MediaCardViewModel> AllAlbums => _allAlbums;
+
+    public IReadOnlyList<TrackRowViewModel> AllTracks => _allTracks;
+
+    public Artist Artist { get; }
+
+    public bool CanExpandDescription { get; }
+
+    public string? Description { get; }
+
+    public int DescriptionMaxLines => IsDescriptionExpanded ? 0 : 3;
+
+    public string DescriptionToggleText => IsDescriptionExpanded ? "Show less" : "Read more";
+
+    public BulkObservableCollection<object> DisplayItems { get; } = [];
+
+    public bool HasAlbums => Albums.Count > 0;
+
+    public bool HasDescription { get; }
+
+    public bool HasMoreAlbums => _allAlbums.Count > MaxDisplayedAlbums;
+
+    public bool HasMoreTracks => _allTracks.Count > MaxDisplayedTracks;
+
+    public bool HasSimilarArtists => SimilarArtists.Count > 0;
+
+    public bool HasTracks => Tracks.Count > 0;
+
+    public string? ImageUrl { get; }
+
+    [ObservableProperty]
+    public partial bool IsDescriptionExpanded { get; set; }
+
+    public BulkObservableCollection<MediaCardViewModel> SimilarArtists { get; } = [];
+
+    public BulkObservableCollection<TrackRowViewModel> Tracks { get; } = [];
 
     public ArtistDetailViewModel(Artist artist, IMusicAssistantService service, INavigationService nav)
     {
@@ -37,40 +76,6 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase
         CanExpandDescription = (Description?.Length ?? 0) > 180;
         DisplayItems.ReplaceAll([new ArtistHeroSection(this)]);
     }
-
-    public Artist Artist { get; }
-    public string? ImageUrl { get; }
-    public string? Description { get; }
-    public bool HasDescription { get; }
-    public bool CanExpandDescription { get; }
-
-    [ObservableProperty]
-    public partial bool IsDescriptionExpanded { get; set; }
-
-    public int DescriptionMaxLines => IsDescriptionExpanded ? 0 : 3;
-    public string DescriptionToggleText => IsDescriptionExpanded ? "Show less" : "Read more";
-
-    partial void OnIsDescriptionExpandedChanged(bool value)
-    {
-        OnPropertyChanged(nameof(DescriptionMaxLines));
-        OnPropertyChanged(nameof(DescriptionToggleText));
-    }
-
-    [RelayCommand]
-    private void ToggleDescription() => IsDescriptionExpanded = !IsDescriptionExpanded;
-    public BulkObservableCollection<MediaCardViewModel> Albums { get; } = [];
-    public BulkObservableCollection<TrackRowViewModel> Tracks { get; } = [];
-    public BulkObservableCollection<MediaCardViewModel> SimilarArtists { get; } = [];
-    public BulkObservableCollection<object> DisplayItems { get; } = [];
-
-    public IReadOnlyList<MediaCardViewModel> AllAlbums => _allAlbums;
-    public IReadOnlyList<TrackRowViewModel> AllTracks => _allTracks;
-
-    public bool HasAlbums => Albums.Count > 0;
-    public bool HasTracks => Tracks.Count > 0;
-    public bool HasMoreAlbums => _allAlbums.Count > MaxDisplayedAlbums;
-    public bool HasMoreTracks => _allTracks.Count > MaxDisplayedTracks;
-    public bool HasSimilarArtists => SimilarArtists.Count > 0;
 
     public override async Task InitializeAsync()
     {
@@ -141,6 +146,18 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase
         }
     }
 
+    [RelayCommand]
+    private async Task AddArtistToQueueAsync()
+    {
+        await _nav.PlayItemAsync(Artist, PlayMode.Add);
+    }
+
+    [RelayCommand]
+    private async Task AddToQueueAsync(TrackRowViewModel? row)
+    {
+        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Add);
+    }
+
     private async Task<IReadOnlyList<Artist>> LoadSimilarArtistsSafeAsync(string artistId, string provider)
     {
         try
@@ -153,34 +170,10 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase
         }
     }
 
-    [RelayCommand]
-    private async Task PlayArtistAsync()
+    partial void OnIsDescriptionExpandedChanged(bool value)
     {
-        await _nav.PlayItemAsync(Artist, PlayMode.Replace);
-    }
-
-    [RelayCommand]
-    private async Task ShufflePlayArtistAsync()
-    {
-        await _nav.ShufflePlayItemAsync(Artist);
-    }
-
-    [RelayCommand]
-    private async Task QueueArtistNextAsync()
-    {
-        await _nav.PlayItemAsync(Artist, PlayMode.Next);
-    }
-
-    [RelayCommand]
-    private async Task AddArtistToQueueAsync()
-    {
-        await _nav.PlayItemAsync(Artist, PlayMode.Add);
-    }
-
-    [RelayCommand]
-    private async Task StartArtistRadioAsync()
-    {
-        await _nav.PlayItemAsync(Artist, PlayMode.Replace, radioMode: true);
+        OnPropertyChanged(nameof(DescriptionMaxLines));
+        OnPropertyChanged(nameof(DescriptionToggleText));
     }
 
     [RelayCommand]
@@ -202,15 +195,9 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private void ViewAllAlbums()
+    private async Task PlayArtistAsync()
     {
-        _nav.Push(AlbumsViewModel.ForArtist(Artist, _allAlbums, _service, _nav));
-    }
-
-    [RelayCommand]
-    private void ViewAllTracks()
-    {
-        _nav.Push(TracksViewModel.ForArtist(Artist, _allTracks, _service, _nav));
+        await _nav.PlayItemAsync(Artist, PlayMode.Replace);
     }
 
     [RelayCommand]
@@ -220,14 +207,41 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase
     }
 
     [RelayCommand]
+    private async Task QueueArtistNextAsync()
+    {
+        await _nav.PlayItemAsync(Artist, PlayMode.Next);
+    }
+
+    [RelayCommand]
     private async Task QueueNextAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Next);
     }
 
     [RelayCommand]
-    private async Task AddToQueueAsync(TrackRowViewModel? row)
+    private async Task ShufflePlayArtistAsync()
     {
-        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Add);
+        await _nav.ShufflePlayItemAsync(Artist);
+    }
+
+    [RelayCommand]
+    private async Task StartArtistRadioAsync()
+    {
+        await _nav.PlayItemAsync(Artist, PlayMode.Replace, radioMode: true);
+    }
+
+    [RelayCommand]
+    private void ToggleDescription() => IsDescriptionExpanded = !IsDescriptionExpanded;
+
+    [RelayCommand]
+    private void ViewAllAlbums()
+    {
+        _nav.Push(AlbumsViewModel.ForArtist(Artist, _allAlbums, _service, _nav));
+    }
+
+    [RelayCommand]
+    private void ViewAllTracks()
+    {
+        _nav.Push(TracksViewModel.ForArtist(Artist, _allTracks, _service, _nav));
     }
 }

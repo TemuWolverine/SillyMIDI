@@ -13,34 +13,51 @@ public partial class SettingsView : UserControl
 
     private async void OnCopyPairingTokenClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not SettingsViewModel vm || string.IsNullOrWhiteSpace(vm.SendspinPairingToken))
+        try
         {
-            return;
-        }
+            if (DataContext is not SettingsViewModel vm || string.IsNullOrWhiteSpace(vm.SendspinPairingToken))
+            {
+                return;
+            }
 
-        if (await SillyMIDI.Services.ClipboardHelper.TryCopyTextAsync(this, vm.SendspinPairingToken))
+            if (await SillyMIDI.Services.ClipboardHelper.TryCopyTextAsync(this, vm.SendspinPairingToken))
+            {
+                vm.MarkPairingTokenCopied();
+            }
+        }
+        catch
         {
-            vm.MarkPairingTokenCopied();
+            // Never allow clipboard errors to escape an async void UI handler.
         }
     }
 
     private async void OnOpenMusicAssistantClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not SettingsViewModel vm)
+        try
         {
-            return;
-        }
+            if (DataContext is not SettingsViewModel vm)
+            {
+                return;
+            }
 
-        var uri = vm.GetMusicAssistantPlayersSettingsUri();
-        if (uri is null)
-        {
-            return;
-        }
+            var uri = vm.GetMusicAssistantPlayersSettingsUri();
+            if (uri is null)
+            {
+                return;
+            }
 
-        var launcher = TopLevel.GetTopLevel(this)?.Launcher;
-        if (launcher is not null)
+            var launcher = TopLevel.GetTopLevel(this)?.Launcher;
+            if (launcher is not null)
+            {
+                await launcher.LaunchUriAsync(uri);
+            }
+        }
+        catch (Exception ex)
         {
-            await launcher.LaunchUriAsync(uri);
+            if (DataContext is SettingsViewModel vm)
+            {
+                vm.SendspinActionMessage = $"Could not open Music Assistant: {ex.Message}";
+            }
         }
     }
 }

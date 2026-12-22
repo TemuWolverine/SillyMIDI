@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SillyMIDI.Extensions;
 using SillyMIDI.MusicAssistant.Models;
 using SillyMIDI.MusicAssistant.Models.Enums;
 using SillyMIDI.Services;
@@ -69,6 +70,19 @@ public abstract partial class LibraryPageViewModelBase : PageViewModelBase
 
     [ObservableProperty]
     public partial string GenreSearchText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial int? TotalCount { get; set; }
+
+    public bool HasTotalCount => TotalCount.HasValue;
+
+    public string TotalCountText => TotalCount.HasValue ? $"{TotalCount.Value:N0}" : string.Empty;
+
+    partial void OnTotalCountChanged(int? value)
+    {
+        OnPropertyChanged(nameof(HasTotalCount));
+        OnPropertyChanged(nameof(TotalCountText));
+    }
 
     public BulkObservableCollection<FilterCheckOptionViewModel> GenreOptions { get; } = [];
     public BulkObservableCollection<FilterCheckOptionViewModel> FilteredGenreOptions { get; } = [];
@@ -490,8 +504,43 @@ public abstract partial class LibraryPageViewModelBase : PageViewModelBase
         return list;
     }
 
+    private async Task RefreshTotalCountAsync(int version)
+    {
+        if (!ShowFilters)
+        {
+            return;
+        }
+
+        var query = CaptureQuerySnapshot();
+        if (query.GenreIds is { Count: > 0 } || query.Providers is { Count: > 0 })
+        {
+            if (IsCurrentLoadVersion(version))
+            {
+                TotalCount = null;
+            }
+            return;
+        }
+
+        try
+        {
+            var count = await Task.Run(() =>
+                Service.GetLibraryItemCountAsync(FilterMediaType, query.FavoriteOnly, query.AlbumTypes)).ConfigureAwait(false);
+            UiThread.PostOrInvoke(() =>
+            {
+                if (IsCurrentLoadVersion(version))
+                {
+                    TotalCount = count;
+                }
+            });
+        }
+        catch
+        {
+            // Keep library browsing usable even if the count endpoint fails.
+        }
+    }
+
     [RelayCommand]
-    private Task ReloadAsync()
+    private async Task ReloadAsync()
     {
         SillyMIDI.Behaviors.ScrollPositionBehavior.ResetOffset(this);
         if (_hasAttemptedFilterLoad && !_filterOptionsLoaded && !IsLoadingFilterOptions)
@@ -499,7 +548,10 @@ public abstract partial class LibraryPageViewModelBase : PageViewModelBase
             _ = LoadFilterOptionsAsync();
         }
 
-        return ReloadCoreAsync();
+        var reloadTask = ReloadCoreAsync();
+        var countVersion = CurrentLoadVersion();
+        var countTask = RefreshTotalCountAsync(countVersion);
+        await Task.WhenAll(reloadTask, countTask);
     }
 
     [RelayCommand]

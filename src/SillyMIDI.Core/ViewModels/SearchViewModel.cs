@@ -9,26 +9,57 @@ using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
 
-public enum SearchFilterTab
-{
-    All,
-    Tracks,
-    Albums,
-    Artists,
-    Playlists
-}
-
 public sealed partial class SearchViewModel : PageViewModelBase, IDisposable
 {
     private const int MaxRecentSearches = 10;
 
-    private readonly IMusicAssistantService _service;
-    private readonly INavigationService _nav;
     private readonly IAppConfigService? _configService;
-    private DispatcherTimer? _debounceTimer;
+    private readonly INavigationService _nav;
+    private readonly IMusicAssistantService _service;
     private CancellationTokenSource? _debounceCts;
-    private int _searchVersion;
+    private DispatcherTimer? _debounceTimer;
     private bool _disposed;
+    private int _searchVersion;
+    public BulkObservableCollection<MediaCardViewModel> Albums { get; } = [];
+
+    public BulkObservableCollection<MediaCardViewModel> Artists { get; } = [];
+
+    public bool HasAlbums => Albums.Count > 0 && (IsFilterAll || IsFilterAlbums);
+
+    public bool HasAnyResults => Artists.Count > 0 || Albums.Count > 0 || Playlists.Count > 0 || Tracks.Count > 0;
+
+    public bool HasArtists => Artists.Count > 0 && (IsFilterAll || IsFilterArtists);
+
+    public bool HasPlaylists => Playlists.Count > 0 && (IsFilterAll || IsFilterPlaylists);
+
+    public bool HasRecentSearches => RecentSearches.Count > 0 && string.IsNullOrWhiteSpace(Query);
+
+    public bool HasTracks => Tracks.Count > 0 && (IsFilterAll || IsFilterTracks);
+
+    public bool IsFilterAlbums => SelectedFilter == SearchFilterTab.Albums;
+
+    public bool IsFilterAll => SelectedFilter == SearchFilterTab.All;
+
+    public bool IsFilterArtists => SelectedFilter == SearchFilterTab.Artists;
+
+    public bool IsFilterPlaylists => SelectedFilter == SearchFilterTab.Playlists;
+
+    public bool IsFilterTracks => SelectedFilter == SearchFilterTab.Tracks;
+
+    [ObservableProperty]
+    public partial bool LibraryOnly { get; set; }
+
+    public BulkObservableCollection<MediaCardViewModel> Playlists { get; } = [];
+
+    [ObservableProperty]
+    public partial string Query { get; set; } = string.Empty;
+
+    public BulkObservableCollection<string> RecentSearches { get; } = [];
+
+    [ObservableProperty]
+    public partial SearchFilterTab SelectedFilter { get; set; } = SearchFilterTab.All;
+
+    public BulkObservableCollection<TrackRowViewModel> Tracks { get; } = [];
 
     public SearchViewModel(IMusicAssistantService service, INavigationService nav, IAppConfigService? configService = null)
     {
@@ -41,187 +72,6 @@ public sealed partial class SearchViewModel : PageViewModelBase, IDisposable
         if (_configService?.Current.RecentSearches is { Count: > 0 } saved)
         {
             RecentSearches.ReplaceAll(saved.Where(s => !string.IsNullOrWhiteSpace(s)).Take(MaxRecentSearches).ToList());
-        }
-    }
-
-    [ObservableProperty]
-    public partial string Query { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial bool LibraryOnly { get; set; }
-
-    [ObservableProperty]
-    public partial SearchFilterTab SelectedFilter { get; set; } = SearchFilterTab.All;
-
-    public BulkObservableCollection<string> RecentSearches { get; } = [];
-    public BulkObservableCollection<MediaCardViewModel> Artists { get; } = [];
-    public BulkObservableCollection<MediaCardViewModel> Albums { get; } = [];
-    public BulkObservableCollection<MediaCardViewModel> Playlists { get; } = [];
-    public BulkObservableCollection<TrackRowViewModel> Tracks { get; } = [];
-
-    public bool HasRecentSearches => RecentSearches.Count > 0 && string.IsNullOrWhiteSpace(Query);
-    public bool IsFilterAll => SelectedFilter == SearchFilterTab.All;
-    public bool IsFilterTracks => SelectedFilter == SearchFilterTab.Tracks;
-    public bool IsFilterAlbums => SelectedFilter == SearchFilterTab.Albums;
-    public bool IsFilterArtists => SelectedFilter == SearchFilterTab.Artists;
-    public bool IsFilterPlaylists => SelectedFilter == SearchFilterTab.Playlists;
-
-    public bool HasArtists => Artists.Count > 0 && (IsFilterAll || IsFilterArtists);
-    public bool HasAlbums => Albums.Count > 0 && (IsFilterAll || IsFilterAlbums);
-    public bool HasPlaylists => Playlists.Count > 0 && (IsFilterAll || IsFilterPlaylists);
-    public bool HasTracks => Tracks.Count > 0 && (IsFilterAll || IsFilterTracks);
-    public bool HasAnyResults => Artists.Count > 0 || Albums.Count > 0 || Playlists.Count > 0 || Tracks.Count > 0;
-
-    partial void OnQueryChanged(string value)
-    {
-        OnPropertyChanged(nameof(HasRecentSearches));
-        ScheduleSearch();
-    }
-
-    partial void OnSelectedFilterChanged(SearchFilterTab value)
-    {
-        OnPropertyChanged(nameof(IsFilterAll));
-        OnPropertyChanged(nameof(IsFilterTracks));
-        OnPropertyChanged(nameof(IsFilterAlbums));
-        OnPropertyChanged(nameof(IsFilterArtists));
-        OnPropertyChanged(nameof(IsFilterPlaylists));
-        NotifyCounts();
-    }
-
-    [RelayCommand]
-    private void SelectFilterAll() => SelectedFilter = SearchFilterTab.All;
-
-    [RelayCommand]
-    private void SelectFilterTracks() => SelectedFilter = SearchFilterTab.Tracks;
-
-    [RelayCommand]
-    private void SelectFilterAlbums() => SelectedFilter = SearchFilterTab.Albums;
-
-    [RelayCommand]
-    private void SelectFilterArtists() => SelectedFilter = SearchFilterTab.Artists;
-
-    [RelayCommand]
-    private void SelectFilterPlaylists() => SelectedFilter = SearchFilterTab.Playlists;
-
-    [RelayCommand]
-    private void RunRecentSearch(string? term)
-    {
-        if (!string.IsNullOrWhiteSpace(term))
-        {
-            Query = term;
-        }
-    }
-
-    [RelayCommand]
-    private void RemoveRecentSearch(string? term)
-    {
-        if (string.IsNullOrWhiteSpace(term))
-        {
-            return;
-        }
-
-        RecentSearches.Remove(term);
-        OnPropertyChanged(nameof(HasRecentSearches));
-        PersistRecentSearches();
-    }
-
-    [RelayCommand]
-    private void ClearRecentSearches()
-    {
-        RecentSearches.Clear();
-        OnPropertyChanged(nameof(HasRecentSearches));
-        PersistRecentSearches();
-    }
-
-    private void RecordRecentSearch(string term)
-    {
-        var updated = new List<string>(MaxRecentSearches) { term };
-        foreach (var existing in RecentSearches)
-        {
-            if (updated.Count >= MaxRecentSearches)
-            {
-                break;
-            }
-            if (!string.Equals(existing, term, StringComparison.OrdinalIgnoreCase))
-            {
-                updated.Add(existing);
-            }
-        }
-
-        RecentSearches.ReplaceAll(updated);
-        OnPropertyChanged(nameof(HasRecentSearches));
-        PersistRecentSearches();
-    }
-
-    private void PersistRecentSearches()
-    {
-        if (_configService is null)
-        {
-            return;
-        }
-
-        var snapshot = RecentSearches.ToList();
-        _ = _configService.UpdateAsync(c => c.RecentSearches = snapshot);
-    }
-
-    partial void OnLibraryOnlyChanged(bool value)
-    {
-        if (!string.IsNullOrWhiteSpace(Query))
-        {
-            ScheduleSearch();
-        }
-    }
-
-    private void ScheduleSearch()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        if (Application.Current is not null)
-        {
-            if (_debounceTimer is null)
-            {
-                _debounceTimer = new DispatcherTimer
-                {
-                    Interval = TimeSpan.FromMilliseconds(300)
-                };
-                _debounceTimer.Tick += OnDebounceTick;
-            }
-
-            _debounceTimer.Stop();
-            _debounceTimer.Start();
-            return;
-        }
-
-        _debounceCts?.Cancel();
-        _debounceCts?.Dispose();
-        _debounceCts = new CancellationTokenSource();
-        var token = _debounceCts.Token;
-
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await Task.Delay(300, token).ConfigureAwait(false);
-                if (!_disposed)
-                {
-                    await ExecuteSearchAsync().ConfigureAwait(false);
-                }
-            }
-            catch (OperationCanceledException)
-            {
-            }
-        }, token);
-    }
-
-    private void OnDebounceTick(object? sender, EventArgs e)
-    {
-        _debounceTimer?.Stop();
-        if (!_disposed)
-        {
-            _ = ExecuteSearchAsync();
         }
     }
 
@@ -243,6 +93,29 @@ public sealed partial class SearchViewModel : PageViewModelBase, IDisposable
         _debounceCts?.Cancel();
         _debounceCts?.Dispose();
         _debounceCts = null;
+    }
+
+    [RelayCommand]
+    private async Task AddToQueueAsync(TrackRowViewModel? row)
+    {
+        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Add);
+    }
+
+    [RelayCommand]
+    private void ClearRecentSearches()
+    {
+        RecentSearches.Clear();
+        OnPropertyChanged(nameof(HasRecentSearches));
+        PersistRecentSearches();
+    }
+
+    private void ClearResults()
+    {
+        Artists.Clear();
+        Albums.Clear();
+        Playlists.Clear();
+        Tracks.Clear();
+        NotifyCounts();
     }
 
     [RelayCommand]
@@ -306,15 +179,6 @@ public sealed partial class SearchViewModel : PageViewModelBase, IDisposable
         }
     }
 
-    private void ClearResults()
-    {
-        Artists.Clear();
-        Albums.Clear();
-        Playlists.Clear();
-        Tracks.Clear();
-        NotifyCounts();
-    }
-
     private void NotifyCounts()
     {
         OnPropertyChanged(nameof(HasArtists));
@@ -322,6 +186,39 @@ public sealed partial class SearchViewModel : PageViewModelBase, IDisposable
         OnPropertyChanged(nameof(HasPlaylists));
         OnPropertyChanged(nameof(HasTracks));
         OnPropertyChanged(nameof(HasAnyResults));
+    }
+
+    private void OnDebounceTick(object? sender, EventArgs e)
+    {
+        _debounceTimer?.Stop();
+        if (!_disposed)
+        {
+            _ = ExecuteSearchAsync();
+        }
+    }
+
+    partial void OnLibraryOnlyChanged(bool value)
+    {
+        if (!string.IsNullOrWhiteSpace(Query))
+        {
+            ScheduleSearch();
+        }
+    }
+
+    partial void OnQueryChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasRecentSearches));
+        ScheduleSearch();
+    }
+
+    partial void OnSelectedFilterChanged(SearchFilterTab value)
+    {
+        OnPropertyChanged(nameof(IsFilterAll));
+        OnPropertyChanged(nameof(IsFilterTracks));
+        OnPropertyChanged(nameof(IsFilterAlbums));
+        OnPropertyChanged(nameof(IsFilterArtists));
+        OnPropertyChanged(nameof(IsFilterPlaylists));
+        NotifyCounts();
     }
 
     [RelayCommand]
@@ -336,6 +233,17 @@ public sealed partial class SearchViewModel : PageViewModelBase, IDisposable
         }
     }
 
+    private void PersistRecentSearches()
+    {
+        if (_configService is null)
+        {
+            return;
+        }
+
+        var snapshot = RecentSearches.ToList();
+        _ = _configService.UpdateAsync(c => c.RecentSearches = snapshot);
+    }
+
     [RelayCommand]
     private async Task PlayTrackAsync(TrackRowViewModel? row)
     {
@@ -348,9 +256,104 @@ public sealed partial class SearchViewModel : PageViewModelBase, IDisposable
         if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Next);
     }
 
-    [RelayCommand]
-    private async Task AddToQueueAsync(TrackRowViewModel? row)
+    private void RecordRecentSearch(string term)
     {
-        if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Add);
+        var updated = new List<string>(MaxRecentSearches) { term };
+        foreach (var existing in RecentSearches)
+        {
+            if (updated.Count >= MaxRecentSearches)
+            {
+                break;
+            }
+            if (!string.Equals(existing, term, StringComparison.OrdinalIgnoreCase))
+            {
+                updated.Add(existing);
+            }
+        }
+
+        RecentSearches.ReplaceAll(updated);
+        OnPropertyChanged(nameof(HasRecentSearches));
+        PersistRecentSearches();
     }
+
+    [RelayCommand]
+    private void RemoveRecentSearch(string? term)
+    {
+        if (string.IsNullOrWhiteSpace(term))
+        {
+            return;
+        }
+
+        RecentSearches.Remove(term);
+        OnPropertyChanged(nameof(HasRecentSearches));
+        PersistRecentSearches();
+    }
+
+    [RelayCommand]
+    private void RunRecentSearch(string? term)
+    {
+        if (!string.IsNullOrWhiteSpace(term))
+        {
+            Query = term;
+        }
+    }
+
+    private void ScheduleSearch()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (Application.Current is not null)
+        {
+            if (_debounceTimer is null)
+            {
+                _debounceTimer = new DispatcherTimer
+                {
+                    Interval = TimeSpan.FromMilliseconds(300)
+                };
+                _debounceTimer.Tick += OnDebounceTick;
+            }
+
+            _debounceTimer.Stop();
+            _debounceTimer.Start();
+            return;
+        }
+
+        _debounceCts?.Cancel();
+        _debounceCts?.Dispose();
+        _debounceCts = new CancellationTokenSource();
+        var token = _debounceCts.Token;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(300, token).ConfigureAwait(false);
+                if (!_disposed)
+                {
+                    await ExecuteSearchAsync().ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }, token);
+    }
+
+    [RelayCommand]
+    private void SelectFilterAlbums() => SelectedFilter = SearchFilterTab.Albums;
+
+    [RelayCommand]
+    private void SelectFilterAll() => SelectedFilter = SearchFilterTab.All;
+
+    [RelayCommand]
+    private void SelectFilterArtists() => SelectedFilter = SearchFilterTab.Artists;
+
+    [RelayCommand]
+    private void SelectFilterPlaylists() => SelectedFilter = SearchFilterTab.Playlists;
+
+    [RelayCommand]
+    private void SelectFilterTracks() => SelectedFilter = SearchFilterTab.Tracks;
 }

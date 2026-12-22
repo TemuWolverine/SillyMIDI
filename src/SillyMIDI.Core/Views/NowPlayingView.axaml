@@ -73,111 +73,122 @@
           </Panel>
         </StackPanel>
 
-        <!-- Quick Track Actions (Favorite, Radio, Skip -10s, Stop, Skip +10s) -->
-        <StackPanel Orientation="Horizontal"
-                    Spacing="8"
+        <!-- Quick Track Actions: Row 1 (Skip -10s, Stop, Skip +10s), Row 2 (Favorite, Radio, Sleep timer, Speed/Options) -->
+        <StackPanel Spacing="6"
                     HorizontalAlignment="Center"
                     IsVisible="{Binding HasCurrentTrack}">
-          <Button Classes="TransportIcon"
-                  Classes.Active="{Binding IsFavorite}"
-                  IsVisible="{Binding CanToggleFavorite}"
-                  Command="{Binding ToggleFavoriteCommand}"
-                  ToolTip.Tip="Toggle favorite"
-                  AutomationProperties.Name="Toggle favorite">
-            <Panel>
-              <PathIcon Data="{DynamicResource IconHeartOutline}" Width="20" Height="20" IsVisible="{Binding !IsFavorite}" />
-              <PathIcon Data="{DynamicResource IconHeart}" Width="20" Height="20" IsVisible="{Binding IsFavorite}" />
-            </Panel>
-          </Button>
-          <Button Classes="TransportIcon"
-                  Command="{Binding StartRadioCommand}"
-                  IsEnabled="{Binding CanControlPlayback}"
-                  ToolTip.Tip="Start radio"
-                  AutomationProperties.Name="Start radio from current track">
-            <PathIcon Data="{DynamicResource IconRadio}" Width="20" Height="20" />
-          </Button>
-          <Button Classes="TransportIcon"
-                  Command="{Binding SkipBack10Command}"
-                  IsEnabled="{Binding CanControlPlayback}"
-                  ToolTip.Tip="Back 10 seconds"
-                  AutomationProperties.Name="Skip back 10 seconds">
-            <PathIcon Data="{DynamicResource IconReplay10}" Width="20" Height="20" />
-          </Button>
-          <Button Classes="TransportIcon"
-                  Command="{Binding StopPlaybackCommand}"
-                  IsEnabled="{Binding CanControlPlayback}"
-                  ToolTip.Tip="Stop playback"
-                  AutomationProperties.Name="Stop playback">
-            <PathIcon Data="{DynamicResource IconStop}" Width="20" Height="20" />
-          </Button>
-          <Button Classes="TransportIcon"
-                  Command="{Binding SkipForward10Command}"
-                  IsEnabled="{Binding CanControlPlayback}"
-                  ToolTip.Tip="Forward 10 seconds"
-                  AutomationProperties.Name="Skip forward 10 seconds">
-            <PathIcon Data="{DynamicResource IconForward10}" Width="20" Height="20" />
-          </Button>
-          <Button Classes="TransportIcon"
-                  Classes.Active="{Binding PlaybackBar.IsSleepTimerActive}"
-                  ToolTip.Tip="Sleep timer"
-                  AutomationProperties.Name="Sleep timer">
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <PathIcon Data="{DynamicResource IconTimer}" Width="20" Height="20" />
-              <TextBlock Classes="LabelSmall"
-                         Text="{Binding PlaybackBar.SleepTimerText}"
-                         IsVisible="{Binding PlaybackBar.IsSleepTimerActive}"
-                         VerticalAlignment="Center" />
-            </StackPanel>
-            <Button.Flyout>
-              <Flyout Placement="Bottom">
-                <StackPanel Width="200" Spacing="6" Margin="4">
-                  <TextBlock Classes="TitleSmall" Text="Sleep timer" />
-                  <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="15 minutes" Click="OnSleepTimerClick" Tag="15" />
-                  <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="30 minutes" Click="OnSleepTimerClick" Tag="30" />
-                  <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="45 minutes" Click="OnSleepTimerClick" Tag="45" />
-                  <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="60 minutes" Click="OnSleepTimerClick" Tag="60" />
-                  <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="End of track" Command="{Binding PlaybackBar.SetSleepTimerEndOfTrackCommand}" />
-                  <Button Classes="FilledTonal" HorizontalAlignment="Stretch" Content="Cancel timer" IsVisible="{Binding PlaybackBar.IsSleepTimerActive}" Command="{Binding PlaybackBar.CancelSleepTimerCommand}" />
-                </StackPanel>
-              </Flyout>
-            </Button.Flyout>
-          </Button>
-          <Button Classes="Text"
-                  Padding="8,4"
-                  MinHeight="32"
-                  ToolTip.Tip="Queue playback options"
-                  AutomationProperties.Name="Queue playback options">
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <PathIcon Data="{DynamicResource IconSpeed}" Width="18" Height="18" IsVisible="{Binding !PlaybackBar.CanAdjustPlaybackSpeed}" />
-              <TextBlock Classes="LabelLarge" Text="{Binding PlaybackBar.PlaybackSpeedText}" IsVisible="{Binding PlaybackBar.CanAdjustPlaybackSpeed}" VerticalAlignment="Center" />
-            </StackPanel>
-            <Button.Flyout>
-              <Flyout Placement="Bottom">
-                <StackPanel Width="220" Spacing="8" Margin="4">
-                  <StackPanel Spacing="6" IsVisible="{Binding PlaybackBar.CanAdjustPlaybackSpeed}">
-                    <TextBlock Classes="TitleSmall" Text="Playback speed" />
-                    <WrapPanel>
-                      <Button Classes="Text" Content="0.75×" Tag="0.75" Click="OnSpeedPresetClick" Padding="8,4" />
-                      <Button Classes="Text" Content="1.0×" Tag="1.0" Click="OnSpeedPresetClick" Padding="8,4" />
-                      <Button Classes="Text" Content="1.25×" Tag="1.25" Click="OnSpeedPresetClick" Padding="8,4" />
-                      <Button Classes="Text" Content="1.5×" Tag="1.5" Click="OnSpeedPresetClick" Padding="8,4" />
-                      <Button Classes="Text" Content="2.0×" Tag="2.0" Click="OnSpeedPresetClick" Padding="8,4" />
-                    </WrapPanel>
-                    <Separator />
+          <StackPanel Orientation="Horizontal"
+                      Spacing="12"
+                      HorizontalAlignment="Center">
+            <Button Classes="TransportIcon"
+                    Command="{Binding SkipBack10Command}"
+                    IsEnabled="{Binding CanControlPlayback}"
+                    ToolTip.Tip="Back 10 seconds"
+                    AutomationProperties.Name="Skip back 10 seconds">
+              <PathIcon Data="{DynamicResource IconReplay10}" Width="20" Height="20" />
+            </Button>
+            <Button Classes="TransportIcon"
+                    Command="{Binding StopPlaybackCommand}"
+                    IsEnabled="{Binding CanControlPlayback}"
+                    ToolTip.Tip="Stop playback"
+                    AutomationProperties.Name="Stop playback">
+              <PathIcon Data="{DynamicResource IconStop}" Width="20" Height="20" />
+            </Button>
+            <Button Classes="TransportIcon"
+                    Command="{Binding SkipForward10Command}"
+                    IsEnabled="{Binding CanControlPlayback}"
+                    ToolTip.Tip="Forward 10 seconds"
+                    AutomationProperties.Name="Skip forward 10 seconds">
+              <PathIcon Data="{DynamicResource IconForward10}" Width="20" Height="20" />
+            </Button>
+          </StackPanel>
+
+          <StackPanel Orientation="Horizontal"
+                      Spacing="8"
+                      HorizontalAlignment="Center">
+            <Button Classes="TransportIcon"
+                    Classes.Active="{Binding IsFavorite}"
+                    IsVisible="{Binding CanToggleFavorite}"
+                    Command="{Binding ToggleFavoriteCommand}"
+                    ToolTip.Tip="Toggle favorite"
+                    AutomationProperties.Name="Toggle favorite">
+              <Panel>
+                <PathIcon Data="{DynamicResource IconHeartOutline}" Width="20" Height="20" IsVisible="{Binding !IsFavorite}" />
+                <PathIcon Data="{DynamicResource IconHeart}" Width="20" Height="20" IsVisible="{Binding IsFavorite}" />
+              </Panel>
+            </Button>
+            <Button Classes="TransportIcon"
+                    Command="{Binding StartRadioCommand}"
+                    IsEnabled="{Binding CanControlPlayback}"
+                    ToolTip.Tip="Start radio"
+                    AutomationProperties.Name="Start radio from current track">
+              <PathIcon Data="{DynamicResource IconRadio}" Width="20" Height="20" />
+            </Button>
+            <Button Classes="TransportIcon"
+                    Classes.Active="{Binding PlaybackBar.IsSleepTimerActive}"
+                    Width="NaN"
+                    MinWidth="38"
+                    Padding="10,0"
+                    ToolTip.Tip="Sleep timer"
+                    AutomationProperties.Name="Sleep timer">
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <PathIcon Data="{DynamicResource IconTimer}" Width="20" Height="20" />
+                <TextBlock Classes="LabelMedium"
+                           Text="{Binding PlaybackBar.SleepTimerText}"
+                           IsVisible="{Binding PlaybackBar.IsSleepTimerActive}"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+              <Button.Flyout>
+                <Flyout Placement="Bottom">
+                  <StackPanel Width="200" Spacing="6" Margin="4">
+                    <TextBlock Classes="TitleSmall" Text="Sleep timer" />
+                    <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="15 minutes" Click="OnSleepTimerClick" Tag="15" />
+                    <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="30 minutes" Click="OnSleepTimerClick" Tag="30" />
+                    <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="45 minutes" Click="OnSleepTimerClick" Tag="45" />
+                    <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="60 minutes" Click="OnSleepTimerClick" Tag="60" />
+                    <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="End of track" Command="{Binding PlaybackBar.SetSleepTimerEndOfTrackCommand}" />
+                    <Button Classes="FilledTonal" HorizontalAlignment="Stretch" Content="Cancel timer" IsVisible="{Binding PlaybackBar.IsSleepTimerActive}" Command="{Binding PlaybackBar.CancelSleepTimerCommand}" />
                   </StackPanel>
-                  <TextBlock Classes="TitleSmall" Text="Queue playback" />
-                  <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding PlaybackBar.CrossfadeAvailable}">
-                    <TextBlock Grid.Column="0" Classes="BodyMedium" Text="Crossfade" VerticalAlignment="Center" />
-                    <ToggleSwitch Grid.Column="1" IsChecked="{Binding PlaybackBar.CrossfadeEnabled, Mode=OneWay}" Command="{Binding PlaybackBar.ToggleCrossfadeCommand}" OnContent="" OffContent="" />
-                  </Grid>
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Grid.Column="0" Classes="BodyMedium" Text="Autoplay" VerticalAlignment="Center" />
-                    <ToggleSwitch Grid.Column="1" IsChecked="{Binding PlaybackBar.AutoplayEnabled, Mode=OneWay}" Command="{Binding PlaybackBar.ToggleAutoplayCommand}" OnContent="" OffContent="" />
-                  </Grid>
-                </StackPanel>
-              </Flyout>
-            </Button.Flyout>
-          </Button>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+            <Button Classes="Text"
+                    Padding="8,4"
+                    MinHeight="32"
+                    ToolTip.Tip="Queue playback options"
+                    AutomationProperties.Name="Queue playback options">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <PathIcon Data="{DynamicResource IconSpeed}" Width="18" Height="18" IsVisible="{Binding !PlaybackBar.CanAdjustPlaybackSpeed}" />
+                <TextBlock Classes="LabelLarge" Text="{Binding PlaybackBar.PlaybackSpeedText}" IsVisible="{Binding PlaybackBar.CanAdjustPlaybackSpeed}" VerticalAlignment="Center" />
+              </StackPanel>
+              <Button.Flyout>
+                <Flyout Placement="Bottom">
+                  <StackPanel Width="220" Spacing="8" Margin="4">
+                    <StackPanel Spacing="6" IsVisible="{Binding PlaybackBar.CanAdjustPlaybackSpeed}">
+                      <TextBlock Classes="TitleSmall" Text="Playback speed" />
+                      <WrapPanel>
+                        <Button Classes="Text" Content="0.75×" Tag="0.75" Click="OnSpeedPresetClick" Padding="8,4" />
+                        <Button Classes="Text" Content="1.0×" Tag="1.0" Click="OnSpeedPresetClick" Padding="8,4" />
+                        <Button Classes="Text" Content="1.25×" Tag="1.25" Click="OnSpeedPresetClick" Padding="8,4" />
+                        <Button Classes="Text" Content="1.5×" Tag="1.5" Click="OnSpeedPresetClick" Padding="8,4" />
+                        <Button Classes="Text" Content="2.0×" Tag="2.0" Click="OnSpeedPresetClick" Padding="8,4" />
+                      </WrapPanel>
+                      <Separator />
+                    </StackPanel>
+                    <TextBlock Classes="TitleSmall" Text="Queue playback" />
+                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding PlaybackBar.CrossfadeAvailable}">
+                      <TextBlock Grid.Column="0" Classes="BodyMedium" Text="Crossfade" VerticalAlignment="Center" />
+                      <ToggleSwitch Grid.Column="1" IsChecked="{Binding PlaybackBar.CrossfadeEnabled, Mode=OneWay}" Command="{Binding PlaybackBar.ToggleCrossfadeCommand}" OnContent="" OffContent="" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Grid.Column="0" Classes="BodyMedium" Text="Autoplay" VerticalAlignment="Center" />
+                      <ToggleSwitch Grid.Column="1" IsChecked="{Binding PlaybackBar.AutoplayEnabled, Mode=OneWay}" Command="{Binding PlaybackBar.ToggleAutoplayCommand}" OnContent="" OffContent="" />
+                    </Grid>
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+          </StackPanel>
         </StackPanel>
 
         <!-- Genres -->

@@ -203,7 +203,7 @@ public sealed class NowPlayingViewModelTests
                 null,
                 "[00:05.00]Reluctantly crouched\n[00:12.00]At the starting line\n[00:20.00]Engines pumping");
 
-            var configService = new AppConfigService(new AppConfigStore(tempPath));
+            using var configService = new AppConfigService(new AppConfigStore(tempPath));
             var artwork = new ArtworkBytesService();
             var dynamicColor = new DynamicColorService();
             var nav = new FakeNavigationService();
@@ -277,7 +277,7 @@ public sealed class NowPlayingViewModelTests
                 AutoCheckForUpdates = false
             });
 
-            var configService = new AppConfigService(new AppConfigStore(tempPath));
+            using var configService = new AppConfigService(new AppConfigStore(tempPath));
             var fakeService = new FakeMusicAssistantService();
             var artwork = new ArtworkBytesService();
             var theme = new ThemeService();

@@ -139,6 +139,26 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
     public Task SetCrossfadeAsync(string queueId, bool enabled) { LastCrossfadeEnabled = enabled; return Task.CompletedTask; }
     public Task SetAutoplayAsync(string queueId, bool enabled) { LastAutoplayEnabled = enabled; return Task.CompletedTask; }
     public Task SetPlaybackSpeedAsync(string queueId, double speed) { LastPlaybackSpeed = speed; return Task.CompletedTask; }
+    public List<(string PlayerId, int? Seconds, SleepTimerMode? Mode)> SleepTimerSetCalls { get; } = [];
+    public List<string> SleepTimerClearCalls { get; } = [];
+    public double? SleepTimerExpiresAtToReturn { get; set; }
+
+    public Task<double?> SetSleepTimerAsync(string playerId, int? seconds = null, SleepTimerMode? mode = null, CancellationToken cancellationToken = default)
+    {
+        SleepTimerSetCalls.Add((playerId, seconds, mode));
+        return Task.FromResult(SleepTimerExpiresAtToReturn ?? (seconds is > 0 ? DateTimeOffset.UtcNow.AddSeconds(seconds.Value).ToUnixTimeMilliseconds() / 1000.0 : null));
+    }
+
+    public Task<double?> GetSleepTimerAsync(string playerId, CancellationToken cancellationToken = default)
+        => Task.FromResult(SleepTimerExpiresAtToReturn);
+
+    public Task ClearSleepTimerAsync(string playerId, CancellationToken cancellationToken = default)
+    {
+        SleepTimerClearCalls.Add(playerId);
+        SleepTimerExpiresAtToReturn = null;
+        return Task.CompletedTask;
+    }
+
     public Task SetPowerAsync(string playerId, bool powered) => Task.CompletedTask;
     public IReadOnlyList<Recommendation> RecommendationsToReturn { get; set; } = [];
     public int GetRecommendationsCallCount { get; private set; }
@@ -227,6 +247,15 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
     public Func<string, string, IReadOnlyList<Album>>? ArtistAlbumsProvider { get; set; }
     public Func<string, string, IReadOnlyList<Item>>? ArtistTracksProvider { get; set; }
     public Func<string, string, IReadOnlyList<Artist>>? SimilarArtistsProvider { get; set; }
+
+    public Func<MediaType, bool, IReadOnlyList<AlbumType>?, int?>? LibraryItemCountProvider { get; set; }
+
+    public Task<int?> GetLibraryItemCountAsync(
+        MediaType mediaType,
+        bool favoriteOnly = false,
+        IReadOnlyList<AlbumType>? albumTypes = null,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult(LibraryItemCountProvider?.Invoke(mediaType, favoriteOnly, albumTypes));
 
     public Task<IReadOnlyList<Album>> GetArtistAlbumsAsync(string artistId, string provider)
         => Task.FromResult(ArtistAlbumsProvider is not null ? ArtistAlbumsProvider(artistId, provider) : []);

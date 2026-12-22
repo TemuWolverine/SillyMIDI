@@ -63,7 +63,16 @@
                   Command="{Binding ToggleShuffleCommand}"
                   ToolTip.Tip="Shuffle"
                   AutomationProperties.Name="Toggle shuffle">
-            <PathIcon Data="{DynamicResource IconShuffle}" Width="18" Height="18" />
+            <Panel>
+              <PathIcon Data="{DynamicResource IconShuffleDisabled}"
+                        Width="18"
+                        Height="18"
+                        IsVisible="{Binding !ShuffleEnabled}" />
+              <PathIcon Data="{DynamicResource IconShuffle}"
+                        Width="18"
+                        Height="18"
+                        IsVisible="{Binding ShuffleEnabled}" />
+            </Panel>
           </Button>
 
           <Button Classes="TransportIcon"
@@ -185,11 +194,12 @@
                 Classes="FilledTonal"
                 Padding="12,6"
                 CornerRadius="20"
-                ToolTip.Tip="Select network player"
+                ToolTip.Tip="{Binding SelectedPlayerLabel, StringFormat='Player: {0}'}"
                 AutomationProperties.Name="Select network player">
           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
             <PathIcon Data="{DynamicResource IconSpeaker}" Width="18" Height="18" />
-            <TextBlock Classes="LabelMedium"
+            <TextBlock x:Name="PlayerPickerLabel"
+                       Classes="LabelMedium"
                        Text="{Binding SelectedPlayerLabel}"
                        MaxWidth="140"
                        TextTrimming="CharacterEllipsis"
@@ -354,29 +364,59 @@
           </Button.Flyout>
         </Button>
 
-        <Button Classes="TransportIcon"
-                Classes.Active="{Binding IsMuted}"
-                Command="{Binding ToggleMuteCommand}"
-                ToolTip.Tip="Mute / Unmute"
-                AutomationProperties.Name="Toggle mute">
-          <Panel>
-            <PathIcon Data="{DynamicResource IconVolumeHigh}"
-                      Width="20"
-                      Height="20"
-                      IsVisible="{Binding !IsMuted}" />
-            <PathIcon Data="{DynamicResource IconVolumeMute}"
-                      Width="20"
-                      Height="20"
-                      IsVisible="{Binding IsMuted}" />
-          </Panel>
-        </Button>
+        <Panel x:Name="VolumeControlHost" VerticalAlignment="Center">
+          <Button x:Name="VolumeButton"
+                  Classes="TransportIcon"
+                  Classes.Active="{Binding IsMuted}"
+                  Command="{Binding ToggleMuteCommand}"
+                  PointerEntered="OnVolumeButtonPointerEntered"
+                  PointerExited="OnVolumeButtonPointerExited"
+                  PointerWheelChanged="OnVolumePointerWheelChanged"
+                  ToolTip.Tip="{Binding VolumePercentText, StringFormat='Volume: {0} (click to mute)'}"
+                  AutomationProperties.Name="Toggle mute">
+            <Panel>
+              <PathIcon Data="{DynamicResource IconVolumeHigh}"
+                        Width="20"
+                        Height="20"
+                        IsVisible="{Binding !IsMuted}" />
+              <PathIcon Data="{DynamicResource IconVolumeMute}"
+                        Width="20"
+                        Height="20"
+                        IsVisible="{Binding IsMuted}" />
+            </Panel>
+          </Button>
 
-        <Slider Width="110"
-                Minimum="0"
-                Maximum="100"
-                Value="{Binding VolumeLevel, Mode=TwoWay}"
-                VerticalAlignment="Center"
-                AutomationProperties.Name="Volume" />
+          <Popup x:Name="VolumePopup"
+                 PlacementTarget="{Binding #VolumeButton}"
+                 Placement="Top"
+                 VerticalOffset="-2"
+                 IsLightDismissEnabled="False">
+            <StackPanel Background="Transparent"
+                        PointerEntered="OnVolumePopupPointerEntered"
+                        PointerExited="OnVolumePopupPointerExited"
+                        PointerWheelChanged="OnVolumePointerWheelChanged">
+              <Border CornerRadius="16"
+                      Padding="10,14"
+                      Background="{DynamicResource SurfaceContainerHighest}"
+                      BorderBrush="{DynamicResource OutlineVariant}"
+                      BorderThickness="1"
+                      BoxShadow="0 6 18 0 #48000000">
+                <Slider x:Name="VolumeVerticalSlider"
+                        Orientation="Vertical"
+                        Height="136"
+                        Minimum="0"
+                        Maximum="100"
+                        Value="{Binding VolumeLevel, Mode=TwoWay}"
+                        HorizontalAlignment="Center"
+                        AutomationProperties.Name="Volume" />
+              </Border>
+              <Polygon Points="0,0 14,0 7,7"
+                       Fill="{DynamicResource SurfaceContainerHighest}"
+                       HorizontalAlignment="Center"
+                       Margin="0,-1,0,0" />
+            </StackPanel>
+          </Popup>
+        </Panel>
       </StackPanel>
     </Grid>
   </Border>

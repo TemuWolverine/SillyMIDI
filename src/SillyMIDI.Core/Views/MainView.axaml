@@ -99,12 +99,6 @@
                         Spacing="6"
                         Margin="0,8,0,14"
                         HorizontalAlignment="Center">
-              <Button Classes="RailUtility"
-                      Command="{Binding OpenLikedTracksCommand}"
-                      ToolTip.Tip="Liked tracks"
-                      AutomationProperties.Name="Liked tracks">
-                <PathIcon Data="{DynamicResource IconHeart}" Width="20" Height="20" />
-              </Button>
 
               <Button Classes="RailUtility"
                       Classes.Active="{Binding IsSettingsSelected}"

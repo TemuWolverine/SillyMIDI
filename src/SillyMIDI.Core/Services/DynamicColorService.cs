@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Styling;
-using SkiaSharp;
 
 namespace SillyMIDI.Services;
 
@@ -113,87 +112,6 @@ public sealed class DynamicColorService : IDynamicColorService
 
         Application.Current.Resources.MergedDictionaries.Remove(_activeOverrides);
         _activeOverrides = null;
-    }
-
-    public static Color? ExtractSeedColor(byte[] imageBytes)
-    {
-        try
-        {
-            using var decoded = SKBitmap.Decode(imageBytes);
-            if (decoded is null || decoded.Width <= 0 || decoded.Height <= 0)
-            {
-                return null;
-            }
-
-            const int sampleSize = 32;
-            using var resized = decoded.Resize(new SKImageInfo(sampleSize, sampleSize), SKSamplingOptions.Default) ?? decoded;
-
-            // Bucket quantized hues (36 buckets of 10 degrees each) weighted by chroma & mid-tone preference.
-            const int bucketCount = 36;
-            Span<double> bucketWeight = stackalloc double[bucketCount];
-            Span<double> bucketR = stackalloc double[bucketCount];
-            Span<double> bucketG = stackalloc double[bucketCount];
-            Span<double> bucketB = stackalloc double[bucketCount];
-
-            for (var y = 0; y < resized.Height; y++)
-            {
-                for (var x = 0; x < resized.Width; x++)
-                {
-                    var px = resized.GetPixel(x, y);
-                    if (px.Alpha < 180)
-                    {
-                        continue;
-                    }
-
-                    RgbToHsl(px.Red, px.Green, px.Blue, out var h, out var s, out var l);
-
-                    // Ignore near-black, near-white, and desaturated grays.
-                    if (l is < 0.14 or > 0.86 || s < 0.16)
-                    {
-                        continue;
-                    }
-
-                    var lightnessWeight = 1.0 - Math.Abs(l - 0.5) * 1.4;
-                    var weight = (s * s) * Math.Max(0.15, lightnessWeight);
-                    var bucket = Math.Clamp((int)(h / 10.0), 0, bucketCount - 1);
-
-                    bucketWeight[bucket] += weight;
-                    bucketR[bucket] += px.Red * weight;
-                    bucketG[bucket] += px.Green * weight;
-                    bucketB[bucket] += px.Blue * weight;
-                }
-            }
-
-            var bestBucket = -1;
-            var bestScore = 0.0;
-            for (var i = 0; i < bucketCount; i++)
-            {
-                // Include mild neighbor cohesion so split hues still win accurately.
-                var prev = bucketWeight[(i + bucketCount - 1) % bucketCount];
-                var next = bucketWeight[(i + 1) % bucketCount];
-                var score = bucketWeight[i] + 0.35 * (prev + next);
-                if (score > bestScore)
-                {
-                    bestScore = score;
-                    bestBucket = i;
-                }
-            }
-
-            if (bestBucket < 0 || bucketWeight[bestBucket] < 0.25)
-            {
-                return null;
-            }
-
-            var w = bucketWeight[bestBucket];
-            var r = (byte)Math.Clamp(Math.Round(bucketR[bestBucket] / w), 0, 255);
-            var g = (byte)Math.Clamp(Math.Round(bucketG[bestBucket] / w), 0, 255);
-            var b = (byte)Math.Clamp(Math.Round(bucketB[bestBucket] / w), 0, 255);
-            return Color.FromRgb(r, g, b);
-        }
-        catch
-        {
-            return null;
-        }
     }
 
     public static DynamicPalette GeneratePalette(Color seed)

@@ -47,6 +47,9 @@ public interface IMusicAssistantService
     Task SetAutoplayAsync(string queueId, bool enabled);
     Task SetPlaybackSpeedAsync(string queueId, double speed);
     Task SetPowerAsync(string playerId, bool powered);
+    Task<double?> SetSleepTimerAsync(string playerId, int? seconds = null, SleepTimerMode? mode = null, CancellationToken cancellationToken = default) => Task.FromResult<double?>(null);
+    Task<double?> GetSleepTimerAsync(string playerId, CancellationToken cancellationToken = default) => Task.FromResult<double?>(null);
+    Task ClearSleepTimerAsync(string playerId, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     // Core Music Library
     Task<IReadOnlyList<Recommendation>> GetRecommendationsAsync();
@@ -65,6 +68,7 @@ public interface IMusicAssistantService
     Task<IReadOnlyList<Item>> GetPlaylistTracksAsync(string playlistId, string provider);
     Task<IReadOnlyList<Genre>> GetGenresAsync(MediaType? mediaType = null, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<LibrarySource>> GetLibrarySourcesAsync(CancellationToken cancellationToken = default);
+    Task<int?> GetLibraryItemCountAsync(MediaType mediaType, bool favoriteOnly = false, IReadOnlyList<AlbumType>? albumTypes = null, CancellationToken cancellationToken = default) => Task.FromResult<int?>(null);
     Task<Track?> GetTrackAsync(string itemId, string providerInstanceIdOrDomain);
     Task<TrackLyricsResult?> GetTrackLyricsAsync(Track track, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<double>?> GetWaveformAsync(string itemId, string providerInstanceIdOrDomain, CancellationToken cancellationToken = default);

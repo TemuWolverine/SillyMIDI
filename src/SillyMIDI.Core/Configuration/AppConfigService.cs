@@ -51,7 +51,11 @@ public sealed class AppConfigService : IAppConfigService, IDisposable
 
         try
         {
-            _writeLock.Wait();
+            if (!_writeLock.Wait(TimeSpan.FromSeconds(1)))
+            {
+                return;
+            }
+
             try
             {
                 AppConfig snapshot;
@@ -177,7 +181,11 @@ public sealed class AppConfigService : IAppConfigService, IDisposable
 
         try
         {
-            _writeLock.Wait(TimeSpan.FromSeconds(1));
+            // Wait briefly for any in-flight save to finish before teardown completes.
+            if (_writeLock.Wait(TimeSpan.FromSeconds(1)))
+            {
+                _writeLock.Release();
+            }
         }
         catch
         {

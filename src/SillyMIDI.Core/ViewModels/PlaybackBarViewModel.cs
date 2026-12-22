@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SillyMIDI.Configuration;
+using SillyMIDI.Extensions;
 using SillyMIDI.MusicAssistant.Models;
 using SillyMIDI.MusicAssistant.Models.Enums;
 using SillyMIDI.Services;
@@ -37,8 +38,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     private DispatcherTimer? _progressTimer;
     private DispatcherTimer? _sleepTimer;
     private DateTimeOffset? _sleepDeadlineUtc;
-    private bool _sleepAtEndOfTrack;
-    private string? _sleepEndTrackKey;
+    private SleepTimerMode? _sleepTimerMode;
     private bool _lastDynamicColorEnabled;
     private bool _isDisposed;
 
@@ -815,40 +815,118 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    public void SetSleepTimerMinutes(int minutes)
+    public async Task SetSleepTimerMinutesAsync(int minutes)
     {
         if (minutes <= 0)
         {
-            CancelSleepTimer();
+            await CancelSleepTimerAsync();
             return;
         }
 
-        _sleepAtEndOfTrack = false;
-        _sleepEndTrackKey = null;
-        _sleepDeadlineUtc = DateTimeOffset.UtcNow.AddMinutes(minutes);
+        if (SelectedPlayer is null)
+        {
+            return;
+        }
+
+        var playerId = SelectedPlayer.PlayerId;
+        try
+        {
+            var expiresAt = await _service.SetSleepTimerAsync(playerId, seconds: minutes * 60, mode: SleepTimerMode.Duration);
+            ApplyServerSleepTimer(expiresAt ?? (DateTimeOffset.UtcNow.AddMinutes(minutes).ToUnixTimeMilliseconds() / 1000.0), SleepTimerMode.Duration);
+        }
+        catch (Exception ex)
+        {
+            SetStatusErrorOnUi($"Failed to set sleep timer: {ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    public async Task SetSleepTimerEndOfTrackAsync()
+    {
+        if (SelectedPlayer is null)
+        {
+            return;
+        }
+
+        var playerId = SelectedPlayer.PlayerId;
+        try
+        {
+            var expiresAt = await _service.SetSleepTimerAsync(playerId, mode: SleepTimerMode.EndOfItem);
+            ApplyServerSleepTimer(expiresAt, SleepTimerMode.EndOfItem);
+        }
+        catch (Exception ex)
+        {
+            SetStatusErrorOnUi($"Failed to set sleep timer: {ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    public async Task CancelSleepTimerAsync()
+    {
+        if (SelectedPlayer is null)
+        {
+            ClearLocalSleepTimerState();
+            return;
+        }
+
+        var playerId = SelectedPlayer.PlayerId;
+        try
+        {
+            await _service.ClearSleepTimerAsync(playerId);
+            ClearLocalSleepTimerState();
+        }
+        catch (Exception ex)
+        {
+            SetStatusErrorOnUi($"Failed to cancel sleep timer: {ex.Message}");
+        }
+    }
+
+    private void ApplyServerSleepTimer(double? expiresAtUnixSeconds, SleepTimerMode? mode)
+    {
+        var hasExpiry = expiresAtUnixSeconds is > 0;
+        var hasActiveMode = mode is SleepTimerMode.Duration or SleepTimerMode.EndOfItem or SleepTimerMode.EndOfChapter;
+
+        if (!hasExpiry && !hasActiveMode)
+        {
+            ClearLocalSleepTimerState();
+            return;
+        }
+
+        DateTimeOffset? deadline = null;
+        if (hasExpiry)
+        {
+            var candidate = DateTimeOffset.FromUnixTimeMilliseconds((long)Math.Round(expiresAtUnixSeconds!.Value * 1000.0));
+            if (candidate > DateTimeOffset.UtcNow || mode is SleepTimerMode.EndOfItem or SleepTimerMode.EndOfChapter)
+            {
+                deadline = candidate;
+            }
+            else
+            {
+                ClearLocalSleepTimerState();
+                return;
+            }
+        }
+
+        _sleepTimerMode = mode ?? (deadline.HasValue ? SleepTimerMode.Duration : null);
+        _sleepDeadlineUtc = deadline;
         IsSleepTimerActive = true;
         UpdateSleepTimerText();
-        EnsureSleepTimerRunning();
+
+        if (_sleepDeadlineUtc.HasValue)
+        {
+            EnsureSleepTimerRunning();
+        }
+        else
+        {
+            _sleepTimer?.Stop();
+        }
     }
 
-    [RelayCommand]
-    public void SetSleepTimerEndOfTrack()
-    {
-        _sleepDeadlineUtc = null;
-        _sleepAtEndOfTrack = true;
-        _sleepEndTrackKey = ActiveQueue?.CurrentItem?.QueueItemId ?? CurrentTrackName;
-        IsSleepTimerActive = true;
-        SleepTimerText = "End of track";
-        _sleepTimer?.Stop();
-    }
-
-    [RelayCommand]
-    public void CancelSleepTimer()
+    private void ClearLocalSleepTimerState()
     {
         _sleepTimer?.Stop();
         _sleepDeadlineUtc = null;
-        _sleepAtEndOfTrack = false;
-        _sleepEndTrackKey = null;
+        _sleepTimerMode = null;
         IsSleepTimerActive = false;
         SleepTimerText = string.Empty;
     }
@@ -880,10 +958,15 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         var remaining = deadline - DateTimeOffset.UtcNow;
         if (remaining <= TimeSpan.Zero)
         {
-            CancelSleepTimer();
-            if (IsPlaying)
+            // Music Assistant executes the actual stop on the server; just clear the local countdown display.
+            if (_sleepTimerMode is SleepTimerMode.EndOfItem or SleepTimerMode.EndOfChapter)
             {
-                _ = StopAsync();
+                _sleepTimer?.Stop();
+                UpdateSleepTimerText();
+            }
+            else
+            {
+                ClearLocalSleepTimerState();
             }
             return;
         }
@@ -893,9 +976,21 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
     private void UpdateSleepTimerText()
     {
+        if (_sleepTimerMode == SleepTimerMode.EndOfItem)
+        {
+            SleepTimerText = "End of track";
+            return;
+        }
+
+        if (_sleepTimerMode == SleepTimerMode.EndOfChapter)
+        {
+            SleepTimerText = "End of chapter";
+            return;
+        }
+
         if (_sleepDeadlineUtc is not { } deadline)
         {
-            SleepTimerText = _sleepAtEndOfTrack ? "End of track" : string.Empty;
+            SleepTimerText = string.Empty;
             return;
         }
 
@@ -1179,6 +1274,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     {
         IsPlaying = player.PlaybackState == PlaybackState.Playing;
         SyncVolumeFromActiveLeader(fallbackPlayer: player);
+        ApplyServerSleepTimer(player.SleepTimerExpiresAt, player.SleepTimerMode);
 
         if (player.CurrentMedia is { } media)
         {
@@ -1234,19 +1330,6 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         CrossfadeAvailable = queue.CrossfadeAvailable;
         AutoplayEnabled = queue.AutoplayEnabled;
         PlaybackSpeed = queue.PlaybackSpeed is > 0 ? queue.PlaybackSpeed.Value : 1.0;
-
-        if (_sleepAtEndOfTrack)
-        {
-            var currentKey = queue.CurrentItem?.QueueItemId ?? CurrentTrackName;
-            if (!string.IsNullOrEmpty(_sleepEndTrackKey) && !string.Equals(_sleepEndTrackKey, currentKey, StringComparison.Ordinal))
-            {
-                CancelSleepTimer();
-                if (IsPlaying)
-                {
-                    _ = StopAsync();
-                }
-            }
-        }
 
         if (queue.CurrentItem is { } current)
         {
@@ -1309,303 +1392,6 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         _ = RequestWaveformForQueueItemAsync(queue.CurrentItem);
     }
 
-    private static List<(string ItemId, string Provider)> BuildWaveformCandidates(QueuedItem? currentItem)
-    {
-        var candidates = new List<(string ItemId, string Provider)>();
-        if (currentItem is null)
-        {
-            return candidates;
-        }
-
-        void AddCandidate(string? itemId, string? provider)
-        {
-            if (string.IsNullOrWhiteSpace(itemId) || string.IsNullOrWhiteSpace(provider))
-            {
-                return;
-            }
-
-            var pair = (itemId.Trim(), provider.Trim());
-            if (!candidates.Contains(pair))
-            {
-                candidates.Add(pair);
-            }
-        }
-
-        AddCandidate(currentItem.StreamDetails?.ItemId, currentItem.StreamDetails?.Provider);
-
-        var firstMapping = currentItem.MediaItem?.ProviderMappings?.FirstOrDefault();
-        if (firstMapping is not null)
-        {
-            AddCandidate(firstMapping.ItemId, firstMapping.ProviderInstance);
-            AddCandidate(firstMapping.ItemId, firstMapping.ProviderDomain);
-        }
-
-        AddCandidate(currentItem.MediaItem?.ItemId, currentItem.MediaItem?.Provider);
-        return candidates;
-    }
-
-    private void ClearWaveform()
-    {
-        _waveformCts?.Cancel();
-        _waveformCts?.Dispose();
-        _waveformCts = null;
-
-        _lastWaveformTrackKey = null;
-        WaveformPeaks = null;
-    }
-
-    private async Task RequestWaveformForQueueItemAsync(QueuedItem? currentItem)
-    {
-        var candidates = BuildWaveformCandidates(currentItem);
-        if (candidates.Count == 0)
-        {
-            ClearWaveform();
-            return;
-        }
-
-        var key = $"{candidates[0].Provider}::{candidates[0].ItemId}";
-        if (string.Equals(_lastWaveformTrackKey, key, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        _waveformCts?.Cancel();
-        _waveformCts?.Dispose();
-        var cts = new CancellationTokenSource();
-        var token = cts.Token;
-        _waveformCts = cts;
-        _lastWaveformTrackKey = key;
-        WaveformPeaks = null;
-
-        IReadOnlyList<double>? peaks;
-        try
-        {
-            peaks = await FetchWaveformCandidatesAsync(candidates, token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        if (token.IsCancellationRequested || !string.Equals(_lastWaveformTrackKey, key, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        if (peaks is { Count: > 0 })
-        {
-            _logger.LogDebug("Loaded {PeakCount} waveform peaks for {TrackKey}.", peaks.Count, key);
-            ApplyWaveformPeaks(peaks, key, token);
-            return;
-        }
-
-        // Music Assistant only generates waveforms after a track starts playing for the first time.
-        var retryDelay = WaveformRetryDelay;
-        if (retryDelay <= TimeSpan.Zero)
-        {
-            return;
-        }
-
-        _logger.LogDebug("No waveform data yet for {TrackKey}; retrying in {DelaySeconds}s.", key, retryDelay.TotalSeconds);
-
-        try
-        {
-            await Task.Delay(retryDelay, token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        if (token.IsCancellationRequested || !string.Equals(_lastWaveformTrackKey, key, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        IReadOnlyList<double>? retryPeaks;
-        try
-        {
-            retryPeaks = await FetchWaveformCandidatesAsync(candidates, token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        if (retryPeaks is { Count: > 0 } && !token.IsCancellationRequested && string.Equals(_lastWaveformTrackKey, key, StringComparison.Ordinal))
-        {
-            _logger.LogDebug("Loaded {PeakCount} waveform peaks for {TrackKey} on retry.", retryPeaks.Count, key);
-            ApplyWaveformPeaks(retryPeaks, key, token);
-        }
-        else if (!token.IsCancellationRequested)
-        {
-            _logger.LogDebug("No waveform data available for {TrackKey} after retry.", key);
-        }
-    }
-
-    private async Task<IReadOnlyList<double>?> FetchWaveformCandidatesAsync(
-        List<(string ItemId, string Provider)> candidates,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            foreach (var (itemId, provider) in candidates)
-            {
-                if (cancellationToken.IsCancellationRequested)
-                {
-                    return null;
-                }
-
-                var result = await _service.GetWaveformAsync(itemId, provider, cancellationToken).ConfigureAwait(false);
-                if (result is { Count: > 0 })
-                {
-                    return result;
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(ex, "Waveform fetch failed for candidate track.");
-            return null;
-        }
-
-        return null;
-    }
-
-    private void ApplyWaveformPeaks(IReadOnlyList<double>? peaks, string key, CancellationToken token)
-    {
-        if (Application.Current is null)
-        {
-            if (!token.IsCancellationRequested && string.Equals(_lastWaveformTrackKey, key, StringComparison.Ordinal))
-            {
-                WaveformPeaks = peaks;
-            }
-        }
-        else
-        {
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (!token.IsCancellationRequested && string.Equals(_lastWaveformTrackKey, key, StringComparison.Ordinal))
-                {
-                    WaveformPeaks = peaks;
-                }
-            });
-        }
-    }
-
-    private void UpdateArtworkUrl(string? url)
-    {
-        if (string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        _lastArtworkUrl = url;
-        ArtworkUrl = url;
-        _ = ApplyArtworkDynamicColorAsync(url);
-    }
-
-    private async Task ApplyArtworkDynamicColorAsync(string? url)
-    {
-        _artworkColorCts?.Cancel();
-        _artworkColorCts?.Dispose();
-        _artworkColorCts = null;
-
-        if (string.IsNullOrWhiteSpace(url))
-        {
-            _artworkColors.Clear();
-            _dynamicColor.Clear();
-            return;
-        }
-
-        var cts = new CancellationTokenSource();
-        var token = cts.Token;
-        _artworkColorCts = cts;
-
-        byte[]? imageBytes;
-        try
-        {
-            imageBytes = await _artworkBytes.GetImageBytesAsync(url, token);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        if (imageBytes is null || token.IsCancellationRequested || !string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        var applyDynamicTheme = _configService.Current.DynamicColorEnabled;
-        (ArtworkColorSet? colorSet, DynamicPalette? palette) extractedPair;
-        try
-        {
-            extractedPair = await Task.Run(() =>
-            {
-                token.ThrowIfCancellationRequested();
-                var extracted = _artworkColors.ExtractColors(imageBytes);
-                if (!applyDynamicTheme)
-                {
-                    return (extracted, (DynamicPalette?)null);
-                }
-
-                var seed = DynamicColorService.SelectVibrantSeed(extracted);
-                return (extracted, seed is null ? null : DynamicColorService.GeneratePalette(seed.Value));
-            }, token);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        if (token.IsCancellationRequested || !string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        var (colorSet, palette) = extractedPair;
-
-        void ApplyOnUi()
-        {
-            if (token.IsCancellationRequested || !string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            if (colorSet is null || colorSet.IsEmpty)
-            {
-                _artworkColors.Clear();
-            }
-            else
-            {
-                _artworkColors.ApplyColorSet(colorSet);
-            }
-
-            if (!_configService.Current.DynamicColorEnabled || palette is null)
-            {
-                _dynamicColor.Clear();
-            }
-            else
-            {
-                _dynamicColor.ApplyPalette(palette);
-            }
-        }
-
-        if (Application.Current is null)
-        {
-            ApplyOnUi();
-        }
-        else
-        {
-            Dispatcher.UIThread.Post(ApplyOnUi);
-        }
-    }
-
     private void OnProgressTick(object? sender, EventArgs e)
     {
         if (!IsPlaying || _isUserSeeking || DurationSeconds <= 0)
@@ -1617,479 +1403,13 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         ElapsedSeconds = Math.Clamp(elapsed, 0, DurationSeconds);
     }
 
-    private PlayerItemViewModel? ResolveActiveGroupLeader()
-    {
-        if (SelectedPlayer is null)
-        {
-            return null;
-        }
-
-        if (!string.IsNullOrEmpty(SelectedPlayer.Model.ActiveGroup) &&
-            _playersById.TryGetValue(SelectedPlayer.Model.ActiveGroup, out var groupLeader))
-        {
-            return groupLeader;
-        }
-
-        if (!string.IsNullOrEmpty(SelectedPlayer.Model.SyncedTo) &&
-            _playersById.TryGetValue(SelectedPlayer.Model.SyncedTo, out var syncLeader))
-        {
-            return syncLeader;
-        }
-
-        return SelectedPlayer;
-    }
-
-    private static bool HasGroupRelevantChange(Player previous, Player current) =>
-        !string.Equals(previous.DisplayName, current.DisplayName, StringComparison.Ordinal) ||
-        !string.Equals(previous.Name, current.Name, StringComparison.Ordinal) ||
-        previous.Type != current.Type ||
-        previous.Available != current.Available ||
-        previous.Powered != current.Powered ||
-        previous.PlaybackState != current.PlaybackState ||
-        !string.Equals(previous.ActiveGroup, current.ActiveGroup, StringComparison.Ordinal) ||
-        !string.Equals(previous.SyncedTo, current.SyncedTo, StringComparison.Ordinal) ||
-        !StringListsEqual(previous.GroupMembers, current.GroupMembers) ||
-        !StringListsEqual(previous.StaticGroupMembers, current.StaticGroupMembers) ||
-        !StringListsEqual(previous.CanGroupWith, current.CanGroupWith) ||
-        !FeatureListsEqual(previous.SupportedFeatures, current.SupportedFeatures);
-
-    private static bool StringListsEqual(IReadOnlyList<string>? a, IReadOnlyList<string>? b)
-    {
-        if (ReferenceEquals(a, b))
-        {
-            return true;
-        }
-
-        var countA = a?.Count ?? 0;
-        var countB = b?.Count ?? 0;
-        if (countA != countB)
-        {
-            return false;
-        }
-
-        for (var i = 0; i < countA; i++)
-        {
-            if (!string.Equals(a![i], b![i], StringComparison.Ordinal))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private static bool FeatureListsEqual(IReadOnlyList<PlayerFeature>? a, IReadOnlyList<PlayerFeature>? b)
-    {
-        if (ReferenceEquals(a, b))
-        {
-            return true;
-        }
-
-        var countA = a?.Count ?? 0;
-        var countB = b?.Count ?? 0;
-        if (countA != countB)
-        {
-            return false;
-        }
-
-        for (var i = 0; i < countA; i++)
-        {
-            if (a![i] != b![i])
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private Dictionary<string, HashSet<string>> BuildGroupMembersMap()
-    {
-        var map = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-
-        HashSet<string> GetOrCreate(string leaderId)
-        {
-            if (!map.TryGetValue(leaderId, out var set))
-            {
-                set = new HashSet<string>(StringComparer.Ordinal);
-                map[leaderId] = set;
-            }
-
-            return set;
-        }
-
-        foreach (var player in Players)
-        {
-            if (string.IsNullOrEmpty(player.PlayerId))
-            {
-                continue;
-            }
-
-            if (player.Model.GroupMembers is { Count: > 0 } members)
-            {
-                var set = GetOrCreate(player.PlayerId);
-                foreach (var id in members)
-                {
-                    if (!string.IsNullOrEmpty(id))
-                    {
-                        set.Add(id);
-                    }
-                }
-            }
-
-            if (!player.IsGroupPlayer)
-            {
-                GetOrCreate(player.PlayerId).Add(player.PlayerId);
-            }
-
-            if (!string.IsNullOrEmpty(player.Model.SyncedTo))
-            {
-                GetOrCreate(player.Model.SyncedTo).Add(player.PlayerId);
-            }
-
-            if (!string.IsNullOrEmpty(player.Model.ActiveGroup))
-            {
-                GetOrCreate(player.Model.ActiveGroup).Add(player.PlayerId);
-            }
-        }
-
-        return map;
-    }
-
-    private static bool CanPlayerGroupWithLeader(Player leader, Player candidate, bool alreadyInGroup)
-    {
-        if (candidate.Type == PlayerType.Group)
-        {
-            return false;
-        }
-
-        if (alreadyInGroup)
-        {
-            return true;
-        }
-
-        var candidateId = candidate.PlayerId ?? string.Empty;
-        var leaderId = leader.PlayerId ?? string.Empty;
-
-        if (leader.CanGroupWith is not null)
-        {
-            return leader.CanGroupWith.Contains(candidateId) ||
-                   (!string.IsNullOrEmpty(candidate.Provider) && leader.CanGroupWith.Contains(candidate.Provider));
-        }
-
-        if (candidate.CanGroupWith is not null)
-        {
-            return candidate.CanGroupWith.Contains(leaderId) ||
-                   (!string.IsNullOrEmpty(leader.Provider) && candidate.CanGroupWith.Contains(leader.Provider));
-        }
-
-        if (leader.SupportedFeatures is not null)
-        {
-            return leader.SupportedFeatures.Contains(PlayerFeature.SetMembers);
-        }
-
-        return true;
-    }
-
-    private void RefreshGroupStates()
-    {
-        var membersByLeader = BuildGroupMembersMap();
-        var activeLeader = ResolveActiveGroupLeader();
-        if (activeLeader is null)
-        {
-            IsGroupActive = false;
-            ActiveGroupMemberCount = 0;
-
-            foreach (var item in Players)
-            {
-                var count = item.IsGroupPlayer && membersByLeader.TryGetValue(item.PlayerId, out var groupSet)
-                    ? groupSet.Count
-                    : 0;
-                item.ApplyGroupContext(
-                    isInCurrentGroup: false,
-                    isCurrentGroupLeader: false,
-                    showGroupCheckbox: false,
-                    canToggleGroupMembership: false,
-                    checkboxTooltip: string.Empty,
-                    otherGroupLeaderName: null,
-                    memberCount: count);
-            }
-            return;
-        }
-
-        var activeMembers = membersByLeader.TryGetValue(activeLeader.PlayerId, out var activeSet)
-            ? activeSet
-            : [];
-        var activeGroup = activeLeader.IsGroupPlayer || activeMembers.Count > 1;
-        IsGroupActive = activeGroup;
-        ActiveGroupMemberCount = activeMembers.Count;
-
-        if (SelectedPlayer is not null)
-        {
-            SelectedPlayerLabel = activeLeader.IsGroupPlayer
-                ? activeLeader.DisplayName
-                : activeMembers.Count > 1
-                    ? $"{activeLeader.DisplayName} +{activeMembers.Count - 1}"
-                    : activeLeader.DisplayName;
-        }
-
-        foreach (var candidate in Players)
-        {
-            var isLeader = candidate.PlayerId == activeLeader.PlayerId;
-            var isInCurrentGroup = !candidate.IsGroupPlayer && activeMembers.Contains(candidate.PlayerId);
-            var showCheckbox = !candidate.IsGroupPlayer;
-
-            string? otherLeaderName = null;
-            if (!isInCurrentGroup && !candidate.IsGroupPlayer)
-            {
-                var otherLeaderId = candidate.Model.ActiveGroup ?? candidate.Model.SyncedTo;
-                if (!string.IsNullOrEmpty(otherLeaderId) &&
-                    otherLeaderId != activeLeader.PlayerId &&
-                    _playersById.TryGetValue(otherLeaderId, out var otherLeader))
-                {
-                    otherLeaderName = otherLeader.DisplayName;
-                }
-            }
-
-            bool canToggle;
-            string tooltip;
-            if (!showCheckbox)
-            {
-                canToggle = false;
-                tooltip = string.Empty;
-            }
-            else if (isLeader && !activeLeader.IsGroupPlayer)
-            {
-                canToggle = false;
-                tooltip = "Active group leader";
-            }
-            else if (activeLeader.Model.StaticGroupMembers?.Contains(candidate.PlayerId) == true)
-            {
-                canToggle = false;
-                tooltip = "Static member of this group";
-            }
-            else if (!CanPlayerGroupWithLeader(activeLeader.Model, candidate.Model, isInCurrentGroup))
-            {
-                canToggle = false;
-                tooltip = "Cannot be grouped with the active player";
-            }
-            else
-            {
-                canToggle = true;
-                tooltip = isInCurrentGroup ? "Remove from current group" : "Add to current group";
-            }
-
-            var memberCount = candidate.IsGroupPlayer
-                ? (membersByLeader.TryGetValue(candidate.PlayerId, out var candidateMembers) ? candidateMembers.Count : 0)
-                : isLeader ? activeMembers.Count : isInCurrentGroup ? activeMembers.Count : 1;
-
-            candidate.ApplyGroupContext(
-                isInCurrentGroup: isInCurrentGroup,
-                isCurrentGroupLeader: isLeader,
-                showGroupCheckbox: showCheckbox,
-                canToggleGroupMembership: canToggle,
-                checkboxTooltip: tooltip,
-                otherGroupLeaderName: otherLeaderName,
-                memberCount: memberCount);
-        }
-    }
-
-    private void SyncVolumeFromActiveLeader(Player? fallbackPlayer = null)
-    {
-        var leader = ResolveActiveGroupLeader()?.Model ?? fallbackPlayer;
-        if (leader is null)
-        {
-            return;
-        }
-
-        if (IsGroupActive)
-        {
-            IsMuted = leader.GroupVolumeMuted ?? leader.VolumeMuted ?? false;
-        }
-        else
-        {
-            IsMuted = leader.VolumeMuted ?? false;
-        }
-
-        _suppressVolumeSend = true;
-        try
-        {
-            VolumeLevel = IsGroupActive
-                ? leader.GroupVolume ?? leader.VolumeLevel ?? 0
-                : leader.VolumeLevel ?? 0;
-        }
-        finally
-        {
-            _suppressVolumeSend = false;
-        }
-    }
-
-    private void OnMemberVolumeChangedByUser(PlayerItemViewModel player, int volume)
-    {
-        ScheduleVolumeSend(player.PlayerId, volume, isGroup: false);
-    }
-
-    private void ScheduleVolumeSend(string playerId, int level, bool isGroup)
-    {
-        if (string.IsNullOrEmpty(playerId))
-        {
-            return;
-        }
-
-        var key = isGroup ? $"g:{playerId}" : $"p:{playerId}";
-        bool sendNow = false;
-        CancellationTokenSource? delayedCts = null;
-        VolumeThrottleSlot? targetSlot = null;
-        TimeSpan delay = TimeSpan.Zero;
-
-        lock (_volumeThrottleLock)
-        {
-            if (_isDisposed)
-            {
-                return;
-            }
-
-            if (!_volumeSlots.TryGetValue(key, out var slot))
-            {
-                slot = new VolumeThrottleSlot();
-                _volumeSlots[key] = slot;
-            }
-
-            var now = DateTimeOffset.UtcNow;
-            var interval = VolumeThrottleInterval;
-            if (interval <= TimeSpan.Zero || (now - slot.LastSentUtc) >= interval)
-            {
-                if (slot.PendingCts is not null)
-                {
-                    slot.PendingCts.Cancel();
-                    slot.PendingCts.Dispose();
-                    slot.PendingCts = null;
-                }
-
-                slot.PendingVolume = null;
-                slot.LastSentVolume = level;
-                slot.LastSentUtc = now;
-                sendNow = true;
-            }
-            else
-            {
-                if (slot.PendingVolume is null && slot.LastSentVolume == level)
-                {
-                    return;
-                }
-
-                slot.PendingVolume = level;
-                if (slot.PendingCts is null)
-                {
-                    delayedCts = new CancellationTokenSource();
-                    slot.PendingCts = delayedCts;
-                    targetSlot = slot;
-                    delay = interval - (now - slot.LastSentUtc);
-                    if (delay < TimeSpan.FromMilliseconds(1))
-                    {
-                        delay = TimeSpan.FromMilliseconds(1);
-                    }
-                }
-            }
-        }
-
-        if (sendNow)
-        {
-            _ = isGroup ? SendGroupVolumeSafeAsync(playerId, level) : SendVolumeSafeAsync(playerId, level);
-        }
-        else if (delayedCts is not null && targetSlot is not null)
-        {
-            _ = FlushPendingVolumeAfterDelayAsync(playerId, isGroup, targetSlot, delay, delayedCts);
-        }
-    }
-
-    private async Task FlushPendingVolumeAfterDelayAsync(
-        string playerId,
-        bool isGroup,
-        VolumeThrottleSlot slot,
-        TimeSpan delay,
-        CancellationTokenSource cts)
-    {
-        try
-        {
-            await Task.Delay(delay, cts.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        int pending;
-        lock (_volumeThrottleLock)
-        {
-            if (!ReferenceEquals(slot.PendingCts, cts))
-            {
-                return;
-            }
-
-            slot.PendingCts = null;
-            cts.Dispose();
-
-            if (_isDisposed || slot.PendingVolume is not { } value || value == slot.LastSentVolume)
-            {
-                slot.PendingVolume = null;
-                return;
-            }
-
-            pending = value;
-            slot.PendingVolume = null;
-            slot.LastSentVolume = pending;
-            slot.LastSentUtc = DateTimeOffset.UtcNow;
-        }
-
-        await (isGroup ? SendGroupVolumeSafeAsync(playerId, pending) : SendVolumeSafeAsync(playerId, pending)).ConfigureAwait(false);
-    }
-
-    private void CancelAllVolumeThrottles()
-    {
-        lock (_volumeThrottleLock)
-        {
-            foreach (var slot in _volumeSlots.Values)
-            {
-                if (slot.PendingCts is not null)
-                {
-                    slot.PendingCts.Cancel();
-                    slot.PendingCts.Dispose();
-                    slot.PendingCts = null;
-                }
-
-                slot.PendingVolume = null;
-            }
-
-            _volumeSlots.Clear();
-        }
-    }
-
-    private void DetachAllPlayerHandlers()
-    {
-        foreach (var player in Players)
-        {
-            player.VolumeChangedByUser -= OnMemberVolumeChangedByUser;
-        }
-    }
-
-    private void SetStatusErrorOnUi(string message)
-    {
-        if (Application.Current is null || Dispatcher.UIThread.CheckAccess())
-        {
-            StatusError = message;
-        }
-        else
-        {
-            Dispatcher.UIThread.Post(() => StatusError = message);
-        }
-    }
+    private void SetStatusErrorOnUi(string message) => UiThread.PostOrInvoke(() => StatusError = message);
 
     public void ResetForSignOut()
     {
         Interlocked.Increment(ref _playerSelectionVersion);
         _progressTimer?.Stop();
-        CancelSleepTimer();
+        ClearLocalSleepTimerState();
         CancelAllVolumeThrottles();
         DetachAllPlayerHandlers();
         _playersById.Clear();
@@ -2121,30 +1441,6 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         ElapsedSeconds = 0;
         StatusError = null;
         ClearWaveform();
-    }
-
-    private async Task SendVolumeSafeAsync(string playerId, int volume)
-    {
-        try
-        {
-            await _service.SetVolumeAsync(playerId, volume);
-        }
-        catch (Exception ex)
-        {
-            SetStatusErrorOnUi(ex.Message);
-        }
-    }
-
-    private async Task SendGroupVolumeSafeAsync(string playerId, int volume)
-    {
-        try
-        {
-            await _service.SetGroupVolumeAsync(playerId, volume);
-        }
-        catch (Exception ex)
-        {
-            SetStatusErrorOnUi(ex.Message);
-        }
     }
 
     public void Dispose()

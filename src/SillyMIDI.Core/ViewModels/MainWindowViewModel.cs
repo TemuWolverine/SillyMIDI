@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SillyMIDI.Configuration;
+using SillyMIDI.Extensions;
 using SillyMIDI.Platform;
 using SillyMIDI.Playback;
 using SillyMIDI.Services;
@@ -280,14 +281,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             await _sendspin.ConnectAsync(serverUrl, (token, ct) => _service.PairSendspinPlayerAsync(token, ct));
             if (_sendspin.IsConnected && PlaybackBar.SelectedPlayer is null)
             {
-                if (Application.Current is not null && !Dispatcher.UIThread.CheckAccess())
-                {
-                    await Dispatcher.UIThread.InvokeAsync(() => PlaybackBar.LoadPlayersAsync(_sendspin.ClientId));
-                }
-                else
-                {
-                    await PlaybackBar.LoadPlayersAsync(_sendspin.ClientId);
-                }
+                await UiThread.InvokeAsync(() => PlaybackBar.LoadPlayersAsync(_sendspin.ClientId));
             }
         }
         catch (Exception ex)
@@ -375,24 +369,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         PlaybackBar.VolumeLevel = Math.Clamp(PlaybackBar.VolumeLevel + delta, 0, 100);
-    }
-
-    [RelayCommand]
-    private void OpenLikedTracks()
-    {
-        if (!IsAuthenticated)
-        {
-            return;
-        }
-
-        var tracksVm = _tracksViewModel ??= _libraryPageFactory.CreateTracks();
-        IsSettingsSelected = false;
-        tracksVm.FavoritesOnly = true;
-        _navigation.NavigateTo(tracksVm, initialize: true);
-        if (tracksVm.Tracks.Count > 0 || !tracksVm.IsLoading)
-        {
-            _ = tracksVm.ReloadCommand.ExecuteAsync(null);
-        }
     }
 
     [RelayCommand]
@@ -614,18 +590,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         UpdateShowArtworkGradient();
     }
 
-    private void UpdateShowArtworkGradient()
-    {
-        var shouldShow = ArtworkColors.HasColors && _configService.Current.DynamicColorEnabled;
-        if (Application.Current is not null && !Dispatcher.UIThread.CheckAccess())
-        {
-            Dispatcher.UIThread.Post(() =>
-                ShowArtworkGradient = ArtworkColors.HasColors && _configService.Current.DynamicColorEnabled);
-            return;
-        }
-
-        ShowArtworkGradient = shouldShow;
-    }
+    private void UpdateShowArtworkGradient() =>
+        UiThread.PostOrInvoke(() =>
+            ShowArtworkGradient = ArtworkColors.HasColors && _configService.Current.DynamicColorEnabled);
 
     private void OnPlaybackBarPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -656,17 +623,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         return string.IsNullOrEmpty(artist) ? track : $"{track} - {artist}";
     }
 
-    private void UpdateWindowTitle()
-    {
-        var title = ComputeWindowTitle();
-        if (Application.Current is not null && !Dispatcher.UIThread.CheckAccess())
-        {
-            Dispatcher.UIThread.Post(() => WindowTitle = ComputeWindowTitle());
-            return;
-        }
-
-        WindowTitle = title;
-    }
+    private void UpdateWindowTitle() =>
+        UiThread.PostOrInvoke(() => WindowTitle = ComputeWindowTitle());
 
     public void Dispose()
     {

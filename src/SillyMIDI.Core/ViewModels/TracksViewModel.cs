@@ -9,8 +9,16 @@ public sealed partial class TracksViewModel : LibraryPageViewModelBase
 {
     private readonly IReadOnlyList<TrackRowViewModel>? _scopedTracks;
 
+    public TrackSelectionState Selection { get; }
+
+    public override bool ShowFilters => _scopedTracks is null;
+
+    public BulkObservableCollection<TrackRowViewModel> Tracks { get; } = [];
+
+    protected override MediaType FilterMediaType => MediaType.Track;
+
     public TracksViewModel(IMusicAssistantService service, INavigationService nav)
-        : base(service, nav, "Tracks")
+                        : base(service, nav, "Tracks")
     {
         Selection = new TrackSelectionState(nav);
     }
@@ -33,18 +41,56 @@ public sealed partial class TracksViewModel : LibraryPageViewModelBase
         INavigationService nav)
         => new(artist, tracks, service, nav);
 
-    public override bool ShowFilters => _scopedTracks is null;
+    protected override async Task LoadMoreCoreAsync()
+    {
+        if (_scopedTracks is not null || IsLoading || IsLoadingMore || !CanLoadMore) return;
+        var version = CurrentLoadVersion();
+        var offset = Tracks.Count;
+        var query = CaptureQuerySnapshot();
+        var serverUrl = Service.CurrentServerUrl;
+        IsLoadingMore = true;
+        try
+        {
+            var (rows, count) = await Task.Run(async () =>
+            {
+                var items = await Service.GetTracksAsync(
+                    limit: PageSize,
+                    offset: offset,
+                    favoriteOnly: query.FavoriteOnly,
+                    order: query.OrderBy,
+                    genreIds: query.GenreIds,
+                    providers: query.Providers).ConfigureAwait(false);
+                var list = items.Select((t, i) => new TrackRowViewModel(t, serverUrl, offset + i + 1)).ToList();
+                return (list, items.Count);
+            });
 
-    public BulkObservableCollection<TrackRowViewModel> Tracks { get; } = [];
-    public TrackSelectionState Selection { get; }
+            if (!IsCurrentLoadVersion(version)) return;
 
-    protected override MediaType FilterMediaType => MediaType.Track;
+            Tracks.AddRange(rows);
+            CanLoadMore = count >= PageSize;
+        }
+        catch (Exception ex)
+        {
+            if (IsCurrentLoadVersion(version))
+            {
+                ErrorMessage = $"Failed to load more tracks: {ex.Message}";
+            }
+        }
+        finally
+        {
+            if (IsCurrentLoadVersion(version))
+            {
+                IsLoadingMore = false;
+            }
+        }
+    }
 
     protected override async Task ReloadCoreAsync()
     {
         if (_scopedTracks is not null)
         {
             Tracks.ReplaceAll(_scopedTracks);
+            TotalCount = _scopedTracks.Count;
             CanLoadMore = false;
             IsEmpty = Tracks.Count == 0;
             IsLoading = false;
@@ -97,48 +143,10 @@ public sealed partial class TracksViewModel : LibraryPageViewModelBase
         }
     }
 
-    protected override async Task LoadMoreCoreAsync()
+    [RelayCommand]
+    private async Task AddToQueueAsync(TrackRowViewModel? row)
     {
-        if (_scopedTracks is not null || IsLoading || IsLoadingMore || !CanLoadMore) return;
-        var version = CurrentLoadVersion();
-        var offset = Tracks.Count;
-        var query = CaptureQuerySnapshot();
-        var serverUrl = Service.CurrentServerUrl;
-        IsLoadingMore = true;
-        try
-        {
-            var (rows, count) = await Task.Run(async () =>
-            {
-                var items = await Service.GetTracksAsync(
-                    limit: PageSize,
-                    offset: offset,
-                    favoriteOnly: query.FavoriteOnly,
-                    order: query.OrderBy,
-                    genreIds: query.GenreIds,
-                    providers: query.Providers).ConfigureAwait(false);
-                var list = items.Select((t, i) => new TrackRowViewModel(t, serverUrl, offset + i + 1)).ToList();
-                return (list, items.Count);
-            });
-
-            if (!IsCurrentLoadVersion(version)) return;
-
-            Tracks.AddRange(rows);
-            CanLoadMore = count >= PageSize;
-        }
-        catch (Exception ex)
-        {
-            if (IsCurrentLoadVersion(version))
-            {
-                ErrorMessage = $"Failed to load more tracks: {ex.Message}";
-            }
-        }
-        finally
-        {
-            if (IsCurrentLoadVersion(version))
-            {
-                IsLoadingMore = false;
-            }
-        }
+        if (row is not null) await Navigation.PlayItemAsync(row.Item, PlayMode.Add);
     }
 
     [RelayCommand]
@@ -151,12 +159,6 @@ public sealed partial class TracksViewModel : LibraryPageViewModelBase
     private async Task QueueNextAsync(TrackRowViewModel? row)
     {
         if (row is not null) await Navigation.PlayItemAsync(row.Item, PlayMode.Next);
-    }
-
-    [RelayCommand]
-    private async Task AddToQueueAsync(TrackRowViewModel? row)
-    {
-        if (row is not null) await Navigation.PlayItemAsync(row.Item, PlayMode.Add);
     }
 
     [RelayCommand]
