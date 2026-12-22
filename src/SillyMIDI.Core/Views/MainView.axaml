@@ -369,7 +369,7 @@
                   <Button Grid.Column="4"
                           Classes="TransportIcon"
                           Width="32" Height="32"
-                          Click="OnCloseQueueDrawerClick"
+                          Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).CloseQueueDrawerCommand}"
                           ToolTip.Tip="Close queue"
                           AutomationProperties.Name="Close queue drawer">
                     <PathIcon Data="{DynamicResource IconClose}" Width="16" Height="16" />

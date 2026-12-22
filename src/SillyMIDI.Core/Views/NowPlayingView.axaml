@@ -142,10 +142,18 @@
                 <Flyout Placement="Bottom">
                   <StackPanel Width="200" Spacing="6" Margin="4">
                     <TextBlock Classes="TitleSmall" Text="Sleep timer" />
-                    <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="15 minutes" Click="OnSleepTimerClick" Tag="15" />
-                    <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="30 minutes" Click="OnSleepTimerClick" Tag="30" />
-                    <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="45 minutes" Click="OnSleepTimerClick" Tag="45" />
-                    <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="60 minutes" Click="OnSleepTimerClick" Tag="60" />
+                    <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="15 minutes" Command="{Binding PlaybackBar.SetSleepTimerMinutesCommand}">
+                      <Button.CommandParameter><x:Int32>15</x:Int32></Button.CommandParameter>
+                    </Button>
+                    <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="30 minutes" Command="{Binding PlaybackBar.SetSleepTimerMinutesCommand}">
+                      <Button.CommandParameter><x:Int32>30</x:Int32></Button.CommandParameter>
+                    </Button>
+                    <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="45 minutes" Command="{Binding PlaybackBar.SetSleepTimerMinutesCommand}">
+                      <Button.CommandParameter><x:Int32>45</x:Int32></Button.CommandParameter>
+                    </Button>
+                    <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="60 minutes" Command="{Binding PlaybackBar.SetSleepTimerMinutesCommand}">
+                      <Button.CommandParameter><x:Int32>60</x:Int32></Button.CommandParameter>
+                    </Button>
                     <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="End of track" Command="{Binding PlaybackBar.SetSleepTimerEndOfTrackCommand}" />
                     <Button Classes="FilledTonal" HorizontalAlignment="Stretch" Content="Cancel timer" IsVisible="{Binding PlaybackBar.IsSleepTimerActive}" Command="{Binding PlaybackBar.CancelSleepTimerCommand}" />
                   </StackPanel>
@@ -167,11 +175,21 @@
                     <StackPanel Spacing="6" IsVisible="{Binding PlaybackBar.CanAdjustPlaybackSpeed}">
                       <TextBlock Classes="TitleSmall" Text="Playback speed" />
                       <WrapPanel>
-                        <Button Classes="Text" Content="0.75×" Tag="0.75" Click="OnSpeedPresetClick" Padding="8,4" />
-                        <Button Classes="Text" Content="1.0×" Tag="1.0" Click="OnSpeedPresetClick" Padding="8,4" />
-                        <Button Classes="Text" Content="1.25×" Tag="1.25" Click="OnSpeedPresetClick" Padding="8,4" />
-                        <Button Classes="Text" Content="1.5×" Tag="1.5" Click="OnSpeedPresetClick" Padding="8,4" />
-                        <Button Classes="Text" Content="2.0×" Tag="2.0" Click="OnSpeedPresetClick" Padding="8,4" />
+                        <Button Classes="Text" Content="0.75×" Padding="8,4" Command="{Binding PlaybackBar.SetPlaybackSpeedCommand}">
+                          <Button.CommandParameter><x:Double>0.75</x:Double></Button.CommandParameter>
+                        </Button>
+                        <Button Classes="Text" Content="1.0×" Padding="8,4" Command="{Binding PlaybackBar.SetPlaybackSpeedCommand}">
+                          <Button.CommandParameter><x:Double>1.0</x:Double></Button.CommandParameter>
+                        </Button>
+                        <Button Classes="Text" Content="1.25×" Padding="8,4" Command="{Binding PlaybackBar.SetPlaybackSpeedCommand}">
+                          <Button.CommandParameter><x:Double>1.25</x:Double></Button.CommandParameter>
+                        </Button>
+                        <Button Classes="Text" Content="1.5×" Padding="8,4" Command="{Binding PlaybackBar.SetPlaybackSpeedCommand}">
+                          <Button.CommandParameter><x:Double>1.5</x:Double></Button.CommandParameter>
+                        </Button>
+                        <Button Classes="Text" Content="2.0×" Padding="8,4" Command="{Binding PlaybackBar.SetPlaybackSpeedCommand}">
+                          <Button.CommandParameter><x:Double>2.0</x:Double></Button.CommandParameter>
+                        </Button>
                       </WrapPanel>
                       <Separator />
                     </StackPanel>
@@ -452,7 +470,8 @@
                           HorizontalAlignment="Stretch"
                           HorizontalContentAlignment="Stretch"
                           IsEnabled="{Binding IsSynced}"
-                          Click="OnLyricLineClick">
+                          Command="{Binding $parent[UserControl].((vm:NowPlayingViewModel)DataContext).SeekToLyricCommand}"
+                          CommandParameter="{Binding}">
                     <Border Classes="LyricLineRow"
                             Classes.Active="{Binding IsActive}"
                             Classes.Past="{Binding IsPast}">

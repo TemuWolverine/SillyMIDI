@@ -78,35 +78,6 @@ public partial class NowPlayingView : UserControl
         }
     }
 
-    private void OnLyricLineClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is NowPlayingViewModel vm &&
-            sender is Button { DataContext: LyricLineViewModel line })
-        {
-            _ = vm.SeekToLyricCommand.ExecuteAsync(line);
-        }
-    }
-
-    private void OnSleepTimerClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is NowPlayingViewModel vm &&
-            sender is Button { Tag: string raw } &&
-            int.TryParse(raw, out var minutes))
-        {
-            vm.PlaybackBar.SetSleepTimerMinutesCommand.Execute(minutes);
-        }
-    }
-
-    private void OnSpeedPresetClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is NowPlayingViewModel vm &&
-            sender is Button { Tag: string raw } &&
-            double.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var speed))
-        {
-            _ = vm.PlaybackBar.SetPlaybackSpeedCommand.ExecuteAsync(speed);
-        }
-    }
-
     private void OnCopyLyricsClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is NowPlayingViewModel vm && vm.HasLyrics)

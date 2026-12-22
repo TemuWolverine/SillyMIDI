@@ -33,14 +33,6 @@ public partial class MainView : UserControl
         }
     }
 
-    private void OnCloseQueueDrawerClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is MainWindowViewModel vm)
-        {
-            vm.CloseQueueDrawerCommand.Execute(null);
-        }
-    }
-
     private void OnDrawerSaveQueueClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel vm && sender is Control anchor)

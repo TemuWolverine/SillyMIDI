@@ -576,7 +576,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         await LoadPlayersAsync(SelectedPlayer?.PlayerId);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task TogglePlayerPowerAsync(PlayerItemViewModel? player)
     {
         if (player is null)
@@ -594,7 +594,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task TogglePlayerMuteAsync(PlayerItemViewModel? player)
     {
         if (player is null)
@@ -612,7 +612,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task TogglePlayerGroupMembershipAsync(PlayerItemViewModel? player)
     {
         var activeLeader = ResolveActiveGroupLeader();

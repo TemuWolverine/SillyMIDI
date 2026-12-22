@@ -284,7 +284,8 @@
                                 <CheckBox IsVisible="{Binding ShowGroupCheckbox}"
                                           IsChecked="{Binding IsInCurrentGroup, Mode=OneWay}"
                                           IsEnabled="{Binding CanToggleGroupMembership}"
-                                          Click="OnPlayerGroupCheckClick"
+                                          Command="{Binding $parent[UserControl].((vm:PlaybackBarViewModel)DataContext).TogglePlayerGroupMembershipCommand}"
+                                          CommandParameter="{Binding}"
                                           ToolTip.Tip="{Binding GroupCheckboxTooltip}"
                                           AutomationProperties.Name="{Binding GroupCheckboxAutomationName}"
                                           VerticalAlignment="Center" />
@@ -314,7 +315,8 @@
                               <Button Grid.Column="2"
                                       Classes="TransportIcon"
                                       Classes.Active="{Binding IsPowered}"
-                                      Click="OnPlayerPowerClick"
+                                      Command="{Binding $parent[UserControl].((vm:PlaybackBarViewModel)DataContext).TogglePlayerPowerCommand}"
+                                      CommandParameter="{Binding}"
                                       ToolTip.Tip="Toggle power"
                                       AutomationProperties.Name="Toggle player power">
                                 <PathIcon Data="{DynamicResource IconPower}" Width="18" Height="18" />
@@ -331,7 +333,8 @@
                                       Classes.Active="{Binding IsMuted}"
                                       Width="30"
                                       Height="30"
-                                      Click="OnPlayerMuteClick"
+                                      Command="{Binding $parent[UserControl].((vm:PlaybackBarViewModel)DataContext).TogglePlayerMuteCommand}"
+                                      CommandParameter="{Binding}"
                                       ToolTip.Tip="Mute / Unmute speaker"
                                       AutomationProperties.Name="{Binding MuteButtonAutomationName}">
                                 <Panel>

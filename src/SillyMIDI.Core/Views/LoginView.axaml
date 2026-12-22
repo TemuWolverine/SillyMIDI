@@ -86,7 +86,8 @@
                           Padding="12,8"
                           HorizontalAlignment="Stretch"
                           HorizontalContentAlignment="Stretch"
-                          Click="OnDiscoveredServerClick">
+                          Command="{Binding $parent[UserControl].((vm:LoginViewModel)DataContext).SelectServerCommand}"
+                          CommandParameter="{Binding}">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                       <TextBlock Grid.Column="0"
                                  Classes="BodySmall"

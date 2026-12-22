@@ -43,20 +43,4 @@ public partial class SearchView : UserControl
             SearchInputBox?.SelectAll();
         }, DispatcherPriority.Input);
     }
-
-    private void OnRecentSearchClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is SearchViewModel vm && sender is Button { DataContext: string term })
-        {
-            vm.RunRecentSearchCommand.Execute(term);
-        }
-    }
-
-    private void OnRemoveRecentSearchClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is SearchViewModel vm && sender is Button { DataContext: string term })
-        {
-            vm.RemoveRecentSearchCommand.Execute(term);
-        }
-    }
 }

@@ -7,7 +7,7 @@ namespace SillyMIDI.ViewModels;
 
 public sealed partial class NowPlayingViewModel
 {
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task SeekToLyricAsync(LyricLineViewModel? line)
     {
         var queueId = _playbackBar.ActiveQueueId;

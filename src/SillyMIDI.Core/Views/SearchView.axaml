@@ -51,10 +51,10 @@
                         Margin="0,0,8,8"
                         Background="{DynamicResource SurfaceContainerHigh}">
                   <StackPanel Orientation="Horizontal" Spacing="4">
-                    <Button Classes="Text" Padding="2,0" MinHeight="0" Click="OnRecentSearchClick">
+                    <Button Classes="Text" Padding="2,0" MinHeight="0" Command="{Binding $parent[UserControl].((vm:SearchViewModel)DataContext).RunRecentSearchCommand}" CommandParameter="{Binding}">
                       <TextBlock Classes="LabelMedium" Text="{Binding}" VerticalAlignment="Center" />
                     </Button>
-                    <Button Classes="TransportIcon" Width="22" Height="22" Click="OnRemoveRecentSearchClick" ToolTip.Tip="Remove" AutomationProperties.Name="Remove recent search">
+                    <Button Classes="TransportIcon" Width="22" Height="22" Command="{Binding $parent[UserControl].((vm:SearchViewModel)DataContext).RemoveRecentSearchCommand}" CommandParameter="{Binding}" ToolTip.Tip="Remove" AutomationProperties.Name="Remove recent search">
                       <PathIcon Data="{DynamicResource IconClose}" Width="12" Height="12" />
                     </Button>
                   </StackPanel>
