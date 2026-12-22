@@ -1,13 +1,16 @@
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using SillyMIDI.MusicAssistant.Models;
 using SillyMIDI.MusicAssistant.Models.Enums;
 using SillyMIDI.Services;
 using SillyMIDI.ViewModels;
+using SillyMIDI.Views;
 
 namespace SillyMIDI.Behaviors;
 
@@ -248,8 +251,28 @@ public static class MediaContextMenuBehavior
         return mi;
     }
 
-    private static MainWindowViewModel? ResolveShell(Visual visual)
-        => TopLevel.GetTopLevel(visual)?.DataContext as MainWindowViewModel;
+    internal static MainWindowViewModel? ResolveShell(Visual? visual)
+    {
+        if (visual is not null)
+        {
+            if (TopLevel.GetTopLevel(visual)?.DataContext is MainWindowViewModel topVm)
+            {
+                return topVm;
+            }
+
+            if (visual.FindAncestorOfType<MainView>(includeSelf: true)?.DataContext is MainWindowViewModel mainViewVm)
+            {
+                return mainViewVm;
+            }
+        }
+
+        if (Application.Current?.ApplicationLifetime is ISingleViewApplicationLifetime { MainView.DataContext: MainWindowViewModel singleViewVm })
+        {
+            return singleViewVm;
+        }
+
+        return null;
+    }
 
     private static async Task ToggleLibraryMembershipAsync(MediaItemBase item, bool isInLibrary, IMusicAssistantService service, MainWindowViewModel shell)
     {
@@ -270,7 +293,7 @@ public static class MediaContextMenuBehavior
         }
     }
 
-    private const double LongPressSlop = 12.0;
+    private const double LongPressSlop = 18.0;
     private static readonly TimeSpan LongPressDuration = TimeSpan.FromMilliseconds(500);
     private static readonly ConditionalWeakTable<Control, LongPressState> LongPressStates = new();
 
@@ -311,10 +334,12 @@ public static class MediaContextMenuBehavior
     {
         var state = new LongPressState(control, openMenu);
         LongPressStates.AddOrUpdate(control, state);
+        control.SetValue(InputElement.IsHoldingEnabledProperty, true);
+        control.AddHandler(InputElement.HoldingEvent, OnLongPressHolding, RoutingStrategies.Bubble, handledEventsToo: true);
         control.AddHandler(InputElement.PointerPressedEvent, OnLongPressPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         control.AddHandler(InputElement.PointerMovedEvent, OnLongPressPointerMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
         control.AddHandler(InputElement.PointerReleasedEvent, OnLongPressPointerReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
-        control.AddHandler(InputElement.PointerCaptureLostEvent, OnLongPressPointerCaptureLost, RoutingStrategies.Tunnel, handledEventsToo: true);
+        control.AddHandler(InputElement.PointerCaptureLostEvent, OnLongPressPointerCaptureLost, RoutingStrategies.Direct, handledEventsToo: true);
         control.DetachedFromVisualTree += OnControlDetachedFromVisualTree;
     }
 
@@ -326,11 +351,40 @@ public static class MediaContextMenuBehavior
             LongPressStates.Remove(control);
         }
 
+        control.ClearValue(InputElement.IsHoldingEnabledProperty);
+        control.RemoveHandler(InputElement.HoldingEvent, OnLongPressHolding);
         control.RemoveHandler(InputElement.PointerPressedEvent, OnLongPressPointerPressed);
         control.RemoveHandler(InputElement.PointerMovedEvent, OnLongPressPointerMoved);
         control.RemoveHandler(InputElement.PointerReleasedEvent, OnLongPressPointerReleased);
         control.RemoveHandler(InputElement.PointerCaptureLostEvent, OnLongPressPointerCaptureLost);
         control.DetachedFromVisualTree -= OnControlDetachedFromVisualTree;
+    }
+
+    private static void OnLongPressHolding(object? sender, HoldingRoutedEventArgs e)
+    {
+        if (sender is not Control control || !LongPressStates.TryGetValue(control, out var state))
+        {
+            return;
+        }
+
+        if (e.PointerType is not (PointerType.Touch or PointerType.Pen))
+        {
+            return;
+        }
+
+        switch (e.HoldingState)
+        {
+            case HoldingState.Started:
+            case HoldingState.Completed:
+                if (state.TriggerFromHolding())
+                {
+                    e.Handled = true;
+                }
+                break;
+            case HoldingState.Canceled:
+                state.Cancel();
+                break;
+        }
     }
 
     private static void OnControlDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
@@ -353,7 +407,7 @@ public static class MediaContextMenuBehavior
             return;
         }
 
-        state.Start(e.Pointer.Id, e.GetPosition(control));
+        state.Start(e.Pointer, e.GetPosition(control));
     }
 
     private static void OnLongPressPointerMoved(object? sender, PointerEventArgs e)
@@ -386,7 +440,7 @@ public static class MediaContextMenuBehavior
             return;
         }
 
-        if (e.Pointer.Id == state.ActivePointerId)
+        if (e.Pointer.Id == state.ActivePointerId && !state.IsTriggered)
         {
             state.Cancel();
         }
@@ -397,6 +451,7 @@ public static class MediaContextMenuBehavior
         private readonly WeakReference<Control> _controlRef;
         private readonly Action<Control> _openMenu;
         private DispatcherTimer? _timer;
+        private IPointer? _activePointer;
         private Point _pressPoint;
         private bool _triggered;
 
@@ -407,11 +462,13 @@ public static class MediaContextMenuBehavior
         }
 
         public int ActivePointerId { get; private set; } = -1;
+        public bool IsTriggered => _triggered;
 
-        public void Start(int pointerId, Point point)
+        public void Start(IPointer pointer, Point point)
         {
             Cancel();
-            ActivePointerId = pointerId;
+            _activePointer = pointer;
+            ActivePointerId = pointer.Id;
             _pressPoint = point;
             _triggered = false;
 
@@ -435,6 +492,18 @@ public static class MediaContextMenuBehavior
             }
         }
 
+        public bool TriggerFromHolding()
+        {
+            StopTimer();
+            if (_triggered)
+            {
+                return false;
+            }
+
+            FireMenu();
+            return true;
+        }
+
         public bool CompleteRelease(int pointerId)
         {
             if (pointerId != ActivePointerId)
@@ -449,18 +518,13 @@ public static class MediaContextMenuBehavior
 
         public void Cancel()
         {
-            if (_timer is not null)
-            {
-                _timer.Stop();
-                _timer.Tick -= OnTimerTick;
-                _timer = null;
-            }
-
+            StopTimer();
+            _activePointer = null;
             ActivePointerId = -1;
             _triggered = false;
         }
 
-        private void OnTimerTick(object? sender, EventArgs e)
+        private void StopTimer()
         {
             if (_timer is not null)
             {
@@ -468,8 +532,22 @@ public static class MediaContextMenuBehavior
                 _timer.Tick -= OnTimerTick;
                 _timer = null;
             }
+        }
 
+        private void OnTimerTick(object? sender, EventArgs e)
+        {
+            StopTimer();
+            if (!_triggered)
+            {
+                FireMenu();
+            }
+        }
+
+        private void FireMenu()
+        {
             _triggered = true;
+            _activePointer?.Capture(null);
+
             if (_controlRef.TryGetTarget(out var control) && control.IsVisible)
             {
                 _openMenu(control);
@@ -487,7 +565,7 @@ public static class MediaContextMenuBehavior
 
     private static void OpenMenuForControl(Control control, ContextMenu menu)
     {
-        menu.Placement = PlacementMode.Bottom;
+        menu.Placement = PlacementMode.BottomEdgeAlignedLeft;
         control.ContextMenu = menu;
         menu.Open(control);
     }

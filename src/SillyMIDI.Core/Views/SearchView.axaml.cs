@@ -20,7 +20,7 @@ public partial class SearchView : UserControl
 
     private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        if (TopLevel.GetTopLevel(this)?.DataContext is MainWindowViewModel shell)
+        if (SillyMIDI.Behaviors.MediaContextMenuBehavior.ResolveShell(this) is { } shell)
         {
             _shellVm?.SearchFocusRequested -= OnSearchFocusRequested;
 

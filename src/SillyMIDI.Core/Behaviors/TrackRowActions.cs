@@ -11,7 +11,7 @@ public static class TrackRowActions
     public static void OpenArtist(Control sender)
     {
         if (sender.DataContext is TrackRowViewModel { CanOpenArtist: true, PrimaryArtist: { } artist } &&
-            TopLevel.GetTopLevel(sender)?.DataContext is MainWindowViewModel shell)
+            MediaContextMenuBehavior.ResolveShell(sender) is { } shell)
         {
             shell.Navigation.OpenArtist(artist);
         }
@@ -20,7 +20,7 @@ public static class TrackRowActions
     public static void OpenAlbum(Control sender)
     {
         if (sender.DataContext is TrackRowViewModel { CanOpenAlbum: true, AlbumItem: { } album } &&
-            TopLevel.GetTopLevel(sender)?.DataContext is MainWindowViewModel shell)
+            MediaContextMenuBehavior.ResolveShell(sender) is { } shell)
         {
             shell.Navigation.OpenAlbum(album);
         }

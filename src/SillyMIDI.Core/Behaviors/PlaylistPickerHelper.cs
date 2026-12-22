@@ -30,7 +30,7 @@ public static class PlaylistPickerHelper
             return;
         }
 
-        if (TopLevel.GetTopLevel(anchor)?.DataContext is not MainWindowViewModel mainVm)
+        if (MediaContextMenuBehavior.ResolveShell(anchor) is not { } mainVm)
         {
             return;
         }
