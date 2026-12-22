@@ -138,7 +138,7 @@
                   Spacing="12"
                   HorizontalAlignment="Center"
                   VerticalAlignment="Center">
-        <theme:CircularProgressIndicator IsIndeterminate="True" Width="36" Height="36" />
+        <theme:MaterialCircularProgressIndicator IsIndeterminate="True" Width="36" Height="36" />
         <TextBlock Classes="BodyMedium"
                    Text="Loading your music..."
                    Foreground="{DynamicResource OnSurfaceVariant}" />

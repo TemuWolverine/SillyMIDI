@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:SillyMIDI.ViewModels"
+             xmlns:discovery="using:SillyMIDI.Services.Discovery"
              xmlns:theme="using:CCSWE.Avalonia.Material"
              x:Class="SillyMIDI.Views.LoginView"
              x:DataType="vm:LoginViewModel">
@@ -44,11 +45,65 @@
         <!-- Form Fields with persistent labels -->
         <StackPanel Spacing="14">
           <StackPanel Spacing="6">
-            <TextBlock Classes="LabelLarge" Text="Server address" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <TextBlock Grid.Column="0" Classes="LabelLarge" Text="Server address" VerticalAlignment="Center" />
+              <Button Grid.Column="1"
+                      Classes="Text"
+                      Padding="6,2"
+                      MinHeight="0"
+                      Command="{Binding ScanForServersCommand}"
+                      IsVisible="{Binding HasDiscovery}"
+                      IsEnabled="{Binding !IsScanning}"
+                      ToolTip.Tip="Scan local network for Music Assistant servers"
+                      AutomationProperties.Name="Scan for servers">
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <theme:MaterialCircularProgressIndicator Width="12"
+                                                   Height="12"
+                                                   IsIndeterminate="True"
+                                                   IsVisible="{Binding IsScanning}" />
+                  <TextBlock Classes="LabelMedium" Text="Scan network" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </Grid>
             <TextBox Classes="Outlined"
                      Text="{Binding ServerUrl}"
                      PlaceholderText="10.0.1.20:8095"
                      IsEnabled="{Binding !IsBusy}" />
+            <TextBlock Classes="BodySmall"
+                       Text="{Binding DiscoveryStatus}"
+                       IsVisible="{Binding HasDiscoveryStatus}"
+                       Foreground="{DynamicResource OnSurfaceVariant}" />
+            <ItemsControl ItemsSource="{Binding DiscoveredServers}"
+                          IsVisible="{Binding HasDiscoveredServers}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="6" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="discovery:DiscoveredServer">
+                  <Button Classes="FilterTrigger"
+                          Padding="12,8"
+                          HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Stretch"
+                          Click="OnDiscoveredServerClick">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                      <TextBlock Grid.Column="0"
+                                 Classes="BodySmall"
+                                 Text="{Binding FullDisplayName}"
+                                 Foreground="{DynamicResource OnSurface}"
+                                 TextTrimming="CharacterEllipsis"
+                                 VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1"
+                                 Classes="LabelSmall"
+                                 Text="{Binding ConnectionUrl}"
+                                 Foreground="{DynamicResource OnSurfaceVariant}"
+                                 VerticalAlignment="Center" />
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </StackPanel>
 
           <StackPanel Spacing="6">
@@ -78,7 +133,7 @@
                 HorizontalContentAlignment="Center"
                 Height="48">
           <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-            <theme:CircularProgressIndicator Width="18"
+            <theme:MaterialCircularProgressIndicator Width="18"
                                              Height="18"
                                              IsIndeterminate="True"
                                              IsVisible="{Binding IsBusy}" />

@@ -61,7 +61,7 @@
                   Spacing="10"
                   HorizontalAlignment="Center"
                   VerticalAlignment="Center">
-        <theme:CircularProgressIndicator IsIndeterminate="True" Width="36" Height="36" />
+        <theme:MaterialCircularProgressIndicator IsIndeterminate="True" Width="36" Height="36" />
         <TextBlock Classes="BodyMedium" Text="Loading artists..." Foreground="{DynamicResource OnSurfaceVariant}" />
       </StackPanel>
 
@@ -87,7 +87,7 @@
                 HorizontalAlignment="Center"
                 IsVisible="{Binding IsLoadingMore}"
                 Margin="0,4,0,0">
-      <theme:CircularProgressIndicator IsIndeterminate="True" Width="20" Height="20" />
+      <theme:MaterialCircularProgressIndicator IsIndeterminate="True" Width="20" Height="20" />
       <TextBlock Classes="BodySmall"
                  Text="Loading more..."
                  Foreground="{DynamicResource OnSurfaceVariant}"

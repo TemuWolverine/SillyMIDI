@@ -200,16 +200,26 @@ public sealed class SendspinPlaybackTests
             Assert.True(vm.IsSendspinSupported);
             Assert.Equal("initial-psk", vm.SendspinPairingToken);
             Assert.Equal("client-123", vm.SendspinClientId);
+            Assert.True(vm.NeedsSendspinPairing);
+            Assert.False(vm.IsSendspinPaired);
+
+            vm.MarkPairingTokenCopied();
+            Assert.True(vm.PairingTokenCopied);
+            Assert.Equal("Copied", vm.CopyTokenButtonText);
 
             vm.RotateSendspinTokenCommand.Execute(null);
             Assert.Equal("rotated-psk-1", vm.SendspinPairingToken);
-            Assert.Equal("Pairing token rotated.", vm.SendspinActionMessage);
+            Assert.False(vm.PairingTokenCopied);
+            Assert.Equal("Pairing token rotated. Copy the new token into Music Assistant.", vm.SendspinActionMessage);
 
             await vm.PairSendspinCommand.ExecuteAsync(null);
             Assert.Equal(["10.0.1.20:8095"], fakeSendspin.ConnectCalls);
             Assert.Equal(["rotated-psk-1"], fakeMa.PairingTokensSubmitted);
             Assert.True(fakeSendspin.IsConnected);
+            Assert.True(vm.IsSendspinPaired);
+            Assert.False(vm.NeedsSendspinPairing);
             Assert.Contains("Connected", vm.SendspinStatusText);
+            Assert.Equal(new Uri("http://10.0.1.20:8095/#/settings/players"), vm.GetMusicAssistantPlayersSettingsUri());
         }
         finally
         {

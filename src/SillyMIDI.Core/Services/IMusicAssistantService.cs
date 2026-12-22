@@ -57,6 +57,7 @@ public interface IMusicAssistantService
     Task<IReadOnlyList<Artist>> GetArtistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null);
     Task<IReadOnlyList<Album>> GetArtistAlbumsAsync(string artistId, string provider);
     Task<IReadOnlyList<Item>> GetArtistTracksAsync(string artistId, string provider);
+    Task<IReadOnlyList<Artist>> GetSimilarArtistsAsync(string artistId, string provider);
     Task<IReadOnlyList<Album>> GetAlbumsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<AlbumType>? albumTypes = null, IReadOnlyList<string>? providers = null);
     Task<IReadOnlyList<Item>> GetAlbumTracksAsync(string albumId, string provider);
     Task<IReadOnlyList<Item>> GetTracksAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null);

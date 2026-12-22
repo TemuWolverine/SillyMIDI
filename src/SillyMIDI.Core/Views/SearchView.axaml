@@ -69,7 +69,7 @@
                   Spacing="10"
                   HorizontalAlignment="Center"
                   Margin="0,32">
-        <theme:CircularProgressIndicator IsIndeterminate="True" Width="32" Height="32" />
+        <theme:MaterialCircularProgressIndicator IsIndeterminate="True" Width="32" Height="32" />
         <TextBlock Classes="BodyMedium"
                    Text="Searching..."
                    Foreground="{DynamicResource OnSurfaceVariant}" />

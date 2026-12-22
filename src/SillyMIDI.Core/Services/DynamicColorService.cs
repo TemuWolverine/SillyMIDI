@@ -225,6 +225,15 @@ public sealed class DynamicColorService : IDynamicColorService
         var darkTertiaryContainer = FromHsl(tertiaryHue, tertiarySat * 0.8, 0.29);
         var darkOnTertiaryContainer = EnsureContrast(FromHsl(tertiaryHue, tertiarySat * 0.5, 0.92), darkTertiaryContainer, 4.5);
 
+        var darkSurfaceContainerLowest = FromHsl(h, neutralSat, 0.045);
+        var darkSurfaceContainerLow = FromHsl(h, neutralSat, 0.085);
+        var darkSurfaceContainer = FromHsl(h, neutralSat, 0.115);
+        var darkSurfaceContainerHigh = FromHsl(h, neutralSat, 0.155);
+        var darkSurfaceContainerHighest = FromHsl(h, neutralSat, 0.20);
+        var darkBackground = FromHsl(h, neutralSat, 0.055);
+        var darkOnSurface = EnsureContrast(FromHsl(h, neutralSat * 0.5, 0.92), darkSurfaceContainerHighest, 4.5);
+        var darkOnSurfaceVariant = EnsureContrast(FromHsl(h, neutralSat * 0.6, 0.78), darkSurfaceContainerHighest, 4.5);
+
         var darkColors = new Dictionary<string, Color>
         {
             ["PrimaryColor"] = darkPrimary,
@@ -245,13 +254,15 @@ public sealed class DynamicColorService : IDynamicColorService
             ["SurfaceTintColor"] = darkPrimary,
             ["AccentColor"] = darkPrimary,
             ["AccentStrongColor"] = darkSecondary,
-            ["SurfaceContainerLowestColor"] = FromHsl(h, neutralSat, 0.045),
-            ["SurfaceContainerLowColor"] = FromHsl(h, neutralSat, 0.085),
-            ["SurfaceContainerColor"] = FromHsl(h, neutralSat, 0.115),
-            ["SurfaceContainerHighColor"] = FromHsl(h, neutralSat, 0.155),
-            ["SurfaceContainerHighestColor"] = FromHsl(h, neutralSat, 0.20),
-            ["BackgroundColor"] = FromHsl(h, neutralSat, 0.055),
-            ["SurfaceColor"] = FromHsl(h, neutralSat, 0.055),
+            ["OnSurfaceColor"] = darkOnSurface,
+            ["OnSurfaceVariantColor"] = darkOnSurfaceVariant,
+            ["SurfaceContainerLowestColor"] = darkSurfaceContainerLowest,
+            ["SurfaceContainerLowColor"] = darkSurfaceContainerLow,
+            ["SurfaceContainerColor"] = darkSurfaceContainer,
+            ["SurfaceContainerHighColor"] = darkSurfaceContainerHigh,
+            ["SurfaceContainerHighestColor"] = darkSurfaceContainerHighest,
+            ["BackgroundColor"] = darkBackground,
+            ["SurfaceColor"] = darkBackground,
         };
 
         // Light scheme (M3 tonal roles)
@@ -271,6 +282,15 @@ public sealed class DynamicColorService : IDynamicColorService
         var lightOnTertiary = EnsureContrast(Colors.White, lightTertiary, 4.5);
         var lightTertiaryContainer = FromHsl(tertiaryHue, tertiarySat * 0.75, 0.89);
         var lightOnTertiaryContainer = EnsureContrast(FromHsl(tertiaryHue, tertiarySat, 0.16), lightTertiaryContainer, 4.5);
+
+        var lightSurfaceContainerLowest = Colors.White;
+        var lightSurfaceContainerLow = FromHsl(h, neutralSat, 0.965);
+        var lightSurfaceContainer = FromHsl(h, neutralSat, 0.94);
+        var lightSurfaceContainerHigh = FromHsl(h, neutralSat, 0.91);
+        var lightSurfaceContainerHighest = FromHsl(h, neutralSat, 0.875);
+        var lightBackground = FromHsl(h, neutralSat, 0.975);
+        var lightOnSurface = EnsureContrast(FromHsl(h, neutralSat * 0.6, 0.12), lightSurfaceContainerHighest, 4.5);
+        var lightOnSurfaceVariant = EnsureContrast(FromHsl(h, neutralSat * 0.7, 0.30), lightSurfaceContainerHighest, 4.5);
 
         var lightColors = new Dictionary<string, Color>
         {
@@ -292,13 +312,15 @@ public sealed class DynamicColorService : IDynamicColorService
             ["SurfaceTintColor"] = lightPrimary,
             ["AccentColor"] = lightPrimary,
             ["AccentStrongColor"] = lightSecondary,
-            ["SurfaceContainerLowestColor"] = Colors.White,
-            ["SurfaceContainerLowColor"] = FromHsl(h, neutralSat, 0.965),
-            ["SurfaceContainerColor"] = FromHsl(h, neutralSat, 0.94),
-            ["SurfaceContainerHighColor"] = FromHsl(h, neutralSat, 0.91),
-            ["SurfaceContainerHighestColor"] = FromHsl(h, neutralSat, 0.875),
-            ["BackgroundColor"] = FromHsl(h, neutralSat, 0.975),
-            ["SurfaceColor"] = FromHsl(h, neutralSat, 0.975),
+            ["OnSurfaceColor"] = lightOnSurface,
+            ["OnSurfaceVariantColor"] = lightOnSurfaceVariant,
+            ["SurfaceContainerLowestColor"] = lightSurfaceContainerLowest,
+            ["SurfaceContainerLowColor"] = lightSurfaceContainerLow,
+            ["SurfaceContainerColor"] = lightSurfaceContainer,
+            ["SurfaceContainerHighColor"] = lightSurfaceContainerHigh,
+            ["SurfaceContainerHighestColor"] = lightSurfaceContainerHighest,
+            ["BackgroundColor"] = lightBackground,
+            ["SurfaceColor"] = lightBackground,
         };
 
         return new DynamicPalette(seed, darkColors, lightColors);
@@ -315,7 +337,7 @@ public sealed class DynamicColorService : IDynamicColorService
 
     private static double RelativeLuminance(Color c) => DominantColorExtractor.GetRelativeLuminance(c);
 
-    private static Color EnsureContrast(Color preferred, Color background, double minRatio)
+    public static Color EnsureContrast(Color preferred, Color background, double minRatio)
     {
         if (ContrastRatio(preferred, background) >= minRatio)
         {
@@ -323,8 +345,20 @@ public sealed class DynamicColorService : IDynamicColorService
         }
 
         var whiteRatio = ContrastRatio(Colors.White, background);
-        var blackRatio = ContrastRatio(Color.FromRgb(16, 16, 20), background);
-        return whiteRatio >= blackRatio ? Colors.White : Color.FromRgb(16, 16, 20);
+        var darkText = Color.FromRgb(16, 16, 20);
+        var darkRatio = ContrastRatio(darkText, background);
+        if (whiteRatio >= darkRatio)
+        {
+            return Colors.White;
+        }
+
+        if (darkRatio >= minRatio)
+        {
+            return darkText;
+        }
+
+        var blackRatio = ContrastRatio(Colors.Black, background);
+        return blackRatio >= minRatio ? Colors.Black : (whiteRatio >= blackRatio ? Colors.White : Colors.Black);
     }
 
     private static ResourceDictionary BuildOverrideDictionary(DynamicPalette palette)

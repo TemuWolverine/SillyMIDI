@@ -13,7 +13,8 @@
     <StackPanel Grid.Column="1"
                 Orientation="Horizontal"
                 Spacing="10"
-                VerticalAlignment="Center">
+                VerticalAlignment="Center"
+                IsVisible="{Binding ShowFilters}">
       <!-- Sort dropdown -->
       <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
         <PathIcon Data="{DynamicResource IconSort}"
@@ -60,7 +61,7 @@
                         AutomationProperties.Name="Clear all filters" />
               </Grid>
 
-              <theme:Divider />
+              <theme:MaterialDivider />
 
               <ScrollViewer MaxHeight="440"
                             HorizontalScrollBarVisibility="Disabled"
@@ -73,7 +74,7 @@
 
                   <!-- Album type (Albums view only) -->
                   <StackPanel Spacing="6" IsVisible="{Binding SupportsAlbumTypeFilter}">
-                    <theme:Divider />
+                    <theme:MaterialDivider />
                     <TextBlock Classes="LabelLarge"
                                Text="Album type"
                                Foreground="{DynamicResource Primary}" />
@@ -90,13 +91,13 @@
 
                   <!-- Genre -->
                   <StackPanel Spacing="6">
-                    <theme:Divider />
+                    <theme:MaterialDivider />
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                       <TextBlock Classes="LabelLarge"
                                  Text="Genre"
                                  Foreground="{DynamicResource Primary}"
                                  VerticalAlignment="Center" />
-                      <theme:CircularProgressIndicator IsIndeterminate="True"
+                      <theme:MaterialCircularProgressIndicator IsIndeterminate="True"
                                                        Width="14"
                                                        Height="14"
                                                        IsVisible="{Binding IsLoadingFilterOptions}" />
@@ -171,13 +172,13 @@
 
                   <!-- Library source -->
                   <StackPanel Spacing="6">
-                    <theme:Divider />
+                    <theme:MaterialDivider />
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                       <TextBlock Classes="LabelLarge"
                                  Text="Library source"
                                  Foreground="{DynamicResource Primary}"
                                  VerticalAlignment="Center" />
-                      <theme:CircularProgressIndicator IsIndeterminate="True"
+                      <theme:MaterialCircularProgressIndicator IsIndeterminate="True"
                                                        Width="14"
                                                        Height="14"
                                                        IsVisible="{Binding IsLoadingFilterOptions}" />

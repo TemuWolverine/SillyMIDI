@@ -490,7 +490,7 @@
                         Spacing="10"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center">
-              <theme:CircularProgressIndicator IsIndeterminate="True" Width="32" Height="32" />
+              <theme:MaterialCircularProgressIndicator IsIndeterminate="True" Width="32" Height="32" />
               <TextBlock Classes="BodyMedium" Text="Loading queue..." Foreground="{DynamicResource OnSurfaceVariant}" />
             </StackPanel>
 
@@ -641,7 +641,7 @@
                         Spacing="10"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center">
-              <theme:CircularProgressIndicator IsIndeterminate="True" Width="32" Height="32" />
+              <theme:MaterialCircularProgressIndicator IsIndeterminate="True" Width="32" Height="32" />
               <TextBlock Classes="BodyMedium" Text="Loading lyrics..." Foreground="{DynamicResource OnSurfaceVariant}" />
             </StackPanel>
 

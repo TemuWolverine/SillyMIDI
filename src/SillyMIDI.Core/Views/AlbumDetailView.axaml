@@ -120,7 +120,7 @@
                   Spacing="10"
                   HorizontalAlignment="Center"
                   VerticalAlignment="Center">
-        <theme:CircularProgressIndicator IsIndeterminate="True" Width="32" Height="32" />
+        <theme:MaterialCircularProgressIndicator IsIndeterminate="True" Width="32" Height="32" />
       </StackPanel>
 
       <StackPanel IsVisible="{Binding IsEmpty}"

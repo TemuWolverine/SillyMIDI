@@ -28,6 +28,7 @@
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
               <TextBlock Classes="TitleSmall"
                          Text="{Binding TrackTitle}"
+                         Foreground="{DynamicResource OnSurface}"
                          TextTrimming="CharacterEllipsis"
                          MaxLines="1" />
               <TextBlock Classes="BodySmall"

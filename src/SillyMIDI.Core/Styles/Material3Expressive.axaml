@@ -99,6 +99,7 @@
   <!-- Media card button container: tactile M3 surface hover without heavy border clutter -->
   <Style Selector="Button.MediaCardButton">
     <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource OnSurface}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="10" />
     <Setter Property="CornerRadius" Value="20" />
@@ -266,6 +267,7 @@
   <!-- Subtle click trigger around Now Playing track info in PlaybackBar -->
   <Style Selector="Button.NowPlayingTrigger">
     <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource OnSurface}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="6" />
     <Setter Property="CornerRadius" Value="14" />

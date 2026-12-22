@@ -10,7 +10,7 @@
     <PackageVersion Include="Avalonia.Skia" Version="12.2.2" />
     <PackageVersion Include="Avalonia.Win32" Version="12.2.2" />
     <PackageVersion Include="Avalonia.X11" Version="12.2.2" />
-    <PackageVersion Include="CCSWE.Avalonia.Material" Version="12.4.8" />
+    <PackageVersion Include="CCSWE.Avalonia.Material" Version="12.5.12" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.1" />
@@ -22,5 +22,6 @@
     <PackageVersion Include="Velopack" Version="1.2.161" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageVersion Include="Zeroconf" Version="3.7.16" />
   </ItemGroup>
 </Project>

@@ -9,6 +9,7 @@ using SillyMIDI.Logging;
 using SillyMIDI.Platform;
 using SillyMIDI.Playback;
 using SillyMIDI.Services;
+using SillyMIDI.Services.Discovery;
 using SillyMIDI.ViewModels;
 
 namespace SillyMIDI.DependencyInjection;
@@ -103,9 +104,14 @@ public static class ServiceCollectionExtensions
                 sp.GetRequiredService<PlaybackBarViewModel>(),
                 sp.GetRequiredService<IDetailViewModelFactory>()));
 
+        services.AddSingleton<IMassServerDiscovery>(sp =>
+            new MassServerDiscovery(sp.GetService<ILogger<MassServerDiscovery>>()));
+
         // Shell ViewModels (singletons).
         services.AddSingleton<LoginViewModel>(sp =>
-            new LoginViewModel(sp.GetRequiredService<IMusicAssistantService>()));
+            new LoginViewModel(
+                sp.GetRequiredService<IMusicAssistantService>(),
+                sp.GetRequiredService<IMassServerDiscovery>()));
 
         services.AddSingleton<PlaybackBarViewModel>(sp =>
             new PlaybackBarViewModel(

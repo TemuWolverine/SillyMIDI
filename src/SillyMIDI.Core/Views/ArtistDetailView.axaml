@@ -67,7 +67,7 @@
           </Grid>
 
           <StackPanel IsVisible="{Binding ViewModel.IsLoading}" Spacing="10" HorizontalAlignment="Center" Margin="0,32">
-            <theme:CircularProgressIndicator IsIndeterminate="True" Width="32" Height="32" />
+            <theme:MaterialCircularProgressIndicator IsIndeterminate="True" Width="32" Height="32" />
           </StackPanel>
 
           <Border IsVisible="{Binding ViewModel.HasError}" CornerRadius="16" Padding="16" Background="{DynamicResource ErrorContainer}">
@@ -78,7 +78,16 @@
 
       <DataTemplate DataType="vm:ArtistAlbumsSection">
         <StackPanel Spacing="10" Margin="0,0,0,24">
-          <TextBlock Classes="TitleLarge" Text="Albums" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBlock Grid.Column="0" Classes="TitleLarge" Text="Albums" VerticalAlignment="Center" />
+            <Button Grid.Column="1"
+                    Classes="Text"
+                    Content="View all"
+                    IsVisible="{Binding ViewModel.HasMoreAlbums}"
+                    Command="{Binding ViewModel.ViewAllAlbumsCommand}"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="View all albums" />
+          </Grid>
           <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
             <ItemsControl ItemsSource="{Binding ViewModel.Albums}">
               <ItemsControl.ItemsPanel>
@@ -105,7 +114,41 @@
       </DataTemplate>
 
       <DataTemplate DataType="vm:ArtistTracksHeaderSection">
-        <TextBlock Classes="TitleLarge" Text="Tracks" Margin="0,0,0,10" />
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,0,0,10">
+          <TextBlock Grid.Column="0" Classes="TitleLarge" Text="Tracks" VerticalAlignment="Center" />
+          <Button Grid.Column="1"
+                  Classes="Text"
+                  Content="View all"
+                  IsVisible="{Binding ViewModel.HasMoreTracks}"
+                  Command="{Binding ViewModel.ViewAllTracksCommand}"
+                  VerticalAlignment="Center"
+                  AutomationProperties.Name="View all tracks" />
+        </Grid>
+      </DataTemplate>
+
+      <DataTemplate DataType="vm:ArtistSimilarArtistsSection">
+        <StackPanel Spacing="10" Margin="0,24,0,8">
+          <TextBlock Classes="TitleLarge" Text="Similar artists" />
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding ViewModel.SimilarArtists}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="10" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MediaCardViewModel">
+                  <Button Classes="MediaCardButton" Width="168" Click="OnSimilarArtistClick" behaviors:MediaContextMenuBehavior.CardMenu="True">
+                    <StackPanel Spacing="10" HorizontalAlignment="Center">
+                      <controls:AsyncArtworkImage Width="144" Height="144" DecodeWidth="240" ArtworkCornerRadius="999" ImageUrl="{Binding ImageUrl}" />
+                      <TextBlock Classes="TitleSmall" Text="{Binding Title}" TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </StackPanel>
       </DataTemplate>
 
       <DataTemplate DataType="vm:TrackRowViewModel">

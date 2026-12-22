@@ -224,8 +224,16 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
         return Task.FromResult(ArtistsProvider is not null ? ArtistsProvider(limit, offset, favoriteOnly) : []);
     }
 
-    public Task<IReadOnlyList<Album>> GetArtistAlbumsAsync(string artistId, string provider) => Task.FromResult<IReadOnlyList<Album>>([]);
-    public Task<IReadOnlyList<Item>> GetArtistTracksAsync(string artistId, string provider) => Task.FromResult<IReadOnlyList<Item>>([]);
+    public Func<string, string, IReadOnlyList<Album>>? ArtistAlbumsProvider { get; set; }
+    public Func<string, string, IReadOnlyList<Item>>? ArtistTracksProvider { get; set; }
+    public Func<string, string, IReadOnlyList<Artist>>? SimilarArtistsProvider { get; set; }
+
+    public Task<IReadOnlyList<Album>> GetArtistAlbumsAsync(string artistId, string provider)
+        => Task.FromResult(ArtistAlbumsProvider is not null ? ArtistAlbumsProvider(artistId, provider) : []);
+    public Task<IReadOnlyList<Item>> GetArtistTracksAsync(string artistId, string provider)
+        => Task.FromResult(ArtistTracksProvider is not null ? ArtistTracksProvider(artistId, provider) : []);
+    public Task<IReadOnlyList<Artist>> GetSimilarArtistsAsync(string artistId, string provider)
+        => Task.FromResult(SimilarArtistsProvider is not null ? SimilarArtistsProvider(artistId, provider) : []);
 
     public Task<IReadOnlyList<Album>> GetAlbumsAsync(
         int limit = 50,

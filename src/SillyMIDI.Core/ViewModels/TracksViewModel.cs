@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.Input;
+using SillyMIDI.MusicAssistant.Models;
 using SillyMIDI.MusicAssistant.Models.Enums;
 using SillyMIDI.Services;
 
@@ -6,11 +7,33 @@ namespace SillyMIDI.ViewModels;
 
 public sealed partial class TracksViewModel : LibraryPageViewModelBase
 {
+    private readonly IReadOnlyList<TrackRowViewModel>? _scopedTracks;
+
     public TracksViewModel(IMusicAssistantService service, INavigationService nav)
         : base(service, nav, "Tracks")
     {
         Selection = new TrackSelectionState(nav);
     }
+
+    private TracksViewModel(
+        Artist artist,
+        IReadOnlyList<TrackRowViewModel> tracks,
+        IMusicAssistantService service,
+        INavigationService nav)
+        : base(service, nav, $"{artist.Name} — Tracks")
+    {
+        _scopedTracks = tracks;
+        Selection = new TrackSelectionState(nav);
+    }
+
+    public static TracksViewModel ForArtist(
+        Artist artist,
+        IReadOnlyList<TrackRowViewModel> tracks,
+        IMusicAssistantService service,
+        INavigationService nav)
+        => new(artist, tracks, service, nav);
+
+    public override bool ShowFilters => _scopedTracks is null;
 
     public BulkObservableCollection<TrackRowViewModel> Tracks { get; } = [];
     public TrackSelectionState Selection { get; }
@@ -19,6 +42,16 @@ public sealed partial class TracksViewModel : LibraryPageViewModelBase
 
     protected override async Task ReloadCoreAsync()
     {
+        if (_scopedTracks is not null)
+        {
+            Tracks.ReplaceAll(_scopedTracks);
+            CanLoadMore = false;
+            IsEmpty = Tracks.Count == 0;
+            IsLoading = false;
+            MarkLoaded();
+            return;
+        }
+
         var version = NextLoadVersion();
         IsLoading = true;
         IsLoadingMore = false;
@@ -66,7 +99,7 @@ public sealed partial class TracksViewModel : LibraryPageViewModelBase
 
     protected override async Task LoadMoreCoreAsync()
     {
-        if (IsLoading || IsLoadingMore || !CanLoadMore) return;
+        if (_scopedTracks is not null || IsLoading || IsLoadingMore || !CanLoadMore) return;
         var version = CurrentLoadVersion();
         var offset = Tracks.Count;
         var query = CaptureQuerySnapshot();

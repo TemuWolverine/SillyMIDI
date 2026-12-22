@@ -614,6 +614,12 @@ public sealed class MusicAssistantService : IMusicAssistantService, IDisposable,
         return response.Result ?? [];
     }
 
+    public async Task<IReadOnlyList<Artist>> GetSimilarArtistsAsync(string artistId, string provider)
+    {
+        var response = await RequireWs().MusicArtistsSimilarArtistsAsync(artistId, provider).ConfigureAwait(false);
+        return response.Result ?? [];
+    }
+
     public async Task<IReadOnlyList<Album>> GetAlbumsAsync(
         int limit = 50,
         int offset = 0,

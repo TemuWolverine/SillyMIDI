@@ -7,10 +7,31 @@ namespace SillyMIDI.ViewModels;
 
 public sealed partial class AlbumsViewModel : LibraryPageViewModelBase
 {
+    private readonly IReadOnlyList<MediaCardViewModel>? _scopedAlbums;
+
     public AlbumsViewModel(IMusicAssistantService service, INavigationService nav)
         : base(service, nav, "Albums")
     {
     }
+
+    private AlbumsViewModel(
+        Artist artist,
+        IReadOnlyList<MediaCardViewModel> albums,
+        IMusicAssistantService service,
+        INavigationService nav)
+        : base(service, nav, $"{artist.Name} — Albums")
+    {
+        _scopedAlbums = albums;
+    }
+
+    public static AlbumsViewModel ForArtist(
+        Artist artist,
+        IReadOnlyList<MediaCardViewModel> albums,
+        IMusicAssistantService service,
+        INavigationService nav)
+        => new(artist, albums, service, nav);
+
+    public override bool ShowFilters => _scopedAlbums is null;
 
     public BulkObservableCollection<MediaCardViewModel> Albums { get; } = [];
 
@@ -20,6 +41,16 @@ public sealed partial class AlbumsViewModel : LibraryPageViewModelBase
 
     protected override async Task ReloadCoreAsync()
     {
+        if (_scopedAlbums is not null)
+        {
+            Albums.ReplaceAll(_scopedAlbums);
+            CanLoadMore = false;
+            IsEmpty = Albums.Count == 0;
+            IsLoading = false;
+            MarkLoaded();
+            return;
+        }
+
         var version = NextLoadVersion();
         IsLoading = true;
         IsLoadingMore = false;
@@ -68,7 +99,7 @@ public sealed partial class AlbumsViewModel : LibraryPageViewModelBase
 
     protected override async Task LoadMoreCoreAsync()
     {
-        if (IsLoading || IsLoadingMore || !CanLoadMore) return;
+        if (_scopedAlbums is not null || IsLoading || IsLoadingMore || !CanLoadMore) return;
         var version = CurrentLoadVersion();
         var offset = Albums.Count;
         var query = CaptureQuerySnapshot();

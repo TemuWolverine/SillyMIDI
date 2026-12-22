@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Sendspin.SDK.Client;
 using SillyMIDI.Configuration;
 using SillyMIDI.Logging;
 using SillyMIDI.Platform;
@@ -64,6 +65,7 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
 
     public event Action? SignOutRequested;
     public event Action? UpdateStateChanged;
+    public event Action? SendspinStateChanged;
 
     public string CurrentVersion => _updateService.CurrentVersion;
     public string RepositoryUrl => _updateService.RepositoryUrl;
@@ -239,6 +241,9 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
     [ObservableProperty]
     public partial string? SendspinActionMessage { get; set; }
 
+    [ObservableProperty]
+    public partial bool PairingTokenCopied { get; set; }
+
     public bool IsSendspinSupported => _sendspin?.IsSupported ?? false;
     public string SendspinBackendName => _sendspin?.BackendName ?? "None";
     public string SendspinClientName => _sendspin?.ClientName ?? string.Empty;
@@ -247,6 +252,9 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
     public bool HasSendspinPairingToken => !string.IsNullOrWhiteSpace(SendspinPairingToken);
     public bool HasSendspinActionMessage => !string.IsNullOrWhiteSpace(SendspinActionMessage);
     public bool CanPairSendspin => IsSendspinSupported && !IsPairingSendspin;
+    public bool IsSendspinPaired => _sendspin is not null && _sendspin.IsConnected && _sendspin.TrustLevel == SendspinTrustLevel.Paired;
+    public bool NeedsSendspinPairing => IsSendspinSupported && HasSendspinPairingToken && !IsSendspinPaired;
+    public string CopyTokenButtonText => PairingTokenCopied ? "Copied" : "Copy";
 
     public bool HasUserName => !string.IsNullOrWhiteSpace(UserNameDisplay);
     public bool HasLogActionMessage => !string.IsNullOrWhiteSpace(LogActionMessage);
@@ -409,6 +417,50 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
     partial void OnSendspinPairingTokenChanged(string value)
     {
         OnPropertyChanged(nameof(HasSendspinPairingToken));
+        OnPropertyChanged(nameof(NeedsSendspinPairing));
+    }
+
+    partial void OnPairingTokenCopiedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CopyTokenButtonText));
+    }
+
+    public void MarkPairingTokenCopied()
+    {
+        PairingTokenCopied = true;
+        SendspinActionMessage = "Pairing token copied to clipboard. Paste it into Music Assistant to authorize this player.";
+        _ = ResetCopiedIndicatorAsync();
+    }
+
+    public Uri? GetMusicAssistantPlayersSettingsUri()
+    {
+        var serverUrl = _musicAssistantService?.CurrentServerUrl ?? _configService.Current.ServerUrl;
+        if (string.IsNullOrWhiteSpace(serverUrl))
+        {
+            return null;
+        }
+
+        var trimmed = serverUrl.Trim().TrimEnd('/');
+        var scheme = trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+                     trimmed.StartsWith("wss://", StringComparison.OrdinalIgnoreCase)
+            ? "https"
+            : "http";
+
+        var host = ImageUrlHelper.NormalizeHost(trimmed);
+        if (string.IsNullOrWhiteSpace(host))
+        {
+            return null;
+        }
+
+        return Uri.TryCreate($"{scheme}://{host}/#/settings/players", UriKind.Absolute, out var uri)
+            ? uri
+            : null;
+    }
+
+    private async Task ResetCopiedIndicatorAsync()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(2.5));
+        DispatchToUi(() => PairingTokenCopied = false);
     }
 
     partial void OnIsPairingSendspinChanged(bool value)
@@ -451,6 +503,10 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
         {
             SendspinClientId = _sendspin.ClientId;
         }
+
+        OnPropertyChanged(nameof(IsSendspinPaired));
+        OnPropertyChanged(nameof(NeedsSendspinPairing));
+        SendspinStateChanged?.Invoke();
     }
 
     [RelayCommand]
@@ -511,7 +567,9 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
         if (!string.IsNullOrEmpty(token))
         {
             SendspinPairingToken = token;
-            SendspinActionMessage = "Pairing token rotated.";
+            PairingTokenCopied = false;
+            SendspinActionMessage = "Pairing token rotated. Copy the new token into Music Assistant.";
+            SendspinStateChanged?.Invoke();
         }
         else
         {

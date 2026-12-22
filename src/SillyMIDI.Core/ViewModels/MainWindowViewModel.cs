@@ -28,6 +28,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly bool _ownsNowPlaying;
 
     private bool _updateBannerDismissed;
+    private bool _sendspinBannerDismissed;
     private bool _syncingNavSelection;
     private HomeViewModel? _homeViewModel;
     private SearchViewModel? _searchViewModel;
@@ -91,6 +92,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Login.Authenticated += OnAuthenticated;
         Settings.SignOutRequested += OnSignOutRequested;
         Settings.UpdateStateChanged += OnUpdateStateChanged;
+        Settings.SendspinStateChanged += OnSendspinStateChanged;
         PlaybackBar.NowPlayingRequested += OnNowPlayingRequested;
         PlaybackBar.QueueDrawerToggleRequested += OnQueueDrawerToggleRequested;
         PlaybackBar.PropertyChanged += OnPlaybackBarPropertyChanged;
@@ -150,6 +152,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     public partial bool ShowUpdateBanner { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowSendspinPairingBanner { get; set; }
 
     [ObservableProperty]
     public partial string UpdateBannerText { get; set; } = string.Empty;
@@ -401,6 +406,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         SelectedNavIndex = -1;
         IsSettingsSelected = true;
         ShowUpdateBanner = false;
+        ShowSendspinPairingBanner = false;
         _navigation.NavigateTo(Settings, initialize: false);
         _ = Settings.InitializeAsync();
     }
@@ -410,6 +416,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         _updateBannerDismissed = true;
         ShowUpdateBanner = false;
+    }
+
+    [RelayCommand]
+    private void DismissSendspinPairingBanner()
+    {
+        _sendspinBannerDismissed = true;
+        ShowSendspinPairingBanner = false;
     }
 
     [RelayCommand]
@@ -467,6 +480,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 SelectedNavIndex = 5;
 
             IsSettingsSelected = ReferenceEquals(CurrentPage, Settings);
+            UpdateSendspinPairingBanner();
         }
         finally
         {
@@ -532,6 +546,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 : $"Version {Settings.AvailableVersion} is available.");
 
         ShowUpdateBanner = !_updateBannerDismissed && CurrentPage != Settings;
+    }
+
+    private void OnSendspinStateChanged() => UpdateSendspinPairingBanner();
+
+    private void UpdateSendspinPairingBanner()
+    {
+        ShowSendspinPairingBanner =
+            IsAuthenticated &&
+            !_sendspinBannerDismissed &&
+            CurrentPage != Settings &&
+            Settings.NeedsSendspinPairing;
     }
 
     [RelayCommand]
@@ -648,6 +673,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Login.Authenticated -= OnAuthenticated;
         Settings.SignOutRequested -= OnSignOutRequested;
         Settings.UpdateStateChanged -= OnUpdateStateChanged;
+        Settings.SendspinStateChanged -= OnSendspinStateChanged;
         PlaybackBar.NowPlayingRequested -= OnNowPlayingRequested;
         PlaybackBar.QueueDrawerToggleRequested -= OnQueueDrawerToggleRequested;
         PlaybackBar.PropertyChanged -= OnPlaybackBarPropertyChanged;

@@ -11,12 +11,19 @@ public sealed record ArtistHeroSection(ArtistDetailViewModel ViewModel);
 
 public sealed record ArtistAlbumsSection(ArtistDetailViewModel ViewModel);
 
-public sealed record ArtistTracksHeaderSection;
+public sealed record ArtistTracksHeaderSection(ArtistDetailViewModel ViewModel);
+
+public sealed record ArtistSimilarArtistsSection(ArtistDetailViewModel ViewModel);
 
 public sealed partial class ArtistDetailViewModel : PageViewModelBase
 {
+    public const int MaxDisplayedAlbums = 5;
+    public const int MaxDisplayedTracks = 20;
+
     private readonly IMusicAssistantService _service;
     private readonly INavigationService _nav;
+    private List<MediaCardViewModel> _allAlbums = [];
+    private List<TrackRowViewModel> _allTracks = [];
 
     public ArtistDetailViewModel(Artist artist, IMusicAssistantService service, INavigationService nav)
     {
@@ -53,10 +60,17 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase
     private void ToggleDescription() => IsDescriptionExpanded = !IsDescriptionExpanded;
     public BulkObservableCollection<MediaCardViewModel> Albums { get; } = [];
     public BulkObservableCollection<TrackRowViewModel> Tracks { get; } = [];
+    public BulkObservableCollection<MediaCardViewModel> SimilarArtists { get; } = [];
     public BulkObservableCollection<object> DisplayItems { get; } = [];
+
+    public IReadOnlyList<MediaCardViewModel> AllAlbums => _allAlbums;
+    public IReadOnlyList<TrackRowViewModel> AllTracks => _allTracks;
 
     public bool HasAlbums => Albums.Count > 0;
     public bool HasTracks => Tracks.Count > 0;
+    public bool HasMoreAlbums => _allAlbums.Count > MaxDisplayedAlbums;
+    public bool HasMoreTracks => _allTracks.Count > MaxDisplayedTracks;
+    public bool HasSimilarArtists => SimilarArtists.Count > 0;
 
     public override async Task InitializeAsync()
     {
@@ -68,38 +82,54 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase
             var id = Artist.ItemId ?? string.Empty;
             var serverUrl = _service.CurrentServerUrl;
 
-            var (albumCards, trackRows) = await Task.Run(async () =>
+            var (allAlbums, allTracks, similarArtists) = await Task.Run(async () =>
             {
                 var albumsTask = _service.GetArtistAlbumsAsync(id, provider);
                 var tracksTask = _service.GetArtistTracksAsync(id, provider);
-                await Task.WhenAll(albumsTask, tracksTask).ConfigureAwait(false);
+                var similarTask = LoadSimilarArtistsSafeAsync(id, provider);
+                await Task.WhenAll(albumsTask, tracksTask, similarTask).ConfigureAwait(false);
 
                 var albums = albumsTask.Result.Select(a => new MediaCardViewModel(a, serverUrl, artworkSize: 256)).ToList();
                 var tracks = tracksTask.Result.Select((t, i) => new TrackRowViewModel(t, serverUrl, i + 1)).ToList();
-                return (albums, tracks);
+                var similar = similarTask.Result.Select(a => new MediaCardViewModel(a, serverUrl, artworkSize: 240)).ToList();
+                return (albums, tracks, similar);
             });
 
-            Albums.ReplaceAll(albumCards);
-            Tracks.ReplaceAll(trackRows);
+            _allAlbums = allAlbums;
+            _allTracks = allTracks;
 
-            var displayItems = new List<object>(2 + (trackRows.Count > 0 ? 1 + trackRows.Count : 0))
+            var visibleAlbums = allAlbums.Count > MaxDisplayedAlbums ? allAlbums.Take(MaxDisplayedAlbums).ToList() : allAlbums;
+            var visibleTracks = allTracks.Count > MaxDisplayedTracks ? allTracks.Take(MaxDisplayedTracks).ToList() : allTracks;
+
+            Albums.ReplaceAll(visibleAlbums);
+            Tracks.ReplaceAll(visibleTracks);
+            SimilarArtists.ReplaceAll(similarArtists);
+
+            var displayItems = new List<object>(3 + (visibleTracks.Count > 0 ? 1 + visibleTracks.Count : 0))
             {
                 new ArtistHeroSection(this)
             };
-            if (albumCards.Count > 0)
+            if (visibleAlbums.Count > 0)
             {
                 displayItems.Add(new ArtistAlbumsSection(this));
             }
-            if (trackRows.Count > 0)
+            if (visibleTracks.Count > 0)
             {
-                displayItems.Add(new ArtistTracksHeaderSection());
-                displayItems.AddRange(trackRows);
+                displayItems.Add(new ArtistTracksHeaderSection(this));
+                displayItems.AddRange(visibleTracks);
+            }
+            if (similarArtists.Count > 0)
+            {
+                displayItems.Add(new ArtistSimilarArtistsSection(this));
             }
             DisplayItems.ReplaceAll(displayItems);
 
             OnPropertyChanged(nameof(HasAlbums));
             OnPropertyChanged(nameof(HasTracks));
-            IsEmpty = Albums.Count == 0 && Tracks.Count == 0;
+            OnPropertyChanged(nameof(HasMoreAlbums));
+            OnPropertyChanged(nameof(HasMoreTracks));
+            OnPropertyChanged(nameof(HasSimilarArtists));
+            IsEmpty = _allAlbums.Count == 0 && _allTracks.Count == 0 && SimilarArtists.Count == 0;
         }
         catch (Exception ex)
         {
@@ -108,6 +138,18 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase
         finally
         {
             IsLoading = false;
+        }
+    }
+
+    private async Task<IReadOnlyList<Artist>> LoadSimilarArtistsSafeAsync(string artistId, string provider)
+    {
+        try
+        {
+            return await _service.GetSimilarArtistsAsync(artistId, provider).ConfigureAwait(false);
+        }
+        catch
+        {
+            return [];
         }
     }
 
@@ -148,6 +190,27 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase
         {
             _nav.OpenAlbum(album);
         }
+    }
+
+    [RelayCommand]
+    private void OpenArtist(MediaCardViewModel? card)
+    {
+        if (card?.Item is Artist artist)
+        {
+            _nav.OpenArtist(artist);
+        }
+    }
+
+    [RelayCommand]
+    private void ViewAllAlbums()
+    {
+        _nav.Push(AlbumsViewModel.ForArtist(Artist, _allAlbums, _service, _nav));
+    }
+
+    [RelayCommand]
+    private void ViewAllTracks()
+    {
+        _nav.Push(TracksViewModel.ForArtist(Artist, _allTracks, _service, _nav));
     }
 
     [RelayCommand]

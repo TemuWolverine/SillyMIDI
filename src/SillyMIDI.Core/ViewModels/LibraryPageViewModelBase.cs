@@ -43,6 +43,8 @@ public abstract partial class LibraryPageViewModelBase : PageViewModelBase
 
     public virtual bool SupportsAlbumTypeFilter => false;
 
+    public virtual bool ShowFilters => true;
+
     public string RefreshAutomationName => $"Refresh {Title.ToLowerInvariant()}";
 
     public IReadOnlyList<LibrarySortOption> SortOptions => LibrarySortOptions.All;
@@ -359,7 +361,14 @@ public abstract partial class LibraryPageViewModelBase : PageViewModelBase
             return;
         }
 
-        await Task.WhenAll(ReloadAsync(), LoadFilterOptionsAsync());
+        if (ShowFilters)
+        {
+            await Task.WhenAll(ReloadAsync(), LoadFilterOptionsAsync());
+        }
+        else
+        {
+            await ReloadAsync();
+        }
     }
 
     public async Task LoadFilterOptionsAsync(bool force = false)

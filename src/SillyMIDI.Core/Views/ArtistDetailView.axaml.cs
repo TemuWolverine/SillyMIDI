@@ -19,6 +19,14 @@ public partial class ArtistDetailView : UserControl
         }
     }
 
+    private void OnSimilarArtistClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ArtistDetailViewModel vm && sender is Button { DataContext: MediaCardViewModel card })
+        {
+            vm.OpenArtistCommand.Execute(card);
+        }
+    }
+
     private void OnPlayTrackClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is ArtistDetailViewModel vm && sender is Button { DataContext: TrackRowViewModel row })
