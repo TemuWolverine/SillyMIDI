@@ -7,14 +7,6 @@ using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
 
-public sealed record ArtistHeroSection(ArtistDetailViewModel ViewModel);
-
-public sealed record ArtistAlbumsSection(ArtistDetailViewModel ViewModel);
-
-public sealed record ArtistTracksHeaderSection(ArtistDetailViewModel ViewModel);
-
-public sealed record ArtistSimilarArtistsSection(ArtistDetailViewModel ViewModel);
-
 public sealed partial class ArtistDetailViewModel : PageViewModelBase
 {
     public const int MaxDisplayedAlbums = 5;
