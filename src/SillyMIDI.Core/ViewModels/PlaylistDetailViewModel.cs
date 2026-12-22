@@ -158,7 +158,7 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase, ITrackR
         IsFavorite = Playlist.Favorite ?? false;
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task PlayTrackAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Play);
@@ -170,13 +170,13 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase, ITrackR
         if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Next);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task AddToQueueAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Add);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task ToggleTrackFavoriteAsync(TrackRowViewModel? row)
     {
         if (row is null) return;

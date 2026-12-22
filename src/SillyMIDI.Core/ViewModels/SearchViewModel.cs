@@ -31,7 +31,7 @@ public sealed partial class SearchViewModel : PageViewModelBase, IMediaCardHost,
         if (row is { CanOpenAlbum: true, AlbumItem: { } album }) _nav.OpenAlbum(album);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task ToggleTrackFavoriteAsync(TrackRowViewModel? row)
     {
         if (row is null) return;
@@ -122,7 +122,7 @@ public sealed partial class SearchViewModel : PageViewModelBase, IMediaCardHost,
         _debounceCts = null;
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task AddToQueueAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Add);
@@ -271,7 +271,7 @@ public sealed partial class SearchViewModel : PageViewModelBase, IMediaCardHost,
         _ = _configService.UpdateAsync(c => c.RecentSearches = snapshot);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task PlayTrackAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Play);

@@ -98,7 +98,7 @@ public sealed partial class NowPlayingViewModel
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task PlayQueueItemAsync(QueueTrackItemViewModel? item)
     {
         var queueId = _playbackBar.ActiveQueueId;
@@ -131,7 +131,7 @@ public sealed partial class NowPlayingViewModel
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task RemoveQueueItemAsync(QueueTrackItemViewModel? item)
     {
         var queueId = _playbackBar.ActiveQueueId;
@@ -159,7 +159,7 @@ public sealed partial class NowPlayingViewModel
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task MoveQueueItemUpAsync(QueueTrackItemViewModel? item)
     {
         var queueId = _playbackBar.ActiveQueueId;
@@ -186,7 +186,7 @@ public sealed partial class NowPlayingViewModel
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task MoveQueueItemDownAsync(QueueTrackItemViewModel? item)
     {
         var queueId = _playbackBar.ActiveQueueId;

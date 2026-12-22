@@ -68,19 +68,19 @@ public sealed partial class HistoryViewModel : PageViewModelBase, ITrackRowHost
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task PlayTrackAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Play);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task AddToQueueAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Add);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task ToggleFavoriteAsync(TrackRowViewModel? row)
     {
         if (row is null) return;

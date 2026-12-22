@@ -513,7 +513,7 @@ public sealed partial class HomeViewModel : PageViewModelBase, IMediaCardHost
         _ => "Most played"
     };
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task OpenCardAsync(MediaCardViewModel? card)
     {
         if (card is null)

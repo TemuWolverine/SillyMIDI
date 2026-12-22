@@ -29,7 +29,7 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase, IMediaCar
         if (row is { CanOpenAlbum: true, AlbumItem: { } album }) _nav.OpenAlbum(album);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task ToggleTrackFavoriteAsync(TrackRowViewModel? row)
     {
         if (row is null) return;
@@ -185,7 +185,7 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase, IMediaCar
         await _nav.PlayItemAsync(Artist, PlayMode.Add);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task AddToQueueAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Add);
@@ -233,7 +233,7 @@ public sealed partial class ArtistDetailViewModel : PageViewModelBase, IMediaCar
         await _nav.PlayItemAsync(Artist, PlayMode.Replace);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task PlayTrackAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Play);

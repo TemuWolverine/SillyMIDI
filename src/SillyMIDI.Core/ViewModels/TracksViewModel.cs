@@ -161,13 +161,13 @@ public sealed partial class TracksViewModel : LibraryPageViewModelBase, ITrackRo
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task AddToQueueAsync(TrackRowViewModel? row)
     {
         if (row is not null) await Navigation.PlayItemAsync(row.Item, PlayMode.Add);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task PlayTrackAsync(TrackRowViewModel? row)
     {
         if (row is not null) await Navigation.PlayItemAsync(row.Item, PlayMode.Play);
@@ -179,7 +179,7 @@ public sealed partial class TracksViewModel : LibraryPageViewModelBase, ITrackRo
         if (row is not null) await Navigation.PlayItemAsync(row.Item, PlayMode.Next);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task ToggleFavoriteAsync(TrackRowViewModel? row)
     {
         if (row is null) return;

@@ -110,7 +110,7 @@ public sealed partial class AlbumDetailViewModel : PageViewModelBase, ITrackRowH
         await _nav.PlayItemAsync(Album, PlayMode.Add);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task AddToQueueAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Add);
@@ -145,7 +145,7 @@ public sealed partial class AlbumDetailViewModel : PageViewModelBase, ITrackRowH
         await _nav.PlayItemAsync(Album, PlayMode.Replace);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task PlayTrackAsync(TrackRowViewModel? row)
     {
         if (row is not null) await _nav.PlayItemAsync(row.Item, PlayMode.Play);
@@ -182,7 +182,7 @@ public sealed partial class AlbumDetailViewModel : PageViewModelBase, ITrackRowH
         IsFavorite = Album.Favorite ?? false;
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task ToggleTrackFavoriteAsync(TrackRowViewModel? row)
     {
         if (row is null) return;
