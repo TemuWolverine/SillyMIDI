@@ -59,12 +59,4 @@ public partial class AlbumsView : UserControl
         _rowAdapter.UpdateViewportWidth(width);
         _rowAdapter.Attach(vm.Albums);
     }
-
-    private void OnAlbumClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is AlbumsViewModel vm && sender is Button { DataContext: MediaCardViewModel card })
-        {
-            vm.OpenAlbumCommand.Execute(card);
-        }
-    }
 }

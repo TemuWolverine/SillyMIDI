@@ -1,0 +1,478 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="using:SillyMIDI.ViewModels"
+                    xmlns:behaviors="using:SillyMIDI.Behaviors"
+                    xmlns:controls="using:SillyMIDI.Controls">
+
+  <!-- Circular artist card (ArtistsView, ArtistDetailView similar artists, SearchView artists) -->
+  <DataTemplate x:Key="ArtistCircleCardTemplate" x:DataType="vm:MediaCardViewModel">
+    <Button Classes="MediaCardButton"
+            Width="168"
+            Command="{Binding $parent[UserControl].((vm:IMediaCardHost)DataContext).OpenCardCommand}"
+            CommandParameter="{Binding}"
+            behaviors:MediaContextMenuBehavior.CardMenu="True">
+      <StackPanel Spacing="10" HorizontalAlignment="Center">
+        <controls:AsyncArtworkImage Width="144"
+                                    Height="144"
+                                    DecodeWidth="240"
+                                    ArtworkCornerRadius="999"
+                                    ImageUrl="{Binding ImageUrl}" />
+        <TextBlock Classes="TitleSmall"
+                   Text="{Binding Title}"
+                   TextAlignment="Center"
+                   TextTrimming="CharacterEllipsis"
+                   MaxLines="1" />
+      </StackPanel>
+    </Button>
+  </DataTemplate>
+
+  <!-- Square media card for albums/playlists/home items -->
+  <DataTemplate x:Key="SquareMediaCardTemplate" x:DataType="vm:MediaCardViewModel">
+    <Button Classes="MediaCardButton"
+            Width="172"
+            Command="{Binding $parent[UserControl].((vm:IMediaCardHost)DataContext).OpenCardCommand}"
+            CommandParameter="{Binding}"
+            behaviors:MediaContextMenuBehavior.CardMenu="True">
+      <StackPanel Spacing="10">
+        <controls:AsyncArtworkImage Width="152"
+                                    Height="152"
+                                    DecodeWidth="256"
+                                    ArtworkCornerRadius="{Binding CornerRadius}"
+                                    ImageUrl="{Binding ImageUrl}" />
+        <StackPanel Spacing="2">
+          <TextBlock Classes="TitleSmall"
+                     Text="{Binding Title}"
+                     TextTrimming="CharacterEllipsis"
+                     MaxLines="1" />
+          <TextBlock Classes="BodySmall"
+                     Text="{Binding Subtitle}"
+                     Foreground="{DynamicResource OnSurfaceVariant}"
+                     TextTrimming="CharacterEllipsis"
+                     MaxLines="1" />
+        </StackPanel>
+      </StackPanel>
+    </Button>
+  </DataTemplate>
+
+  <!-- Compact queue row (MainView queue drawer, NowPlayingView Played tab) -->
+  <DataTemplate x:Key="CompactQueueItemTemplate" x:DataType="vm:QueueTrackItemViewModel">
+    <StackPanel Spacing="2">
+      <TextBlock Classes="LabelSmall"
+                 Text="PLAYED"
+                 IsVisible="{Binding ShowPlayedHeader}"
+                 Foreground="{DynamicResource OnSurfaceVariant}"
+                 Opacity="0.7"
+                 Margin="8,4,0,2" />
+      <TextBlock Classes="LabelSmall"
+                 Text="NOW PLAYING"
+                 IsVisible="{Binding ShowNowPlayingHeader}"
+                 Foreground="{DynamicResource Primary}"
+                 FontWeight="SemiBold"
+                 Margin="8,8,0,2" />
+      <TextBlock Classes="LabelSmall"
+                 Text="UP NEXT"
+                 IsVisible="{Binding ShowUpNextHeader}"
+                 Foreground="{DynamicResource OnSurfaceVariant}"
+                 FontWeight="SemiBold"
+                 Margin="8,8,0,2" />
+      <Button Background="Transparent"
+              BorderThickness="0"
+              Padding="0"
+              Margin="0,1"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Stretch"
+              Command="{Binding $parent[UserControl].((vm:IQueueItemHost)DataContext).PlayQueueItemCommand}"
+              CommandParameter="{Binding}"
+              behaviors:MediaContextMenuBehavior.QueueItemMenu="True">
+        <Border Classes="QueueTrackRow"
+                Classes.Current="{Binding IsCurrent}"
+                Classes.Played="{Binding IsPlayed}"
+                Classes.Unavailable="{Binding IsUnavailable}">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+            <Panel Grid.Column="0" Width="38" Height="38">
+              <controls:AsyncArtworkImage Width="38"
+                                          Height="38"
+                                          DecodeWidth="96"
+                                          ArtworkCornerRadius="8"
+                                          ImageUrl="{Binding ImageUrl}" />
+              <Border IsVisible="{Binding IsCurrent}"
+                      CornerRadius="8"
+                      Background="#88000000">
+                <PathIcon Data="{DynamicResource IconPlay}" Width="16" Height="16" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <Border IsVisible="{Binding IsPlayed}"
+                      CornerRadius="8"
+                      Background="#66000000">
+                <PathIcon Data="{DynamicResource IconCheckCircle}" Width="14" Height="14" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+            </Panel>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Classes="BodyMedium QueueTitle"
+                           Text="{Binding Title}"
+                           TextTrimming="CharacterEllipsis"
+                           MaxLines="1" />
+                <Border IsVisible="{Binding IsNext}"
+                        CornerRadius="5"
+                        Padding="4,1"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource SecondaryContainer}">
+                  <TextBlock Classes="LabelSmall" Text="NEXT" Foreground="{DynamicResource OnSecondaryContainer}" FontSize="9" />
+                </Border>
+                <Border IsVisible="{Binding IsAutoplay}"
+                        CornerRadius="5"
+                        Padding="4,1"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource SurfaceContainerHighest}">
+                  <TextBlock Classes="LabelSmall" Text="AUTO" Foreground="{DynamicResource OnSurfaceVariant}" FontSize="9" />
+                </Border>
+                <Border IsVisible="{Binding IsUnavailable}"
+                        CornerRadius="5"
+                        Padding="4,1"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource ErrorContainer}">
+                  <TextBlock Classes="LabelSmall" Text="UNAVAILABLE" Foreground="{DynamicResource OnErrorContainer}" FontSize="9" />
+                </Border>
+              </StackPanel>
+              <TextBlock Classes="BodySmall"
+                         Text="{Binding ArtistName}"
+                         Foreground="{DynamicResource OnSurfaceVariant}"
+                         TextTrimming="CharacterEllipsis"
+                         MaxLines="1" />
+            </StackPanel>
+            <TextBlock Grid.Column="2"
+                       Classes="BodySmall"
+                       Text="{Binding DurationText}"
+                       Foreground="{DynamicResource OnSurfaceVariant}"
+                       VerticalAlignment="Center" />
+            <Button Grid.Column="3"
+                    Classes="TransportIcon"
+                    Width="26" Height="26"
+                    Command="{Binding $parent[UserControl].((vm:IQueueItemHost)DataContext).RemoveQueueItemCommand}"
+                    CommandParameter="{Binding}"
+                    ToolTip.Tip="Remove"
+                    AutomationProperties.Name="Remove from queue">
+              <PathIcon Data="{DynamicResource IconClose}" Width="14" Height="14" />
+            </Button>
+          </Grid>
+        </Border>
+      </Button>
+    </StackPanel>
+  </DataTemplate>
+
+  <!-- Full queue row with reorder controls (NowPlayingView Queue tab) -->
+  <DataTemplate x:Key="QueueItemWithReorderTemplate" x:DataType="vm:QueueTrackItemViewModel">
+    <StackPanel Spacing="2">
+      <TextBlock Classes="LabelSmall"
+                 Text="PLAYED"
+                 IsVisible="{Binding ShowPlayedHeader}"
+                 Foreground="{DynamicResource OnSurfaceVariant}"
+                 Opacity="0.7"
+                 Margin="10,6,0,2" />
+      <TextBlock Classes="LabelSmall"
+                 Text="NOW PLAYING"
+                 IsVisible="{Binding ShowNowPlayingHeader}"
+                 Foreground="{DynamicResource Primary}"
+                 FontWeight="SemiBold"
+                 Margin="10,10,0,2" />
+      <TextBlock Classes="LabelSmall"
+                 Text="UP NEXT"
+                 IsVisible="{Binding ShowUpNextHeader}"
+                 Foreground="{DynamicResource OnSurfaceVariant}"
+                 FontWeight="SemiBold"
+                 Margin="10,10,0,2" />
+      <Button Background="Transparent"
+              BorderThickness="0"
+              Padding="0"
+              Margin="0,1"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Stretch"
+              Command="{Binding $parent[UserControl].((vm:IQueueItemHost)DataContext).PlayQueueItemCommand}"
+              CommandParameter="{Binding}"
+              behaviors:MediaContextMenuBehavior.QueueItemMenu="True">
+        <Border Classes="QueueTrackRow"
+                Classes.Current="{Binding IsCurrent}"
+                Classes.Played="{Binding IsPlayed}"
+                Classes.Unavailable="{Binding IsUnavailable}">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="6">
+            <Panel Grid.Column="0" Width="42" Height="42">
+              <controls:AsyncArtworkImage Width="42"
+                                          Height="42"
+                                          DecodeWidth="96"
+                                          ArtworkCornerRadius="10"
+                                          ImageUrl="{Binding ImageUrl}" />
+              <Border IsVisible="{Binding IsCurrent}"
+                      CornerRadius="10"
+                      Background="#88000000">
+                <PathIcon Data="{DynamicResource IconPlay}" Width="18" Height="18" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <Border IsVisible="{Binding IsPlayed}"
+                      CornerRadius="10"
+                      Background="#66000000">
+                <PathIcon Data="{DynamicResource IconCheckCircle}" Width="16" Height="16" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+            </Panel>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Classes="BodyLarge QueueTitle"
+                           Text="{Binding Title}"
+                           TextTrimming="CharacterEllipsis"
+                           MaxLines="1" />
+                <Border IsVisible="{Binding IsNext}"
+                        CornerRadius="6"
+                        Padding="5,1"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource SecondaryContainer}">
+                  <TextBlock Classes="LabelSmall" Text="NEXT" Foreground="{DynamicResource OnSecondaryContainer}" FontSize="9" />
+                </Border>
+                <Border IsVisible="{Binding IsAutoplay}"
+                        CornerRadius="6"
+                        Padding="5,1"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource SurfaceContainerHighest}">
+                  <TextBlock Classes="LabelSmall" Text="AUTOPLAY" Foreground="{DynamicResource OnSurfaceVariant}" FontSize="9" />
+                </Border>
+                <Border IsVisible="{Binding IsUnavailable}"
+                        CornerRadius="6"
+                        Padding="5,1"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource ErrorContainer}">
+                  <TextBlock Classes="LabelSmall" Text="UNAVAILABLE" Foreground="{DynamicResource OnErrorContainer}" FontSize="9" />
+                </Border>
+              </StackPanel>
+              <TextBlock Classes="BodySmall"
+                         Text="{Binding Subtitle}"
+                         Foreground="{DynamicResource OnSurfaceVariant}"
+                         TextTrimming="CharacterEllipsis"
+                         MaxLines="1" />
+            </StackPanel>
+            <TextBlock Grid.Column="2"
+                       Classes="BodySmall"
+                       Text="{Binding DurationText}"
+                       Foreground="{DynamicResource OnSurfaceVariant}"
+                       VerticalAlignment="Center"
+                       Margin="6,0" />
+            <Button Grid.Column="3"
+                    Classes="TransportIcon"
+                    Width="28" Height="28"
+                    Command="{Binding $parent[UserControl].((vm:IQueueItemHost)DataContext).MoveQueueItemUpCommand}"
+                    CommandParameter="{Binding}"
+                    ToolTip.Tip="Move up"
+                    AutomationProperties.Name="Move queue item up">
+              <PathIcon Data="{DynamicResource IconChevronUp}" Width="16" Height="16" />
+            </Button>
+            <Button Grid.Column="4"
+                    Classes="TransportIcon"
+                    Width="28" Height="28"
+                    Command="{Binding $parent[UserControl].((vm:IQueueItemHost)DataContext).MoveQueueItemDownCommand}"
+                    CommandParameter="{Binding}"
+                    ToolTip.Tip="Move down"
+                    AutomationProperties.Name="Move queue item down">
+              <PathIcon Data="{DynamicResource IconChevronDown}" Width="16" Height="16" />
+            </Button>
+            <Button Grid.Column="5"
+                    Classes="TransportIcon"
+                    Width="28" Height="28"
+                    Command="{Binding $parent[UserControl].((vm:IQueueItemHost)DataContext).RemoveQueueItemCommand}"
+                    CommandParameter="{Binding}"
+                    ToolTip.Tip="Remove from queue"
+                    AutomationProperties.Name="Remove queue item">
+              <PathIcon Data="{DynamicResource IconClose}" Width="16" Height="16" />
+            </Button>
+          </Grid>
+        </Border>
+      </Button>
+    </StackPanel>
+  </DataTemplate>
+
+  <!-- Track row with artwork + album column (TracksView, HistoryView) -->
+  <DataTemplate x:Key="TrackRowWithAlbumTemplate" x:DataType="vm:TrackRowViewModel">
+    <Border Classes="TrackRow" behaviors:MediaContextMenuBehavior.TrackMenu="True">
+      <Grid ColumnDefinitions="Auto,1.4*,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+        <controls:AsyncArtworkImage Grid.Column="0" Width="42" Height="42" DecodeWidth="96" ArtworkCornerRadius="10" ImageUrl="{Binding ImageUrl}" />
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+          <TextBlock Classes="BodyLarge" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+          <Button Classes="Text" Padding="0" MinHeight="0" HorizontalAlignment="Left" IsVisible="{Binding CanOpenArtist}" Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).OpenTrackArtistCommand}" CommandParameter="{Binding}">
+            <TextBlock Classes="BodySmall" Text="{Binding ArtistName}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+          </Button>
+          <TextBlock Classes="BodySmall" Text="{Binding ArtistName}" IsVisible="{Binding !CanOpenArtist}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+        </StackPanel>
+        <Panel Grid.Column="2" VerticalAlignment="Center">
+          <Button Classes="Text" Padding="0" MinHeight="0" HorizontalAlignment="Left" IsVisible="{Binding CanOpenAlbum}" Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).OpenTrackAlbumCommand}" CommandParameter="{Binding}">
+            <TextBlock Classes="BodySmall" Text="{Binding AlbumName}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+          </Button>
+          <TextBlock Classes="BodySmall" Text="{Binding AlbumName}" IsVisible="{Binding !CanOpenAlbum}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+        </Panel>
+        <TextBlock Grid.Column="3" Classes="BodySmall" Text="{Binding DurationText}" Foreground="{DynamicResource OnSurfaceVariant}" VerticalAlignment="Center" Margin="8,0" />
+        <Button Grid.Column="4"
+                Classes="TransportIcon"
+                Classes.Active="{Binding IsFavorite}"
+                Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).ToggleTrackFavoriteCommand}"
+                CommandParameter="{Binding}"
+                ToolTip.Tip="Favorite"
+                AutomationProperties.Name="Toggle favorite">
+          <Panel>
+            <PathIcon Data="{DynamicResource IconHeartOutline}" Width="16" Height="16" IsVisible="{Binding !IsFavorite}" />
+            <PathIcon Data="{DynamicResource IconHeart}" Width="16" Height="16" IsVisible="{Binding IsFavorite}" />
+          </Panel>
+        </Button>
+        <Button Grid.Column="5"
+                Classes="TransportIcon"
+                Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).PlayTrackCommand}"
+                CommandParameter="{Binding}"
+                ToolTip.Tip="Play now"
+                AutomationProperties.Name="Play track">
+          <PathIcon Data="{DynamicResource IconPlay}" Width="18" Height="18" />
+        </Button>
+        <Button Grid.Column="6"
+                Classes="TransportIcon"
+                Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).AddToQueueCommand}"
+                CommandParameter="{Binding}"
+                ToolTip.Tip="Add to queue"
+                AutomationProperties.Name="Add to queue">
+          <PathIcon Data="{DynamicResource IconQueueAdd}" Width="18" Height="18" />
+        </Button>
+        <Button Grid.Column="7"
+                Classes="TransportIcon"
+                behaviors:MediaContextMenuBehavior.TrackMenuButton="True"
+                ToolTip.Tip="More actions"
+                AutomationProperties.Name="More track actions">
+          <PathIcon Data="{DynamicResource IconMoreVert}" Width="18" Height="18" />
+        </Button>
+      </Grid>
+    </Border>
+  </DataTemplate>
+
+  <!-- Compact track row with artwork (PlaylistDetailView, SearchView, ArtistDetailView) -->
+  <DataTemplate x:Key="TrackRowCompactTemplate" x:DataType="vm:TrackRowViewModel">
+    <Border Classes="TrackRow" behaviors:MediaContextMenuBehavior.TrackMenu="True">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+        <controls:AsyncArtworkImage Grid.Column="0" Width="40" Height="40" DecodeWidth="96" ArtworkCornerRadius="8" ImageUrl="{Binding ImageUrl}" />
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+          <TextBlock Classes="BodyLarge" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+          <Button Classes="Text" Padding="0" MinHeight="0" HorizontalAlignment="Left" IsVisible="{Binding CanOpenArtist}" Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).OpenTrackArtistCommand}" CommandParameter="{Binding}">
+            <TextBlock Classes="BodySmall" Text="{Binding ArtistName}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+          </Button>
+          <TextBlock Classes="BodySmall" Text="{Binding ArtistName}" IsVisible="{Binding !CanOpenArtist}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+        </StackPanel>
+        <TextBlock Grid.Column="2" Classes="BodySmall" Text="{Binding DurationText}" Foreground="{DynamicResource OnSurfaceVariant}" VerticalAlignment="Center" Margin="8,0" />
+        <Button Grid.Column="3"
+                Classes="TransportIcon"
+                Classes.Active="{Binding IsFavorite}"
+                Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).ToggleTrackFavoriteCommand}"
+                CommandParameter="{Binding}"
+                ToolTip.Tip="Favorite"
+                AutomationProperties.Name="Toggle favorite">
+          <Panel>
+            <PathIcon Data="{DynamicResource IconHeartOutline}" Width="16" Height="16" IsVisible="{Binding !IsFavorite}" />
+            <PathIcon Data="{DynamicResource IconHeart}" Width="16" Height="16" IsVisible="{Binding IsFavorite}" />
+          </Panel>
+        </Button>
+        <Button Grid.Column="4"
+                Classes="TransportIcon"
+                Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).PlayTrackCommand}"
+                CommandParameter="{Binding}"
+                ToolTip.Tip="Play now"
+                AutomationProperties.Name="Play track">
+          <PathIcon Data="{DynamicResource IconPlay}" Width="18" Height="18" />
+        </Button>
+        <Button Grid.Column="5"
+                Classes="TransportIcon"
+                Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).AddToQueueCommand}"
+                CommandParameter="{Binding}"
+                ToolTip.Tip="Add to queue"
+                AutomationProperties.Name="Add to queue">
+          <PathIcon Data="{DynamicResource IconQueueAdd}" Width="18" Height="18" />
+        </Button>
+        <Button Grid.Column="6"
+                Classes="TransportIcon"
+                behaviors:MediaContextMenuBehavior.TrackMenuButton="True"
+                ToolTip.Tip="More actions"
+                AutomationProperties.Name="More track actions">
+          <PathIcon Data="{DynamicResource IconMoreVert}" Width="18" Height="18" />
+        </Button>
+      </Grid>
+    </Border>
+  </DataTemplate>
+
+  <!-- Numbered album track row with disc header (AlbumDetailView) -->
+  <DataTemplate x:Key="AlbumTrackRowTemplate" x:DataType="vm:TrackRowViewModel">
+    <StackPanel Spacing="2">
+      <TextBlock Classes="LabelMedium"
+                 Text="{Binding DiscHeaderText}"
+                 IsVisible="{Binding ShowDiscHeader}"
+                 Foreground="{DynamicResource Primary}"
+                 Margin="10,10,0,4" />
+      <Border Classes="TrackRow" behaviors:MediaContextMenuBehavior.TrackMenu="True">
+        <Grid ColumnDefinitions="32,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+          <TextBlock Grid.Column="0" Classes="BodySmall" Text="{Binding TrackNumberText}" Foreground="{DynamicResource OnSurfaceVariant}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+            <TextBlock Classes="BodyLarge" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+            <TextBlock Classes="BodySmall" Text="{Binding ArtistName}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+          </StackPanel>
+          <TextBlock Grid.Column="2" Classes="BodySmall" Text="{Binding DurationText}" Foreground="{DynamicResource OnSurfaceVariant}" VerticalAlignment="Center" Margin="8,0" />
+          <Button Grid.Column="3"
+                  Classes="TransportIcon"
+                  Classes.Active="{Binding IsFavorite}"
+                  Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).ToggleTrackFavoriteCommand}"
+                  CommandParameter="{Binding}"
+                  ToolTip.Tip="Favorite"
+                  AutomationProperties.Name="Toggle track favorite">
+            <Panel>
+              <PathIcon Data="{DynamicResource IconHeartOutline}" Width="16" Height="16" IsVisible="{Binding !IsFavorite}" />
+              <PathIcon Data="{DynamicResource IconHeart}" Width="16" Height="16" IsVisible="{Binding IsFavorite}" />
+            </Panel>
+          </Button>
+          <Button Grid.Column="4"
+                  Classes="TransportIcon"
+                  Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).PlayTrackCommand}"
+                  CommandParameter="{Binding}"
+                  ToolTip.Tip="Play now"
+                  AutomationProperties.Name="Play track">
+            <PathIcon Data="{DynamicResource IconPlay}" Width="18" Height="18" />
+          </Button>
+          <Button Grid.Column="5"
+                  Classes="TransportIcon"
+                  Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).AddToQueueCommand}"
+                  CommandParameter="{Binding}"
+                  ToolTip.Tip="Add to queue"
+                  AutomationProperties.Name="Add to queue">
+            <PathIcon Data="{DynamicResource IconQueueAdd}" Width="18" Height="18" />
+          </Button>
+          <Button Grid.Column="6"
+                  Classes="TransportIcon"
+                  behaviors:MediaContextMenuBehavior.TrackMenuButton="True"
+                  ToolTip.Tip="More actions"
+                  AutomationProperties.Name="More track actions">
+            <PathIcon Data="{DynamicResource IconMoreVert}" Width="18" Height="18" />
+          </Button>
+        </Grid>
+      </Border>
+    </StackPanel>
+  </DataTemplate>
+
+  <!-- Horizontal row wrapper for square media cards (AlbumsView, PlaylistsView) -->
+  <DataTemplate x:Key="SquareMediaCardRowTemplate" x:DataType="controls:CardRow">
+    <ItemsControl ItemsSource="{Binding Items}"
+                  ItemTemplate="{StaticResource SquareMediaCardTemplate}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <StackPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+    </ItemsControl>
+  </DataTemplate>
+
+  <!-- Horizontal row wrapper for circular artist cards (ArtistsView) -->
+  <DataTemplate x:Key="ArtistCircleCardRowTemplate" x:DataType="controls:CardRow">
+    <ItemsControl ItemsSource="{Binding Items}"
+                  ItemTemplate="{StaticResource ArtistCircleCardTemplate}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <StackPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+    </ItemsControl>
+  </DataTemplate>
+
+</ResourceDictionary>

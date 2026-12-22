@@ -35,25 +35,7 @@
           </ItemsPanelTemplate>
         </ListBox.ItemsPanel>
         <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="controls:CardRow">
-            <ItemsControl ItemsSource="{Binding Items}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <StackPanel Orientation="Horizontal" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:MediaCardViewModel">
-                  <Button Classes="MediaCardButton" Width="168" Click="OnArtistClick" behaviors:MediaContextMenuBehavior.CardMenu="True">
-                    <StackPanel Spacing="10" HorizontalAlignment="Center">
-                      <controls:AsyncArtworkImage Width="144" Height="144" DecodeWidth="240" ArtworkCornerRadius="999" ImageUrl="{Binding ImageUrl}" />
-                      <TextBlock Classes="TitleSmall" Text="{Binding Title}" TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1" />
-                    </StackPanel>
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </DataTemplate>
+          <StaticResource ResourceKey="ArtistCircleCardRowTemplate" />
         </ListBox.ItemTemplate>
       </ListBox>
 

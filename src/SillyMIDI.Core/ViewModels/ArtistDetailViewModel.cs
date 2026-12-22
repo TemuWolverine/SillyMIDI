@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SillyMIDI.MusicAssistant;
@@ -7,8 +8,48 @@ using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
 
-public sealed partial class ArtistDetailViewModel : PageViewModelBase
+public sealed partial class ArtistDetailViewModel : PageViewModelBase, IMediaCardHost, ITrackRowHost
 {
+    ICommand IMediaCardHost.OpenCardCommand => OpenCardCommand;
+    ICommand ITrackRowHost.PlayTrackCommand => PlayTrackCommand;
+    ICommand ITrackRowHost.AddToQueueCommand => AddToQueueCommand;
+    ICommand ITrackRowHost.ToggleTrackFavoriteCommand => ToggleTrackFavoriteCommand;
+    ICommand ITrackRowHost.OpenTrackArtistCommand => OpenTrackArtistCommand;
+    ICommand ITrackRowHost.OpenTrackAlbumCommand => OpenTrackAlbumCommand;
+
+    [RelayCommand]
+    private void OpenTrackArtist(TrackRowViewModel? row)
+    {
+        if (row is { CanOpenArtist: true, PrimaryArtist: { } artist }) _nav.OpenArtist(artist);
+    }
+
+    [RelayCommand]
+    private void OpenTrackAlbum(TrackRowViewModel? row)
+    {
+        if (row is { CanOpenAlbum: true, AlbumItem: { } album }) _nav.OpenAlbum(album);
+    }
+
+    [RelayCommand]
+    private async Task ToggleTrackFavoriteAsync(TrackRowViewModel? row)
+    {
+        if (row is null) return;
+        await _nav.ToggleFavoriteAsync(row.Item);
+        row.IsFavorite = row.Item.Favorite ?? false;
+    }
+
+    [RelayCommand]
+    private void OpenCard(MediaCardViewModel? card)
+    {
+        switch (card?.Item)
+        {
+            case Album album:
+                _nav.OpenAlbum(album);
+                break;
+            case Artist artist:
+                _nav.OpenArtist(artist);
+                break;
+        }
+    }
     public const int MaxDisplayedAlbums = 5;
     public const int MaxDisplayedTracks = 10;
 

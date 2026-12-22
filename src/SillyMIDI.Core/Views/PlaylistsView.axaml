@@ -61,28 +61,7 @@
           </ItemsPanelTemplate>
         </ListBox.ItemsPanel>
         <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="controls:CardRow">
-            <ItemsControl ItemsSource="{Binding Items}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <StackPanel Orientation="Horizontal" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:MediaCardViewModel">
-                  <Button Classes="MediaCardButton" Width="178" Click="OnPlaylistClick" behaviors:MediaContextMenuBehavior.CardMenu="True">
-                    <StackPanel Spacing="10">
-                      <controls:AsyncArtworkImage Width="158" Height="158" DecodeWidth="256" ArtworkCornerRadius="16" ImageUrl="{Binding ImageUrl}" />
-                      <StackPanel Spacing="2">
-                        <TextBlock Classes="TitleSmall" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
-                        <TextBlock Classes="BodySmall" Text="{Binding Subtitle}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
-                      </StackPanel>
-                    </StackPanel>
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </DataTemplate>
+          <StaticResource ResourceKey="SquareMediaCardRowTemplate" />
         </ListBox.ItemTemplate>
       </ListBox>
 

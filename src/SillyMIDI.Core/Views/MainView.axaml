@@ -53,8 +53,8 @@
     <Grid IsVisible="{Binding IsInitializing}" Background="{DynamicResource Background}">
       <StackPanel Spacing="14" HorizontalAlignment="Center" VerticalAlignment="Center">
         <Image Source="avares://SillyMIDI.Core/Assets/logo-256.png"
-               Width="64"
-               Height="64"
+               Width="96"
+               Height="96"
                HorizontalAlignment="Center"
                Stretch="Uniform"
                RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -379,109 +379,13 @@
                 <Panel Grid.Row="1">
                   <ListBox Classes="VirtualizedList"
                            ItemsSource="{Binding ActiveQueueItems}"
+                           ItemTemplate="{StaticResource CompactQueueItemTemplate}"
                            IsVisible="{Binding !IsLoadingQueue}">
                     <ListBox.ItemsPanel>
                       <ItemsPanelTemplate>
                         <VirtualizingStackPanel />
                       </ItemsPanelTemplate>
                     </ListBox.ItemsPanel>
-                    <ListBox.ItemTemplate>
-                      <DataTemplate x:DataType="vm:QueueTrackItemViewModel">
-                        <StackPanel Spacing="2">
-                          <TextBlock Classes="LabelSmall"
-                                     Text="PLAYED"
-                                     IsVisible="{Binding ShowPlayedHeader}"
-                                     Foreground="{DynamicResource OnSurfaceVariant}"
-                                     Opacity="0.7"
-                                     Margin="8,4,0,2" />
-                          <TextBlock Classes="LabelSmall"
-                                     Text="NOW PLAYING"
-                                     IsVisible="{Binding ShowNowPlayingHeader}"
-                                     Foreground="{DynamicResource Primary}"
-                                     FontWeight="SemiBold"
-                                     Margin="8,8,0,2" />
-                          <TextBlock Classes="LabelSmall"
-                                     Text="UP NEXT"
-                                     IsVisible="{Binding ShowUpNextHeader}"
-                                     Foreground="{DynamicResource OnSurfaceVariant}"
-                                     FontWeight="SemiBold"
-                                     Margin="8,8,0,2" />
-                          <Button Background="Transparent"
-                                  BorderThickness="0"
-                                  Padding="0"
-                                  Margin="0,1"
-                                  HorizontalAlignment="Stretch"
-                                  HorizontalContentAlignment="Stretch"
-                                  Click="OnDrawerQueueItemClick"
-                                  behaviors:MediaContextMenuBehavior.QueueItemMenu="True">
-                            <Border Classes="QueueTrackRow"
-                                    Classes.Current="{Binding IsCurrent}"
-                                    Classes.Played="{Binding IsPlayed}"
-                                    Classes.Unavailable="{Binding IsUnavailable}">
-                              <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
-                                <Panel Grid.Column="0" Width="38" Height="38">
-                                  <controls:AsyncArtworkImage Width="38"
-                                                              Height="38"
-                                                              DecodeWidth="96"
-                                                              ArtworkCornerRadius="8"
-                                                              ImageUrl="{Binding ImageUrl}" />
-                                  <Border IsVisible="{Binding IsCurrent}"
-                                          CornerRadius="8"
-                                          Background="#88000000">
-                                    <PathIcon Data="{DynamicResource IconPlay}" Width="16" Height="16" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                  </Border>
-                                  <Border IsVisible="{Binding IsPlayed}"
-                                          CornerRadius="8"
-                                          Background="#66000000">
-                                    <PathIcon Data="{DynamicResource IconCheckCircle}" Width="14" Height="14" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                  </Border>
-                                </Panel>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                                  <StackPanel Orientation="Horizontal" Spacing="4">
-                                    <TextBlock Classes="BodyMedium QueueTitle"
-                                               Text="{Binding Title}"
-                                               TextTrimming="CharacterEllipsis"
-                                               MaxLines="1" />
-                                    <Border IsVisible="{Binding IsNext}"
-                                            CornerRadius="5"
-                                            Padding="4,1"
-                                            VerticalAlignment="Center"
-                                            Background="{DynamicResource SecondaryContainer}">
-                                      <TextBlock Classes="LabelSmall" Text="NEXT" Foreground="{DynamicResource OnSecondaryContainer}" FontSize="9" />
-                                    </Border>
-                                    <Border IsVisible="{Binding IsAutoplay}"
-                                            CornerRadius="5"
-                                            Padding="4,1"
-                                            VerticalAlignment="Center"
-                                            Background="{DynamicResource SurfaceContainerHighest}">
-                                      <TextBlock Classes="LabelSmall" Text="AUTO" Foreground="{DynamicResource OnSurfaceVariant}" FontSize="9" />
-                                    </Border>
-                                  </StackPanel>
-                                  <TextBlock Classes="BodySmall"
-                                             Text="{Binding ArtistName}"
-                                             Foreground="{DynamicResource OnSurfaceVariant}"
-                                             TextTrimming="CharacterEllipsis"
-                                             MaxLines="1" />
-                                </StackPanel>
-                                <TextBlock Grid.Column="2"
-                                           Classes="BodySmall"
-                                           Text="{Binding DurationText}"
-                                           Foreground="{DynamicResource OnSurfaceVariant}"
-                                           VerticalAlignment="Center" />
-                                <Button Grid.Column="3"
-                                        Classes="TransportIcon"
-                                        Width="26" Height="26"
-                                        Click="OnDrawerQueueRemoveClick"
-                                        ToolTip.Tip="Remove"
-                                        AutomationProperties.Name="Remove from queue">
-                                  <PathIcon Data="{DynamicResource IconClose}" Width="14" Height="14" />
-                                </Button>
-                              </Grid>
-                            </Border>
-                          </Button>
-                        </StackPanel>
-                      </DataTemplate>
-                    </ListBox.ItemTemplate>
                   </ListBox>
 
                   <StackPanel IsVisible="{Binding IsLoadingQueue}"

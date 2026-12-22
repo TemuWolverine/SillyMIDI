@@ -29,11 +29,15 @@ public static class MediaContextMenuBehavior
     public static readonly AttachedProperty<bool> QueueItemMenuProperty =
         AvaloniaProperty.RegisterAttached<Control, bool>("QueueItemMenu", typeof(MediaContextMenuBehavior), defaultValue: false);
 
+    public static readonly AttachedProperty<bool> TrackMenuButtonProperty =
+        AvaloniaProperty.RegisterAttached<Button, bool>("TrackMenuButton", typeof(MediaContextMenuBehavior), defaultValue: false);
+
     static MediaContextMenuBehavior()
     {
         TrackMenuProperty.Changed.AddClassHandler<Control>(OnTrackMenuChanged);
         CardMenuProperty.Changed.AddClassHandler<Control>(OnCardMenuChanged);
         QueueItemMenuProperty.Changed.AddClassHandler<Control>(OnQueueItemMenuChanged);
+        TrackMenuButtonProperty.Changed.AddClassHandler<Button>(OnTrackMenuButtonChanged);
     }
 
     public static bool GetTrackMenu(Control element) => element.GetValue(TrackMenuProperty);
@@ -44,6 +48,29 @@ public static class MediaContextMenuBehavior
 
     public static bool GetQueueItemMenu(Control element) => element.GetValue(QueueItemMenuProperty);
     public static void SetQueueItemMenu(Control element, bool value) => element.SetValue(QueueItemMenuProperty, value);
+
+    public static bool GetTrackMenuButton(Button element) => element.GetValue(TrackMenuButtonProperty);
+    public static void SetTrackMenuButton(Button element, bool value) => element.SetValue(TrackMenuButtonProperty, value);
+
+    private static void OnTrackMenuButtonChanged(Button button, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true)
+        {
+            button.Click += OnTrackMenuButtonClick;
+        }
+        else if (e.OldValue is true)
+        {
+            button.Click -= OnTrackMenuButtonClick;
+        }
+    }
+
+    private static void OnTrackMenuButtonClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: TrackRowViewModel row } button)
+        {
+            ShowTrackMenu(button, row);
+        }
+    }
 
     public static void ShowTrackMenu(Control anchor, TrackRowViewModel row)
     {

@@ -8,34 +8,11 @@
              x:Class="SillyMIDI.Views.HomeView"
              x:DataType="vm:HomeViewModel">
   <UserControl.Resources>
-    <DataTemplate x:Key="HomeMediaCardTemplate" x:DataType="vm:MediaCardViewModel">
-      <Button Classes="MediaCardButton" Width="172" Click="OnCardClick" behaviors:MediaContextMenuBehavior.CardMenu="True">
-        <StackPanel Spacing="10">
-          <controls:AsyncArtworkImage Width="152"
-                                      Height="152"
-                                      DecodeWidth="256"
-                                      ArtworkCornerRadius="{Binding CornerRadius}"
-                                      ImageUrl="{Binding ImageUrl}" />
-          <StackPanel Spacing="2">
-            <TextBlock Classes="TitleSmall"
-                       Text="{Binding Title}"
-                       TextTrimming="CharacterEllipsis"
-                       MaxLines="1" />
-            <TextBlock Classes="BodySmall"
-                       Text="{Binding Subtitle}"
-                       Foreground="{DynamicResource OnSurfaceVariant}"
-                       TextTrimming="CharacterEllipsis"
-                       MaxLines="1" />
-          </StackPanel>
-        </StackPanel>
-      </Button>
-    </DataTemplate>
-
     <views:HomeSectionTemplateSelector x:Key="HomeSectionItemsTemplateSelector">
       <views:HomeSectionTemplateSelector.WrapTemplate>
         <DataTemplate x:DataType="vm:RecommendationSectionViewModel">
           <ItemsControl ItemsSource="{Binding Items}"
-                        ItemTemplate="{StaticResource HomeMediaCardTemplate}">
+                        ItemTemplate="{StaticResource SquareMediaCardTemplate}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
                 <WrapPanel />
@@ -48,7 +25,7 @@
         <DataTemplate x:DataType="vm:RecommendationSectionViewModel">
           <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
             <ItemsControl ItemsSource="{Binding Items}"
-                          ItemTemplate="{StaticResource HomeMediaCardTemplate}">
+                          ItemTemplate="{StaticResource SquareMediaCardTemplate}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                   <StackPanel Orientation="Horizontal" Spacing="10" />

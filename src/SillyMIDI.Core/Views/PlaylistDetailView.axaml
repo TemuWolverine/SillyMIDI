@@ -115,36 +115,7 @@
           </ItemsPanelTemplate>
         </ListBox.ItemsPanel>
         <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="vm:TrackRowViewModel">
-            <Border Classes="TrackRow" behaviors:MediaContextMenuBehavior.TrackMenu="True">
-              <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12">
-                <controls:AsyncArtworkImage Grid.Column="0" Width="40" Height="40" DecodeWidth="96" ArtworkCornerRadius="8" ImageUrl="{Binding ImageUrl}" />
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                  <TextBlock Classes="BodyLarge" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
-                  <Button Classes="Text" Padding="0" MinHeight="0" HorizontalAlignment="Left" IsVisible="{Binding CanOpenArtist}" Click="OnTrackArtistClick">
-                    <TextBlock Classes="BodySmall" Text="{Binding ArtistName}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
-                  </Button>
-                  <TextBlock Classes="BodySmall" Text="{Binding ArtistName}" IsVisible="{Binding !CanOpenArtist}" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" MaxLines="1" />
-                </StackPanel>
-                <TextBlock Grid.Column="2" Classes="BodySmall" Text="{Binding DurationText}" Foreground="{DynamicResource OnSurfaceVariant}" VerticalAlignment="Center" Margin="8,0" />
-                <Button Grid.Column="3" Classes="TransportIcon" Classes.Active="{Binding IsFavorite}" Click="OnToggleFavoriteClick" ToolTip.Tip="Favorite" AutomationProperties.Name="Toggle favorite">
-                  <Panel>
-                    <PathIcon Data="{DynamicResource IconHeartOutline}" Width="16" Height="16" IsVisible="{Binding !IsFavorite}" />
-                    <PathIcon Data="{DynamicResource IconHeart}" Width="16" Height="16" IsVisible="{Binding IsFavorite}" />
-                  </Panel>
-                </Button>
-                <Button Grid.Column="4" Classes="TransportIcon" Click="OnPlayTrackClick" ToolTip.Tip="Play now" AutomationProperties.Name="Play track">
-                  <PathIcon Data="{DynamicResource IconPlay}" Width="18" Height="18" />
-                </Button>
-                <Button Grid.Column="5" Classes="TransportIcon" Click="OnAddQueueClick" ToolTip.Tip="Add to queue" AutomationProperties.Name="Add to queue">
-                  <PathIcon Data="{DynamicResource IconQueueAdd}" Width="18" Height="18" />
-                </Button>
-                <Button Grid.Column="6" Classes="TransportIcon" Click="OnMoreClick" ToolTip.Tip="More actions" AutomationProperties.Name="More track actions">
-                  <PathIcon Data="{DynamicResource IconMoreVert}" Width="18" Height="18" />
-                </Button>
-              </Grid>
-            </Border>
-          </DataTemplate>
+          <StaticResource ResourceKey="TrackRowCompactTemplate" />
         </ListBox.ItemTemplate>
       </ListBox>
 

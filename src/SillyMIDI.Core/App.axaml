@@ -3,6 +3,13 @@
              xmlns:theme="using:CCSWE.Avalonia.Material"
              x:Class="SillyMIDI.App"
              RequestedThemeVariant="Default">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://SillyMIDI.Core/Styles/MediaTemplates.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
   <Application.Styles>
     <theme:MaterialTheme />
     <StyleInclude Source="avares://SillyMIDI.Core/Styles/Material3Expressive.axaml" />

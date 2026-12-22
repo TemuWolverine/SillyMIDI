@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SillyMIDI.MusicAssistant;
@@ -7,8 +8,25 @@ using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
 
-public sealed partial class PlaylistDetailViewModel : PageViewModelBase
+public sealed partial class PlaylistDetailViewModel : PageViewModelBase, ITrackRowHost
 {
+    ICommand ITrackRowHost.PlayTrackCommand => PlayTrackCommand;
+    ICommand ITrackRowHost.AddToQueueCommand => AddToQueueCommand;
+    ICommand ITrackRowHost.ToggleTrackFavoriteCommand => ToggleTrackFavoriteCommand;
+    ICommand ITrackRowHost.OpenTrackArtistCommand => OpenTrackArtistCommand;
+    ICommand ITrackRowHost.OpenTrackAlbumCommand => OpenTrackAlbumCommand;
+
+    [RelayCommand]
+    private void OpenTrackArtist(TrackRowViewModel? row)
+    {
+        if (row is { CanOpenArtist: true, PrimaryArtist: { } artist }) _nav.OpenArtist(artist);
+    }
+
+    [RelayCommand]
+    private void OpenTrackAlbum(TrackRowViewModel? row)
+    {
+        if (row is { CanOpenAlbum: true, AlbumItem: { } album }) _nav.OpenAlbum(album);
+    }
     private readonly IMusicAssistantService _service;
     private readonly INavigationService _nav;
     private List<TrackRowViewModel> _allTracks = [];

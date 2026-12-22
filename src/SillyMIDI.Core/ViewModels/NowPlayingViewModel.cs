@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -9,8 +10,12 @@ using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
 
-public sealed partial class NowPlayingViewModel : PageViewModelBase, IDisposable
+public sealed partial class NowPlayingViewModel : PageViewModelBase, IQueueItemHost, IDisposable
 {
+    ICommand IQueueItemHost.PlayQueueItemCommand => PlayQueueItemCommand;
+    ICommand IQueueItemHost.RemoveQueueItemCommand => RemoveQueueItemCommand;
+    ICommand IQueueItemHost.MoveQueueItemUpCommand => MoveQueueItemUpCommand;
+    ICommand IQueueItemHost.MoveQueueItemDownCommand => MoveQueueItemDownCommand;
     private readonly IMusicAssistantService _service;
     private readonly PlaybackBarViewModel _playbackBar;
     private readonly INavigationService _nav;

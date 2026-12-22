@@ -5,6 +5,17 @@
           xmlns:theme="using:CCSWE.Avalonia.Material"
           xmlns:vm="using:SillyMIDI.ViewModels"
           x:DataType="vm:LibraryPageViewModelBase">
+    <UserControl.Resources>
+        <DataTemplate x:Key="FilterCheckOptionTemplate" x:DataType="vm:FilterCheckOptionViewModel">
+            <CheckBox Margin="0,2"
+                      HorizontalAlignment="Stretch"
+                      IsChecked="{Binding IsSelected, Mode=TwoWay}">
+                <TextBlock MaxLines="1"
+                           Text="{Binding Label}"
+                           TextTrimming="CharacterEllipsis" />
+            </CheckBox>
+        </DataTemplate>
+    </UserControl.Resources>
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
         <StackPanel
                   Grid.Column="0"
@@ -101,16 +112,8 @@
                                                   Classes="LabelLarge"
                                                   Foreground="{DynamicResource Primary}"
                                                   Text="Album type" />
-                                        <ItemsControl ItemsSource="{Binding AlbumTypeOptions}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:FilterCheckOptionViewModel">
-                                                    <CheckBox
-                                                              Margin="0,2"
-                                                              Content="{Binding Label}"
-                                                              IsChecked="{Binding IsSelected, Mode=TwoWay}" />
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
+                                        <ItemsControl ItemsSource="{Binding AlbumTypeOptions}"
+                                                      ItemTemplate="{StaticResource FilterCheckOptionTemplate}" />
                                     </StackPanel>
 
                                     <!--  Genre  -->
@@ -185,25 +188,13 @@
                                                           MaxHeight="220"
                                                           Classes="VirtualizedList"
                                                           IsVisible="{Binding HasFilteredGenreOptions}"
-                                                          ItemsSource="{Binding FilteredGenreOptions}">
+                                                          ItemsSource="{Binding FilteredGenreOptions}"
+                                                          ItemTemplate="{StaticResource FilterCheckOptionTemplate}">
                                                     <ListBox.ItemsPanel>
                                                         <ItemsPanelTemplate>
                                                             <VirtualizingStackPanel />
                                                         </ItemsPanelTemplate>
                                                     </ListBox.ItemsPanel>
-                                                    <ListBox.ItemTemplate>
-                                                        <DataTemplate x:DataType="vm:FilterCheckOptionViewModel">
-                                                            <CheckBox
-                                                                      Margin="2,2"
-                                                                      HorizontalAlignment="Stretch"
-                                                                      IsChecked="{Binding IsSelected, Mode=TwoWay}">
-                                                                <TextBlock
-                                                                          MaxLines="1"
-                                                                          Text="{Binding Label}"
-                                                                          TextTrimming="CharacterEllipsis" />
-                                                            </CheckBox>
-                                                        </DataTemplate>
-                                                    </ListBox.ItemTemplate>
                                                 </ListBox>
                                             </StackPanel>
                                         </Border>
@@ -232,16 +223,9 @@
                                                   Foreground="{DynamicResource OnSurfaceVariant}"
                                                   IsVisible="{Binding ShowNoSourcesMessage}"
                                                   Text="No library sources available" />
-                                        <ItemsControl IsVisible="{Binding HasSourceOptions}" ItemsSource="{Binding SourceOptions}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:FilterCheckOptionViewModel">
-                                                    <CheckBox
-                                                              Margin="0,2"
-                                                              Content="{Binding Label}"
-                                                              IsChecked="{Binding IsSelected, Mode=TwoWay}" />
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
+                                        <ItemsControl IsVisible="{Binding HasSourceOptions}"
+                                                      ItemsSource="{Binding SourceOptions}"
+                                                      ItemTemplate="{StaticResource FilterCheckOptionTemplate}" />
                                     </StackPanel>
                                 </StackPanel>
                             </ScrollViewer>

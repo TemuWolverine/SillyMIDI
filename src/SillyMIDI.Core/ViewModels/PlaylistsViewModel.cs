@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
 using SillyMIDI.MusicAssistant.Models;
 using SillyMIDI.MusicAssistant.Models.Enums;
@@ -6,8 +7,9 @@ using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
 
-public sealed partial class PlaylistsViewModel : LibraryPageViewModelBase
+public sealed partial class PlaylistsViewModel : LibraryPageViewModelBase, IMediaCardHost
 {
+    ICommand IMediaCardHost.OpenCardCommand => OpenPlaylistCommand;
     public PlaylistsViewModel(IMusicAssistantService service, INavigationService nav)
         : base(service, nav, "Playlists")
     {

@@ -59,12 +59,4 @@ public partial class ArtistsView : UserControl
         _rowAdapter.UpdateViewportWidth(width);
         _rowAdapter.Attach(vm.Artists);
     }
-
-    private void OnArtistClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is ArtistsViewModel vm && sender is Button { DataContext: MediaCardViewModel card })
-        {
-            vm.OpenArtistCommand.Execute(card);
-        }
-    }
 }

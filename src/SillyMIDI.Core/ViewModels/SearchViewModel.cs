@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -9,8 +10,34 @@ using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
 
-public sealed partial class SearchViewModel : PageViewModelBase, IDisposable
+public sealed partial class SearchViewModel : PageViewModelBase, IMediaCardHost, ITrackRowHost, IDisposable
 {
+    ICommand IMediaCardHost.OpenCardCommand => OpenCardCommand;
+    ICommand ITrackRowHost.PlayTrackCommand => PlayTrackCommand;
+    ICommand ITrackRowHost.AddToQueueCommand => AddToQueueCommand;
+    ICommand ITrackRowHost.ToggleTrackFavoriteCommand => ToggleTrackFavoriteCommand;
+    ICommand ITrackRowHost.OpenTrackArtistCommand => OpenTrackArtistCommand;
+    ICommand ITrackRowHost.OpenTrackAlbumCommand => OpenTrackAlbumCommand;
+
+    [RelayCommand]
+    private void OpenTrackArtist(TrackRowViewModel? row)
+    {
+        if (row is { CanOpenArtist: true, PrimaryArtist: { } artist }) _nav.OpenArtist(artist);
+    }
+
+    [RelayCommand]
+    private void OpenTrackAlbum(TrackRowViewModel? row)
+    {
+        if (row is { CanOpenAlbum: true, AlbumItem: { } album }) _nav.OpenAlbum(album);
+    }
+
+    [RelayCommand]
+    private async Task ToggleTrackFavoriteAsync(TrackRowViewModel? row)
+    {
+        if (row is null) return;
+        await _nav.ToggleFavoriteAsync(row.Item);
+        row.IsFavorite = row.Item.Favorite ?? false;
+    }
     private const int MaxRecentSearches = 10;
 
     private readonly IAppConfigService? _configService;

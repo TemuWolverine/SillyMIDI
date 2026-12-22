@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SillyMIDI.MusicAssistant.Models;
@@ -8,8 +9,9 @@ using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
 
-public sealed partial class HomeViewModel : PageViewModelBase
+public sealed partial class HomeViewModel : PageViewModelBase, IMediaCardHost
 {
+    ICommand IMediaCardHost.OpenCardCommand => OpenCardCommand;
     public const string PeriodWeek = "week";
     public const string PeriodMonth = "month";
     public const string PeriodYear = "year";

@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
 using SillyMIDI.MusicAssistant.Models;
 using SillyMIDI.MusicAssistant.Models.Enums;
@@ -5,8 +6,25 @@ using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
 
-public sealed partial class TracksViewModel : LibraryPageViewModelBase
+public sealed partial class TracksViewModel : LibraryPageViewModelBase, ITrackRowHost
 {
+    ICommand ITrackRowHost.PlayTrackCommand => PlayTrackCommand;
+    ICommand ITrackRowHost.AddToQueueCommand => AddToQueueCommand;
+    ICommand ITrackRowHost.ToggleTrackFavoriteCommand => ToggleFavoriteCommand;
+    ICommand ITrackRowHost.OpenTrackArtistCommand => OpenTrackArtistCommand;
+    ICommand ITrackRowHost.OpenTrackAlbumCommand => OpenTrackAlbumCommand;
+
+    [RelayCommand]
+    private void OpenTrackArtist(TrackRowViewModel? row)
+    {
+        if (row is { CanOpenArtist: true, PrimaryArtist: { } artist }) Navigation.OpenArtist(artist);
+    }
+
+    [RelayCommand]
+    private void OpenTrackAlbum(TrackRowViewModel? row)
+    {
+        if (row is { CanOpenAlbum: true, AlbumItem: { } album }) Navigation.OpenAlbum(album);
+    }
     private readonly IReadOnlyList<TrackRowViewModel>? _scopedTracks;
 
     public TrackSelectionState Selection { get; }

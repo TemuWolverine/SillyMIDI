@@ -41,25 +41,6 @@ public partial class MainView : UserControl
         }
     }
 
-    private void OnDrawerQueueItemClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is MainWindowViewModel vm &&
-            sender is Button { DataContext: QueueTrackItemViewModel item })
-        {
-            _ = vm.NowPlaying.PlayQueueItemCommand.ExecuteAsync(item);
-        }
-    }
-
-    private void OnDrawerQueueRemoveClick(object? sender, RoutedEventArgs e)
-    {
-        e.Handled = true;
-        if (DataContext is MainWindowViewModel vm &&
-            sender is Button { DataContext: QueueTrackItemViewModel item })
-        {
-            _ = vm.NowPlaying.RemoveQueueItemCommand.ExecuteAsync(item);
-        }
-    }
-
     private void OnDrawerSaveQueueClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel vm && sender is Control anchor)

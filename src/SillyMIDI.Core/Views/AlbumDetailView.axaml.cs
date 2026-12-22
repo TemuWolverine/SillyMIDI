@@ -11,38 +11,6 @@ public partial class AlbumDetailView : UserControl
         InitializeComponent();
     }
 
-    private void OnPlayTrackClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is AlbumDetailViewModel vm && sender is Button { DataContext: TrackRowViewModel row })
-        {
-            _ = vm.PlayTrackCommand.ExecuteAsync(row);
-        }
-    }
-
-    private void OnAddQueueClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is AlbumDetailViewModel vm && sender is Button { DataContext: TrackRowViewModel row })
-        {
-            _ = vm.AddToQueueCommand.ExecuteAsync(row);
-        }
-    }
-
-    private void OnToggleFavoriteClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is AlbumDetailViewModel vm && sender is Button { DataContext: TrackRowViewModel row })
-        {
-            _ = vm.ToggleTrackFavoriteCommand.ExecuteAsync(row);
-        }
-    }
-
-    private void OnMoreClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is Button { DataContext: TrackRowViewModel row } button)
-        {
-            SillyMIDI.Behaviors.MediaContextMenuBehavior.ShowTrackMenu(button, row);
-        }
-    }
-
     private void OnTracksSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (DataContext is AlbumDetailViewModel vm && sender is ListBox listBox)

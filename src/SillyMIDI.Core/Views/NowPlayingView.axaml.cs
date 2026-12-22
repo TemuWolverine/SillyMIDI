@@ -70,45 +70,6 @@ public partial class NowPlayingView : UserControl
         }, DispatcherPriority.Background);
     }
 
-    private void OnQueueItemClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is NowPlayingViewModel vm &&
-            sender is Button { DataContext: QueueTrackItemViewModel item })
-        {
-            _ = vm.PlayQueueItemCommand.ExecuteAsync(item);
-        }
-    }
-
-    private void OnQueueMoveUpClick(object? sender, RoutedEventArgs e)
-    {
-        e.Handled = true;
-        if (DataContext is NowPlayingViewModel vm &&
-            sender is Button { DataContext: QueueTrackItemViewModel item })
-        {
-            _ = vm.MoveQueueItemUpCommand.ExecuteAsync(item);
-        }
-    }
-
-    private void OnQueueMoveDownClick(object? sender, RoutedEventArgs e)
-    {
-        e.Handled = true;
-        if (DataContext is NowPlayingViewModel vm &&
-            sender is Button { DataContext: QueueTrackItemViewModel item })
-        {
-            _ = vm.MoveQueueItemDownCommand.ExecuteAsync(item);
-        }
-    }
-
-    private void OnQueueRemoveClick(object? sender, RoutedEventArgs e)
-    {
-        e.Handled = true;
-        if (DataContext is NowPlayingViewModel vm &&
-            sender is Button { DataContext: QueueTrackItemViewModel item })
-        {
-            _ = vm.RemoveQueueItemCommand.ExecuteAsync(item);
-        }
-    }
-
     private void OnSaveQueueAsPlaylistClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is NowPlayingViewModel vm && sender is Control anchor)

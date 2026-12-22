@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -13,8 +14,12 @@ using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
 
-public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
+public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHost, IDisposable
 {
+    ICommand IQueueItemHost.PlayQueueItemCommand => NowPlaying.PlayQueueItemCommand;
+    ICommand IQueueItemHost.RemoveQueueItemCommand => NowPlaying.RemoveQueueItemCommand;
+    ICommand IQueueItemHost.MoveQueueItemUpCommand => NowPlaying.MoveQueueItemUpCommand;
+    ICommand IQueueItemHost.MoveQueueItemDownCommand => NowPlaying.MoveQueueItemDownCommand;
     public const string DefaultWindowTitle = "SillyMIDI";
 
     private readonly IAppConfigService _configService;

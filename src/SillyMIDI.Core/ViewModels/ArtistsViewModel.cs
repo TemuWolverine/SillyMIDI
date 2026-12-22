@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
 using SillyMIDI.MusicAssistant.Models;
 using SillyMIDI.MusicAssistant.Models.Enums;
@@ -5,8 +6,9 @@ using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
 
-public sealed partial class ArtistsViewModel : LibraryPageViewModelBase
+public sealed partial class ArtistsViewModel : LibraryPageViewModelBase, IMediaCardHost
 {
+    ICommand IMediaCardHost.OpenCardCommand => OpenArtistCommand;
     public ArtistsViewModel(IMusicAssistantService service, INavigationService nav)
         : base(service, nav, "Artists")
     {

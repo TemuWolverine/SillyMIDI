@@ -60,14 +60,6 @@ public partial class PlaylistsView : UserControl
         _rowAdapter.Attach(vm.Playlists);
     }
 
-    private void OnPlaylistClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is PlaylistsViewModel vm && sender is Button { DataContext: MediaCardViewModel card })
-        {
-            vm.OpenPlaylistCommand.Execute(card);
-        }
-    }
-
     private void OnCreatePlaylistClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is PlaylistsViewModel vm)
