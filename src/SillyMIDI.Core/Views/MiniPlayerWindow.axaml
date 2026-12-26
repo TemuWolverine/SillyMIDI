@@ -21,6 +21,12 @@
     <Style Selector="Button#PART_FullScreenButton">
       <Setter Property="IsVisible" Value="False" />
     </Style>
+    <Style Selector="chrome|WindowDrawnDecorations TextBlock">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="chrome|WindowDrawnDecorations /template/ TextBlock">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
   </Window.Styles>
   <Grid x:Name="WindowRoot">
     <views:MobileShellView />

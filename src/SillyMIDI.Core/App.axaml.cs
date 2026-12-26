@@ -309,7 +309,7 @@ public sealed class App : Application
 
         if (_miniPlayerWindow is null)
         {
-            _miniPlayerWindow = new MiniPlayerWindow
+            _miniPlayerWindow = new MiniPlayerWindow(_appConfig)
             {
                 DataContext = _mainViewModel,
                 Topmost = _appConfig?.Current.AlwaysOnTop ?? false

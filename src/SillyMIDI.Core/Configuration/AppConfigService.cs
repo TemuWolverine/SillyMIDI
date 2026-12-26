@@ -172,6 +172,16 @@ public sealed class AppConfigService : IAppConfigService, IDisposable
                 Height = wp.Height,
                 IsMaximized = wp.IsMaximized
             }
+            : null,
+        MiniPlayerPlacement = source.MiniPlayerPlacement is { } mp
+            ? new WindowPlacementSettings
+            {
+                X = mp.X,
+                Y = mp.Y,
+                Width = mp.Width,
+                Height = mp.Height,
+                IsMaximized = mp.IsMaximized
+            }
             : null
     };
 

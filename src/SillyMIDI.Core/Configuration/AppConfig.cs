@@ -27,4 +27,6 @@ public sealed class AppConfig
     public SidebarVisibilitySettings SidebarVisibility { get; set; } = new();
 
     public WindowPlacementSettings? WindowPlacement { get; set; }
+
+    public WindowPlacementSettings? MiniPlayerPlacement { get; set; }
 }
