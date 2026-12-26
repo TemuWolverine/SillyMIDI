@@ -35,7 +35,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
 
     private bool _updateBannerDismissed;
     private bool _sendspinBannerDismissed;
-    private bool _syncingNavSelection;
     private bool _syncingConfig;
     private HomeViewModel? _homeViewModel;
     private SearchViewModel? _searchViewModel;
@@ -239,9 +238,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
     public partial bool IsAuthenticated { get; set; }
 
     [ObservableProperty]
-    public partial int SelectedNavIndex { get; set; }
-
-    [ObservableProperty]
     public partial bool IsSettingsSelected { get; set; }
 
     [ObservableProperty]
@@ -357,26 +353,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
     [RelayCommand]
     private void ToggleSidebar() => IsSidebarExpanded = !IsSidebarExpanded;
 
-    partial void OnSelectedNavIndexChanged(int value)
-    {
-        if (_syncingNavSelection || !IsAuthenticated || value < 0)
-        {
-            return;
-        }
-
-        NavigateToIndex(value);
-    }
-
-    public void SelectNavDestination(int index)
-    {
-        if (!IsAuthenticated || index < 0)
-        {
-            return;
-        }
-
-        NavigateToIndex(index);
-    }
-
     [RelayCommand]
     private void NavigateToDestination(SidebarNavDestination destination)
     {
@@ -466,7 +442,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
         ResetLibraryViewModels();
         Settings.UpdateConnectionInfo(_configService.Current.ServerUrl, _service.CurrentUserName);
         IsSettingsSelected = false;
-        SelectedNavIndex = 0;
+        ActiveDestination = SidebarNavDestination.Home;
         IsAuthenticated = true;
         NavigateToIndex(0);
 
@@ -600,7 +576,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
             return;
         }
 
-        SelectedNavIndex = -1;
         ActiveDestination = null;
         IsSettingsSelected = true;
         ShowUpdateBanner = false;
@@ -650,7 +625,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
             return;
         }
 
-        SelectedNavIndex = -1;
         ActiveDestination = null;
         IsSettingsSelected = false;
         _navigation.Push(NowPlaying);
@@ -662,49 +636,42 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
         CanGoBack = _navigation.CanGoBack;
         CanGoForward = _navigation.CanGoForward;
 
-        _syncingNavSelection = true;
-        try
-        {
-            if (ReferenceEquals(CurrentPage, _homeViewModel))
-                SelectedNavIndex = 0;
-            else if (ReferenceEquals(CurrentPage, _searchViewModel))
-                SelectedNavIndex = 1;
-            else if (ReferenceEquals(CurrentPage, _artistsViewModel))
-                SelectedNavIndex = 2;
-            else if (ReferenceEquals(CurrentPage, _albumsViewModel))
-                SelectedNavIndex = 3;
-            else if (ReferenceEquals(CurrentPage, _tracksViewModel))
-                SelectedNavIndex = 4;
-            else if (ReferenceEquals(CurrentPage, _playlistsViewModel))
-                SelectedNavIndex = 5;
-            else if (ReferenceEquals(CurrentPage, _audiobooksViewModel))
-                SelectedNavIndex = 6;
-            else if (ReferenceEquals(CurrentPage, _podcastsViewModel))
-                SelectedNavIndex = 7;
-            else if (ReferenceEquals(CurrentPage, _radioViewModel))
-                SelectedNavIndex = 8;
-            else if (ReferenceEquals(CurrentPage, _genresViewModel))
-                SelectedNavIndex = 9;
+        if (ReferenceEquals(CurrentPage, _homeViewModel))
+            ActiveDestination = SidebarNavDestination.Home;
+        else if (ReferenceEquals(CurrentPage, _searchViewModel))
+            ActiveDestination = SidebarNavDestination.Search;
+        else if (ReferenceEquals(CurrentPage, _artistsViewModel))
+            ActiveDestination = SidebarNavDestination.Artists;
+        else if (ReferenceEquals(CurrentPage, _albumsViewModel))
+            ActiveDestination = SidebarNavDestination.Albums;
+        else if (ReferenceEquals(CurrentPage, _tracksViewModel))
+            ActiveDestination = SidebarNavDestination.Tracks;
+        else if (ReferenceEquals(CurrentPage, _playlistsViewModel))
+            ActiveDestination = SidebarNavDestination.Playlists;
+        else if (ReferenceEquals(CurrentPage, _audiobooksViewModel))
+            ActiveDestination = SidebarNavDestination.Audiobooks;
+        else if (ReferenceEquals(CurrentPage, _podcastsViewModel))
+            ActiveDestination = SidebarNavDestination.Podcasts;
+        else if (ReferenceEquals(CurrentPage, _radioViewModel))
+            ActiveDestination = SidebarNavDestination.Radio;
+        else if (ReferenceEquals(CurrentPage, _genresViewModel))
+            ActiveDestination = SidebarNavDestination.Genres;
+        else if (ReferenceEquals(CurrentPage, Settings) || ReferenceEquals(CurrentPage, NowPlaying))
+            ActiveDestination = null;
 
-            ActiveDestination = SelectedNavIndex >= 0 ? (SidebarNavDestination)SelectedNavIndex : null;
-            IsSettingsSelected = ReferenceEquals(CurrentPage, Settings);
+        IsSettingsSelected = ReferenceEquals(CurrentPage, Settings);
 
-            if (ReferenceEquals(CurrentPage, _homeViewModel))
-                ActiveMobileTab = MobileTab.Home;
-            else if (ReferenceEquals(CurrentPage, _searchViewModel))
-                ActiveMobileTab = MobileTab.Search;
-            else if (ReferenceEquals(CurrentPage, _libraryHubViewModel))
-                ActiveMobileTab = MobileTab.Library;
-            else if (ReferenceEquals(CurrentPage, _playersPageViewModel))
-                ActiveMobileTab = MobileTab.Players;
-            else if (ReferenceEquals(CurrentPage, Settings))
-                ActiveMobileTab = MobileTab.Settings;
-            UpdateSendspinPairingBanner();
-        }
-        finally
-        {
-            _syncingNavSelection = false;
-        }
+        if (ReferenceEquals(CurrentPage, _homeViewModel))
+            ActiveMobileTab = MobileTab.Home;
+        else if (ReferenceEquals(CurrentPage, _searchViewModel))
+            ActiveMobileTab = MobileTab.Search;
+        else if (ReferenceEquals(CurrentPage, _libraryHubViewModel))
+            ActiveMobileTab = MobileTab.Library;
+        else if (ReferenceEquals(CurrentPage, _playersPageViewModel))
+            ActiveMobileTab = MobileTab.Players;
+        else if (ReferenceEquals(CurrentPage, Settings))
+            ActiveMobileTab = MobileTab.Settings;
+        UpdateSendspinPairingBanner();
     }
 
     private void OnFavoriteChanged(SillyMIDI.MusicAssistant.Models.MediaItemBase item)

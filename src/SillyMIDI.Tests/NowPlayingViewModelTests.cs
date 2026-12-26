@@ -321,7 +321,7 @@ public sealed class NowPlayingViewModelTests
                 Assert.Same(vm.NowPlaying, vm.CurrentPage);
                 Assert.True(vm.CanGoBack);
                 Assert.False(vm.IsSettingsSelected);
-                Assert.Equal(-1, vm.SelectedNavIndex);
+                Assert.Null(vm.ActiveDestination);
             }
         }
         finally

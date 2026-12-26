@@ -70,7 +70,9 @@
       <StreamGeometry x:Key="IconCopy">M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z</StreamGeometry>
       <StreamGeometry x:Key="IconMenu">M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z</StreamGeometry>
       <StreamGeometry x:Key="IconMenuOpen">M3 18h13v-2H3v2zm0-5h10v-2H3v2zm0-7v2h13V6H3zm18 9.59L17.42 12 21 8.41 19.59 7l-5 5 5 5L21 15.59z</StreamGeometry>
-      <StreamGeometry x:Key="IconLibrary">M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-1 9h-4v4h-2v-4H9V9h4V5h2v4h4v2z</StreamGeometry>
+      <StreamGeometry x:Key="IconLibrary">M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 5h-3v5.5a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1 2.5-2.5c.57 0 1.08.19 1.5.51V5h4v2zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6z</StreamGeometry>
+      <StreamGeometry x:Key="IconTrayPlus">M2 12h2v5h16v-5h2v5c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2v-5zm9-9h2v5.17l2.59-2.58L17 7l-5 5-5-5 1.41-1.41L11 8.17V3z</StreamGeometry>
+      <StreamGeometry x:Key="IconPlaylistPlus">M3 16h7v-2H3v2zm15-2v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zM3 6v2h11V6H3zm0 4v2h11v-2H3z</StreamGeometry>
 
     <!-- Expressive shape tokens -->
     <CornerRadius x:Key="M3EShellRadius">24</CornerRadius>
@@ -221,6 +223,37 @@
   </Style>
   <Style Selector="Border.NavigationRailContainer.Expanded">
     <Setter Property="Width" Value="212" />
+  </Style>
+
+  <!-- Slide-up bottom sheet context menu styles (shared by desktop and mobile shells) -->
+  <Style Selector="Border.BottomSheetPanel">
+    <Setter Property="RenderTransform" Value="translateY(420px)" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Border.BottomSheetPanel.Open">
+    <Setter Property="RenderTransform" Value="translateY(0px)" />
+  </Style>
+  <Style Selector="Button.BottomSheetAction">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource OnSurface}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="16,12" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="FontSize" Value="14" />
+  </Style>
+  <Style Selector="Button.BottomSheetAction:pointerover">
+    <Setter Property="Background" Value="{DynamicResource SurfaceContainerHighest}" />
+  </Style>
+
+  <!-- Track selection bar minimal icon visibility (hidden on desktop) -->
+  <Style Selector="PathIcon.SelectionBarMinimalIcon">
+    <Setter Property="IsVisible" Value="False" />
   </Style>
 
   <!-- Minimal-mode queue & hero overflow buttons (hidden on desktop) -->

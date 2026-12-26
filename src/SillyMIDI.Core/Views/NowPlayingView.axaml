@@ -30,7 +30,7 @@
         <Border CornerRadius="16"
                 Padding="16,12"
                 HorizontalAlignment="Stretch"
-                Background="{DynamicResource NowPlayingTrackScrim}">
+                Background="Transparent">
           <StackPanel Spacing="6" HorizontalAlignment="Stretch">
             <TextBlock Classes="HeadlineMedium"
                        Text="{Binding TrackTitle}"
@@ -145,6 +145,7 @@
                     Width="NaN"
                     MinWidth="38"
                     Padding="10,0"
+                    behaviors:MediaContextMenuBehavior.SleepTimerMenuButton="True"
                     ToolTip.Tip="Sleep timer"
                     AutomationProperties.Name="Sleep timer">
               <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
@@ -154,73 +155,17 @@
                            IsVisible="{Binding PlaybackBar.IsSleepTimerActive}"
                            VerticalAlignment="Center" />
               </StackPanel>
-              <Button.Flyout>
-                <Flyout Placement="Bottom">
-                  <StackPanel Width="200" Spacing="6" Margin="4">
-                    <TextBlock Classes="TitleSmall" Text="Sleep timer" />
-                    <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="15 minutes" Command="{Binding PlaybackBar.SetSleepTimerMinutesCommand}">
-                      <Button.CommandParameter><x:Int32>15</x:Int32></Button.CommandParameter>
-                    </Button>
-                    <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="30 minutes" Command="{Binding PlaybackBar.SetSleepTimerMinutesCommand}">
-                      <Button.CommandParameter><x:Int32>30</x:Int32></Button.CommandParameter>
-                    </Button>
-                    <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="45 minutes" Command="{Binding PlaybackBar.SetSleepTimerMinutesCommand}">
-                      <Button.CommandParameter><x:Int32>45</x:Int32></Button.CommandParameter>
-                    </Button>
-                    <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="60 minutes" Command="{Binding PlaybackBar.SetSleepTimerMinutesCommand}">
-                      <Button.CommandParameter><x:Int32>60</x:Int32></Button.CommandParameter>
-                    </Button>
-                    <Button Classes="Text" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Content="End of track" Command="{Binding PlaybackBar.SetSleepTimerEndOfTrackCommand}" />
-                    <Button Classes="FilledTonal" HorizontalAlignment="Stretch" Content="Cancel timer" IsVisible="{Binding PlaybackBar.IsSleepTimerActive}" Command="{Binding PlaybackBar.CancelSleepTimerCommand}" />
-                  </StackPanel>
-                </Flyout>
-              </Button.Flyout>
             </Button>
             <Button Classes="Text"
                     Padding="8,4"
                     MinHeight="32"
+                    behaviors:MediaContextMenuBehavior.QueuePlaybackMenuButton="True"
                     ToolTip.Tip="Queue playback options"
                     AutomationProperties.Name="Queue playback options">
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <PathIcon Data="{DynamicResource IconSpeed}" Width="18" Height="18" IsVisible="{Binding !PlaybackBar.CanAdjustPlaybackSpeed}" />
                 <TextBlock Classes="LabelLarge" Text="{Binding PlaybackBar.PlaybackSpeedText}" IsVisible="{Binding PlaybackBar.CanAdjustPlaybackSpeed}" VerticalAlignment="Center" />
               </StackPanel>
-              <Button.Flyout>
-                <Flyout Placement="Bottom">
-                  <StackPanel Width="220" Spacing="8" Margin="4">
-                    <StackPanel Spacing="6" IsVisible="{Binding PlaybackBar.CanAdjustPlaybackSpeed}">
-                      <TextBlock Classes="TitleSmall" Text="Playback speed" />
-                      <WrapPanel>
-                        <Button Classes="Text" Content="0.75×" Padding="8,4" Command="{Binding PlaybackBar.SetPlaybackSpeedCommand}">
-                          <Button.CommandParameter><x:Double>0.75</x:Double></Button.CommandParameter>
-                        </Button>
-                        <Button Classes="Text" Content="1.0×" Padding="8,4" Command="{Binding PlaybackBar.SetPlaybackSpeedCommand}">
-                          <Button.CommandParameter><x:Double>1.0</x:Double></Button.CommandParameter>
-                        </Button>
-                        <Button Classes="Text" Content="1.25×" Padding="8,4" Command="{Binding PlaybackBar.SetPlaybackSpeedCommand}">
-                          <Button.CommandParameter><x:Double>1.25</x:Double></Button.CommandParameter>
-                        </Button>
-                        <Button Classes="Text" Content="1.5×" Padding="8,4" Command="{Binding PlaybackBar.SetPlaybackSpeedCommand}">
-                          <Button.CommandParameter><x:Double>1.5</x:Double></Button.CommandParameter>
-                        </Button>
-                        <Button Classes="Text" Content="2.0×" Padding="8,4" Command="{Binding PlaybackBar.SetPlaybackSpeedCommand}">
-                          <Button.CommandParameter><x:Double>2.0</x:Double></Button.CommandParameter>
-                        </Button>
-                      </WrapPanel>
-                      <Separator />
-                    </StackPanel>
-                    <TextBlock Classes="TitleSmall" Text="Queue playback" />
-                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding PlaybackBar.CrossfadeAvailable}">
-                      <TextBlock Grid.Column="0" Classes="BodyMedium" Text="Crossfade" VerticalAlignment="Center" />
-                      <ToggleSwitch Grid.Column="1" IsChecked="{Binding PlaybackBar.CrossfadeEnabled, Mode=OneWay}" Command="{Binding PlaybackBar.ToggleCrossfadeCommand}" OnContent="" OffContent="" />
-                    </Grid>
-                    <Grid ColumnDefinitions="*,Auto">
-                      <TextBlock Grid.Column="0" Classes="BodyMedium" Text="Autoplay" VerticalAlignment="Center" />
-                      <ToggleSwitch Grid.Column="1" IsChecked="{Binding PlaybackBar.AutoplayEnabled, Mode=OneWay}" Command="{Binding PlaybackBar.ToggleAutoplayCommand}" OnContent="" OffContent="" />
-                    </Grid>
-                  </StackPanel>
-                </Flyout>
-              </Button.Flyout>
             </Button>
           </StackPanel>
         </StackPanel>

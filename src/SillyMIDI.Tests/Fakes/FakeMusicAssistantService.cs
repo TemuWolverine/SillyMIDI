@@ -216,10 +216,27 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
         IReadOnlyList<string>? Providers);
 
     private readonly object _queryLock = new();
+    public object QueryLock => _queryLock;
     public List<RecordedLibraryQuery> ArtistQueries { get; } = [];
     public List<RecordedLibraryQuery> AlbumQueries { get; } = [];
     public List<RecordedLibraryQuery> TrackQueries { get; } = [];
     public List<RecordedLibraryQuery> PlaylistQueries { get; } = [];
+
+    public RecordedLibraryQuery GetLastQuery(List<RecordedLibraryQuery> queries)
+    {
+        lock (_queryLock)
+        {
+            return queries[^1];
+        }
+    }
+
+    public int GetQueryCount(List<RecordedLibraryQuery> queries)
+    {
+        lock (_queryLock)
+        {
+            return queries.Count;
+        }
+    }
     public List<RecordedLibraryQuery> AudiobookQueries { get; } = [];
     public List<RecordedLibraryQuery> PodcastQueries { get; } = [];
     public List<RecordedLibraryQuery> RadioQueries { get; } = [];
@@ -242,7 +259,8 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
         bool favoriteOnly = false,
         OrderBy order = OrderBy.name,
         IReadOnlyList<int>? genreIds = null,
-        IReadOnlyList<string>? providers = null)
+        IReadOnlyList<string>? providers = null,
+        CancellationToken cancellationToken = default)
     {
         lock (_queryLock)
         {
@@ -291,7 +309,8 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
         OrderBy order = OrderBy.name,
         IReadOnlyList<int>? genreIds = null,
         IReadOnlyList<AlbumType>? albumTypes = null,
-        IReadOnlyList<string>? providers = null)
+        IReadOnlyList<string>? providers = null,
+        CancellationToken cancellationToken = default)
     {
         lock (_queryLock)
         {
@@ -311,7 +330,8 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
         bool favoriteOnly = false,
         OrderBy order = OrderBy.name,
         IReadOnlyList<int>? genreIds = null,
-        IReadOnlyList<string>? providers = null)
+        IReadOnlyList<string>? providers = null,
+        CancellationToken cancellationToken = default)
     {
         LastGetTracksThreadId = Environment.CurrentManagedThreadId;
         lock (_queryLock)

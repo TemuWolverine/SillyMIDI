@@ -67,16 +67,16 @@ public sealed class Phase1ResilienceTests
         public Task<IReadOnlyList<Item>> GetRecentlyPlayedAsync(int limit = 20) => _inner.GetRecentlyPlayedAsync(limit);
         public Task<IReadOnlyList<TopItemResult>> GetTopItemsAsync(MediaType mediaType, string period = "month", int limit = 12, CancellationToken cancellationToken = default) => _inner.GetTopItemsAsync(mediaType, period, limit, cancellationToken);
         public Task<Search> SearchAsync(string query, int limit = 25, bool libraryOnly = false) => _inner.SearchAsync(query, limit, libraryOnly);
-        public Task<IReadOnlyList<Artist>> GetArtistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null)
-            => _inner.GetArtistsAsync(limit, offset, favoriteOnly, order, genreIds, providers);
+        public Task<IReadOnlyList<Artist>> GetArtistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null, CancellationToken cancellationToken = default)
+            => _inner.GetArtistsAsync(limit, offset, favoriteOnly, order, genreIds, providers, cancellationToken);
         public Task<IReadOnlyList<Album>> GetArtistAlbumsAsync(string artistId, string provider) => _inner.GetArtistAlbumsAsync(artistId, provider);
         public Task<IReadOnlyList<Item>> GetArtistTracksAsync(string artistId, string provider) => _inner.GetArtistTracksAsync(artistId, provider);
         public Task<IReadOnlyList<Artist>> GetSimilarArtistsAsync(string artistId, string provider) => _inner.GetSimilarArtistsAsync(artistId, provider);
-        public Task<IReadOnlyList<Album>> GetAlbumsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<AlbumType>? albumTypes = null, IReadOnlyList<string>? providers = null)
-            => _inner.GetAlbumsAsync(limit, offset, favoriteOnly, order, genreIds, albumTypes, providers);
+        public Task<IReadOnlyList<Album>> GetAlbumsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<AlbumType>? albumTypes = null, IReadOnlyList<string>? providers = null, CancellationToken cancellationToken = default)
+            => _inner.GetAlbumsAsync(limit, offset, favoriteOnly, order, genreIds, albumTypes, providers, cancellationToken);
         public Task<IReadOnlyList<Item>> GetAlbumTracksAsync(string albumId, string provider) => _inner.GetAlbumTracksAsync(albumId, provider);
-        public Task<IReadOnlyList<Item>> GetTracksAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null)
-            => _inner.GetTracksAsync(limit, offset, favoriteOnly, order, genreIds, providers);
+        public Task<IReadOnlyList<Item>> GetTracksAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null, CancellationToken cancellationToken = default)
+            => _inner.GetTracksAsync(limit, offset, favoriteOnly, order, genreIds, providers, cancellationToken);
         public Task<IReadOnlyList<Playlist>> GetPlaylistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null)
             => _inner.GetPlaylistsAsync(limit, offset, favoriteOnly, order, genreIds, providers);
         public Task<IReadOnlyList<Item>> GetPlaylistTracksAsync(string playlistId, string provider) => _inner.GetPlaylistTracksAsync(playlistId, provider);
@@ -155,13 +155,13 @@ public sealed class Phase1ResilienceTests
         public Task SetPlaybackSpeedAsync(string queueId, double speed) => _inner.SetPlaybackSpeedAsync(queueId, speed);
         public Task SetPowerAsync(string playerId, bool powered) => _inner.SetPowerAsync(playerId, powered);
         public Task<Search> SearchAsync(string query, int limit = 25, bool libraryOnly = false) => _inner.SearchAsync(query, limit, libraryOnly);
-        public Task<IReadOnlyList<Artist>> GetArtistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null) => _inner.GetArtistsAsync(limit, offset, favoriteOnly, order, genreIds, providers);
+        public Task<IReadOnlyList<Artist>> GetArtistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null, CancellationToken cancellationToken = default) => _inner.GetArtistsAsync(limit, offset, favoriteOnly, order, genreIds, providers, cancellationToken);
         public Task<IReadOnlyList<Album>> GetArtistAlbumsAsync(string artistId, string provider) => _inner.GetArtistAlbumsAsync(artistId, provider);
         public Task<IReadOnlyList<Item>> GetArtistTracksAsync(string artistId, string provider) => _inner.GetArtistTracksAsync(artistId, provider);
         public Task<IReadOnlyList<Artist>> GetSimilarArtistsAsync(string artistId, string provider) => _inner.GetSimilarArtistsAsync(artistId, provider);
-        public Task<IReadOnlyList<Album>> GetAlbumsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<AlbumType>? albumTypes = null, IReadOnlyList<string>? providers = null) => _inner.GetAlbumsAsync(limit, offset, favoriteOnly, order, genreIds, albumTypes, providers);
+        public Task<IReadOnlyList<Album>> GetAlbumsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<AlbumType>? albumTypes = null, IReadOnlyList<string>? providers = null, CancellationToken cancellationToken = default) => _inner.GetAlbumsAsync(limit, offset, favoriteOnly, order, genreIds, albumTypes, providers, cancellationToken);
         public Task<IReadOnlyList<Item>> GetAlbumTracksAsync(string albumId, string provider) => _inner.GetAlbumTracksAsync(albumId, provider);
-        public Task<IReadOnlyList<Item>> GetTracksAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null) => _inner.GetTracksAsync(limit, offset, favoriteOnly, order, genreIds, providers);
+        public Task<IReadOnlyList<Item>> GetTracksAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null, CancellationToken cancellationToken = default) => _inner.GetTracksAsync(limit, offset, favoriteOnly, order, genreIds, providers, cancellationToken);
         public Task<IReadOnlyList<Playlist>> GetPlaylistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null) => _inner.GetPlaylistsAsync(limit, offset, favoriteOnly, order, genreIds, providers);
         public Task<IReadOnlyList<Item>> GetPlaylistTracksAsync(string playlistId, string provider) => _inner.GetPlaylistTracksAsync(playlistId, provider);
         public Task<IReadOnlyList<Genre>> GetGenresAsync(MediaType? mediaType = null, CancellationToken cancellationToken = default) => _inner.GetGenresAsync(mediaType, cancellationToken);

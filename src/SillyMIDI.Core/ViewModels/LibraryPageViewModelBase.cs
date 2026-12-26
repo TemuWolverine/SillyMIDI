@@ -277,7 +277,7 @@ public abstract partial class LibraryPageViewModelBase : PageViewModelBase
         var oldCts = Interlocked.Exchange(ref _filterDebounceCts, new CancellationTokenSource());
         if (oldCts is not null)
         {
-            try { oldCts.Cancel(); } catch { }
+            try { oldCts.Cancel(); } catch (ObjectDisposedException) { }
             oldCts.Dispose();
         }
 
@@ -318,7 +318,7 @@ public abstract partial class LibraryPageViewModelBase : PageViewModelBase
         var oldCts = Interlocked.Exchange(ref _filterDebounceCts, null);
         if (oldCts is not null)
         {
-            try { oldCts.Cancel(); } catch { }
+            try { oldCts.Cancel(); } catch (ObjectDisposedException) { }
             oldCts.Dispose();
         }
     }

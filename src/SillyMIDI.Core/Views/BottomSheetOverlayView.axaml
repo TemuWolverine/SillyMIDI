@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SillyMIDI.ViewModels"
+             x:Class="SillyMIDI.Views.BottomSheetOverlayView"
+             IsVisible="False">
+  <Panel>
+    <Border Background="#99000000"
+            PointerPressed="OnBackdropPressed" />
+    <Border x:Name="SheetPanel"
+            Classes="BottomSheetPanel"
+            VerticalAlignment="Bottom"
+            HorizontalAlignment="Stretch"
+            CornerRadius="24,24,0,0"
+            Padding="12,10,12,16"
+            Background="{DynamicResource SurfaceContainerHigh}">
+      <StackPanel Spacing="6">
+        <Border Width="36"
+                Height="4"
+                CornerRadius="2"
+                HorizontalAlignment="Center"
+                Margin="0,0,0,6"
+                Background="{DynamicResource OnSurfaceVariant}"
+                Opacity="0.4" />
+        <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
+          <ItemsControl x:Name="SheetItems">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:BottomSheetMenuItem">
+                <Panel>
+                  <Border IsVisible="{Binding IsSeparator}"
+                          Height="1"
+                          Margin="12,4"
+                          Background="{DynamicResource OutlineVariant}"
+                          Opacity="0.6" />
+                  <Button Classes="BottomSheetAction"
+                          IsVisible="{Binding IsAction}"
+                          IsEnabled="{Binding IsEnabled}"
+                          Content="{Binding Label}"
+                          Click="OnItemClick" />
+                </Panel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </StackPanel>
+    </Border>
+  </Panel>
+</UserControl>

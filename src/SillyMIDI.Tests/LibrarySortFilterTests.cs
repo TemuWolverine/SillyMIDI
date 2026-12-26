@@ -10,12 +10,12 @@ namespace SillyMIDI.Tests;
 
 public sealed class LibrarySortFilterTests
 {
-    private static async Task WaitForQueryCountAsync(List<FakeMusicAssistantService.RecordedLibraryQuery> queries, int expectedCount)
+    private static async Task WaitForQueryCountAsync(FakeMusicAssistantService fake, List<FakeMusicAssistantService.RecordedLibraryQuery> queries, int expectedCount)
     {
         var deadline = DateTime.UtcNow.AddSeconds(2);
         while (DateTime.UtcNow < deadline)
         {
-            if (queries.Count >= expectedCount)
+            if (fake.GetQueryCount(queries) >= expectedCount)
             {
                 return;
             }
@@ -23,7 +23,8 @@ public sealed class LibrarySortFilterTests
             await Task.Delay(10);
         }
 
-        Assert.True(queries.Count >= expectedCount, $"Expected at least {expectedCount} queries, got {queries.Count}.");
+        var actual = fake.GetQueryCount(queries);
+        Assert.True(actual >= expectedCount, $"Expected at least {expectedCount} queries, got {actual}.");
     }
 
     [Fact]
@@ -97,18 +98,18 @@ public sealed class LibrarySortFilterTests
         // Toggle sort order to Duration (Desc)
         var durationDesc = LibrarySortOptions.All.Single(o => o.Value == OrderBy.duration_desc);
         vm.SelectedSortOption = durationDesc;
-        await WaitForQueryCountAsync(fake.AlbumQueries, 2);
+        await WaitForQueryCountAsync(fake, fake.AlbumQueries, 2);
         Assert.Equal(OrderBy.duration_desc, fake.AlbumQueries[^1].OrderBy);
 
         // Check favorites, genre, album type, and library source checkboxes
         vm.FavoritesOnly = true;
-        await WaitForQueryCountAsync(fake.AlbumQueries, 3);
+        await WaitForQueryCountAsync(fake, fake.AlbumQueries, 3);
         vm.GenreOptions.Single(g => g.Label == "Rock").IsSelected = true;
-        await WaitForQueryCountAsync(fake.AlbumQueries, 4);
+        await WaitForQueryCountAsync(fake, fake.AlbumQueries, 4);
         vm.AlbumTypeOptions.Single(t => t.AlbumType == AlbumType.Ep).IsSelected = true;
-        await WaitForQueryCountAsync(fake.AlbumQueries, 5);
+        await WaitForQueryCountAsync(fake, fake.AlbumQueries, 5);
         vm.SourceOptions.Single(s => s.Label == "Tidal").IsSelected = true;
-        await WaitForQueryCountAsync(fake.AlbumQueries, 6);
+        await WaitForQueryCountAsync(fake, fake.AlbumQueries, 6);
 
         Assert.Equal(4, vm.ActiveFilterCount);
         Assert.True(vm.HasActiveFilters);
@@ -135,7 +136,7 @@ public sealed class LibrarySortFilterTests
         // Clear filters resets all checkboxes and fires exactly one reload
         var countBeforeClear = fake.AlbumQueries.Count;
         vm.ClearFiltersCommand.Execute(null);
-        await WaitForQueryCountAsync(fake.AlbumQueries, countBeforeClear + 1);
+        await WaitForQueryCountAsync(fake, fake.AlbumQueries, countBeforeClear + 1);
         await Task.Delay(30);
 
         Assert.Equal(countBeforeClear + 1, fake.AlbumQueries.Count);
@@ -180,13 +181,13 @@ public sealed class LibrarySortFilterTests
 
         // Apply sort, favorite, genre, source on Artists
         artists.SelectedSortOption = LibrarySortOptions.All.Single(o => o.Value == OrderBy.last_played_desc);
-        await WaitForQueryCountAsync(fake.ArtistQueries, 2);
+        await WaitForQueryCountAsync(fake, fake.ArtistQueries, 2);
         artists.GenreOptions[0].IsSelected = true;
-        await WaitForQueryCountAsync(fake.ArtistQueries, 3);
+        await WaitForQueryCountAsync(fake, fake.ArtistQueries, 3);
         artists.SourceOptions[0].IsSelected = true;
-        await WaitForQueryCountAsync(fake.ArtistQueries, 4);
+        await WaitForQueryCountAsync(fake, fake.ArtistQueries, 4);
         artists.FavoritesOnly = true;
-        await WaitForQueryCountAsync(fake.ArtistQueries, 5);
+        await WaitForQueryCountAsync(fake, fake.ArtistQueries, 5);
 
         var artistQuery = fake.ArtistQueries[^1];
         Assert.Equal(OrderBy.last_played_desc, artistQuery.OrderBy);
@@ -196,13 +197,13 @@ public sealed class LibrarySortFilterTests
 
         // Tracks
         tracks.SelectedSortOption = LibrarySortOptions.All.Single(o => o.Value == OrderBy.timestamp_added_desc);
-        await WaitForQueryCountAsync(fake.TrackQueries, 2);
+        await WaitForQueryCountAsync(fake, fake.TrackQueries, 2);
         tracks.GenreOptions[0].IsSelected = true;
-        await WaitForQueryCountAsync(fake.TrackQueries, 3);
+        await WaitForQueryCountAsync(fake, fake.TrackQueries, 3);
         tracks.SourceOptions[0].IsSelected = true;
-        await WaitForQueryCountAsync(fake.TrackQueries, 4);
+        await WaitForQueryCountAsync(fake, fake.TrackQueries, 4);
         tracks.FavoritesOnly = true;
-        await WaitForQueryCountAsync(fake.TrackQueries, 5);
+        await WaitForQueryCountAsync(fake, fake.TrackQueries, 5);
 
         var trackQuery = fake.TrackQueries[^1];
         Assert.Equal(OrderBy.timestamp_added_desc, trackQuery.OrderBy);
@@ -212,13 +213,13 @@ public sealed class LibrarySortFilterTests
 
         // Playlists
         playlists.SelectedSortOption = LibrarySortOptions.All.Single(o => o.Value == OrderBy.name_desc);
-        await WaitForQueryCountAsync(fake.PlaylistQueries, 2);
+        await WaitForQueryCountAsync(fake, fake.PlaylistQueries, 2);
         playlists.GenreOptions[0].IsSelected = true;
-        await WaitForQueryCountAsync(fake.PlaylistQueries, 3);
+        await WaitForQueryCountAsync(fake, fake.PlaylistQueries, 3);
         playlists.SourceOptions[0].IsSelected = true;
-        await WaitForQueryCountAsync(fake.PlaylistQueries, 4);
+        await WaitForQueryCountAsync(fake, fake.PlaylistQueries, 4);
         playlists.FavoritesOnly = true;
-        await WaitForQueryCountAsync(fake.PlaylistQueries, 5);
+        await WaitForQueryCountAsync(fake, fake.PlaylistQueries, 5);
 
         var playlistQuery = fake.PlaylistQueries[^1];
         Assert.Equal(OrderBy.name_desc, playlistQuery.OrderBy);
@@ -239,14 +240,14 @@ public sealed class LibrarySortFilterTests
         {
             if (vm.SelectedSortOption == option)
             {
-                Assert.Equal(option.Value, fake.AlbumQueries[^1].OrderBy);
+                Assert.Equal(option.Value, fake.GetLastQuery(fake.AlbumQueries).OrderBy);
                 continue;
             }
 
             vm.SelectedSortOption = option;
             expectedCount++;
-            await WaitForQueryCountAsync(fake.AlbumQueries, expectedCount);
-            Assert.Equal(option.Value, fake.AlbumQueries[^1].OrderBy);
+            await WaitForQueryCountAsync(fake, fake.AlbumQueries, expectedCount);
+            Assert.Equal(option.Value, fake.GetLastQuery(fake.AlbumQueries).OrderBy);
         }
     }
 

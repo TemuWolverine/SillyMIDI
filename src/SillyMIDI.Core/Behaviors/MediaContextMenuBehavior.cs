@@ -38,6 +38,12 @@ public static class MediaContextMenuBehavior
     public static readonly AttachedProperty<bool> HeroMenuButtonProperty =
         AvaloniaProperty.RegisterAttached<Button, bool>("HeroMenuButton", typeof(MediaContextMenuBehavior), defaultValue: false);
 
+    public static readonly AttachedProperty<bool> SleepTimerMenuButtonProperty =
+        AvaloniaProperty.RegisterAttached<Button, bool>("SleepTimerMenuButton", typeof(MediaContextMenuBehavior), defaultValue: false);
+
+    public static readonly AttachedProperty<bool> QueuePlaybackMenuButtonProperty =
+        AvaloniaProperty.RegisterAttached<Button, bool>("QueuePlaybackMenuButton", typeof(MediaContextMenuBehavior), defaultValue: false);
+
     static MediaContextMenuBehavior()
     {
         TrackMenuProperty.Changed.AddClassHandler<Control>(OnTrackMenuChanged);
@@ -46,6 +52,8 @@ public static class MediaContextMenuBehavior
         TrackMenuButtonProperty.Changed.AddClassHandler<Button>(OnTrackMenuButtonChanged);
         QueueItemMenuButtonProperty.Changed.AddClassHandler<Button>(OnQueueItemMenuButtonChanged);
         HeroMenuButtonProperty.Changed.AddClassHandler<Button>(OnHeroMenuButtonChanged);
+        SleepTimerMenuButtonProperty.Changed.AddClassHandler<Button>(OnSleepTimerMenuButtonChanged);
+        QueuePlaybackMenuButtonProperty.Changed.AddClassHandler<Button>(OnQueuePlaybackMenuButtonChanged);
     }
 
     public static bool GetTrackMenu(Control element) => element.GetValue(TrackMenuProperty);
@@ -65,6 +73,99 @@ public static class MediaContextMenuBehavior
 
     public static bool GetHeroMenuButton(Button element) => element.GetValue(HeroMenuButtonProperty);
     public static void SetHeroMenuButton(Button element, bool value) => element.SetValue(HeroMenuButtonProperty, value);
+
+    public static bool GetSleepTimerMenuButton(Button element) => element.GetValue(SleepTimerMenuButtonProperty);
+    public static void SetSleepTimerMenuButton(Button element, bool value) => element.SetValue(SleepTimerMenuButtonProperty, value);
+
+    public static bool GetQueuePlaybackMenuButton(Button element) => element.GetValue(QueuePlaybackMenuButtonProperty);
+    public static void SetQueuePlaybackMenuButton(Button element, bool value) => element.SetValue(QueuePlaybackMenuButtonProperty, value);
+
+    private static void OnSleepTimerMenuButtonChanged(Button button, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true)
+        {
+            button.Click += OnSleepTimerMenuButtonClick;
+        }
+        else if (e.OldValue is true)
+        {
+            button.Click -= OnSleepTimerMenuButtonClick;
+        }
+    }
+
+    private static void OnSleepTimerMenuButtonClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: NowPlayingViewModel np } button)
+        {
+            return;
+        }
+
+        var pb = np.PlaybackBar;
+        var items = new List<object>
+        {
+            CreateMenuItem("15 minutes", () => pb.SetSleepTimerMinutesCommand.Execute(15)),
+            CreateMenuItem("30 minutes", () => pb.SetSleepTimerMinutesCommand.Execute(30)),
+            CreateMenuItem("45 minutes", () => pb.SetSleepTimerMinutesCommand.Execute(45)),
+            CreateMenuItem("60 minutes", () => pb.SetSleepTimerMinutesCommand.Execute(60)),
+            CreateMenuItem("End of track", () => pb.SetSleepTimerEndOfTrackCommand.Execute(null))
+        };
+
+        if (pb.IsSleepTimerActive)
+        {
+            items.Add(new Separator());
+            items.Add(CreateMenuItem("Cancel timer", () => pb.CancelSleepTimerCommand.Execute(null)));
+        }
+
+        OpenMenuForControl(button, new ContextMenu { ItemsSource = items });
+    }
+
+    private static void OnQueuePlaybackMenuButtonChanged(Button button, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true)
+        {
+            button.Click += OnQueuePlaybackMenuButtonClick;
+        }
+        else if (e.OldValue is true)
+        {
+            button.Click -= OnQueuePlaybackMenuButtonClick;
+        }
+    }
+
+    private static void OnQueuePlaybackMenuButtonClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: NowPlayingViewModel np } button)
+        {
+            return;
+        }
+
+        var pb = np.PlaybackBar;
+        var items = new List<object>();
+
+        if (pb.CanAdjustPlaybackSpeed)
+        {
+            foreach (var speed in new[] { 0.75, 1.0, 1.25, 1.5, 2.0 })
+            {
+                var isActive = Math.Abs(pb.PlaybackSpeed - speed) < 0.01;
+                var label = isActive ? $"✓ Speed: {speed:0.##}×" : $"Speed: {speed:0.##}×";
+                var captured = speed;
+                items.Add(CreateMenuItem(label, () => pb.SetPlaybackSpeedCommand.Execute(captured)));
+            }
+
+            items.Add(new Separator());
+        }
+
+        if (pb.CrossfadeAvailable)
+        {
+            items.Add(CreateMenuItem(
+                pb.CrossfadeEnabled ? "Crossfade: On" : "Crossfade: Off",
+                () => pb.ToggleCrossfadeCommand.Execute(null)));
+        }
+
+        items.Add(CreateMenuItem(
+            pb.AutoplayEnabled ? "Autoplay: On" : "Autoplay: Off",
+            () => pb.ToggleAutoplayCommand.Execute(null)));
+
+        OpenMenuForControl(button, new ContextMenu { ItemsSource = items });
+    }
 
     private static void OnHeroMenuButtonChanged(Button button, AvaloniaPropertyChangedEventArgs e)
     {
@@ -422,11 +523,11 @@ public static class MediaContextMenuBehavior
     }
 
     private static MenuItem CreateMenuItem(string header, Action action)
-    {
-        var mi = new MenuItem { Header = header };
-        mi.Click += (_, _) => action();
-        return mi;
-    }
+        => new()
+        {
+            Header = header,
+            Command = new CommunityToolkit.Mvvm.Input.RelayCommand(action)
+        };
 
     internal static MainWindowViewModel? ResolveShell(Visual? visual)
     {
@@ -734,8 +835,20 @@ public static class MediaContextMenuBehavior
 
     private static bool TryShowInBottomSheet(Control control, ContextMenu menu)
     {
-        var mobileShell = control.FindAncestorOfType<MobileShellView>(includeSelf: true);
-        if (mobileShell is null)
+        IBottomSheetMenuHost? host = null;
+        Visual? current = control;
+        while (current is not null)
+        {
+            if (current is IBottomSheetMenuHost match)
+            {
+                host = match;
+                break;
+            }
+
+            current = current.GetVisualParent();
+        }
+
+        if (host is null)
         {
             return false;
         }
@@ -772,7 +885,7 @@ public static class MediaContextMenuBehavior
             return false;
         }
 
-        mobileShell.ShowBottomSheet(sheetItems);
+        host.ShowBottomSheet(sheetItems);
         return true;
     }
 

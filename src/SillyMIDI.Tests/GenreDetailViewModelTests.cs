@@ -69,4 +69,42 @@ public sealed class GenreDetailViewModelTests
         Assert.Equal("Rock", nav.OpenedGenres[0].Name);
         Assert.Empty(nav.PlayedItems);
     }
+
+    [Fact]
+    public async Task InitializeAsync_StaleReloadDoesNotOverwriteNewerData()
+    {
+        var firstEntered = new TaskCompletionSource();
+        var releaseFirst = new TaskCompletionSource();
+        var callCount = 0;
+
+        var service = new FakeMusicAssistantService
+        {
+            GenreArtistsProvider = _ =>
+            {
+                var call = Interlocked.Increment(ref callCount);
+                if (call == 1)
+                {
+                    firstEntered.SetResult();
+                    releaseFirst.Task.GetAwaiter().GetResult();
+                    return [new Artist { ItemId = "stale", Name = "Stale Artist", Provider = "library" }];
+                }
+
+                return [new Artist { ItemId = "fresh", Name = "Fresh Artist", Provider = "library" }];
+            }
+        };
+        var nav = new FakeNavigationService();
+        var vm = new GenreDetailViewModel(new Genre { ItemId = "1", Name = "Synthwave", Provider = "library" }, service, nav);
+
+        var firstLoad = vm.InitializeAsync();
+        await firstEntered.Task;
+
+        var secondLoad = vm.InitializeAsync();
+        await secondLoad;
+
+        releaseFirst.SetResult();
+        await firstLoad;
+
+        Assert.Single(vm.Artists);
+        Assert.Equal("Fresh Artist", vm.Artists[0].Title);
+    }
 }

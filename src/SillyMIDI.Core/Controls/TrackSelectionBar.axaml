@@ -5,30 +5,55 @@
              x:DataType="vm:TrackSelectionState">
   <Border IsVisible="{Binding HasSelectedTracks}"
           CornerRadius="16"
-          Padding="14,8"
+          Padding="12,8"
           Background="{DynamicResource SecondaryContainer}">
-    <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
+    <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="6">
       <TextBlock Grid.Column="0"
                  Classes="LabelLarge"
                  Text="{Binding SelectedTracksSummary}"
                  Foreground="{DynamicResource OnSecondaryContainer}"
-                 VerticalAlignment="Center" />
+                 VerticalAlignment="Center"
+                 TextTrimming="CharacterEllipsis" />
       <Button Grid.Column="1"
-              Classes="FilledTonal"
-              Content="Play next"
-              Command="{Binding QueueNextCommand}" />
+              Classes="FilledTonal SelectionBarIconCompact"
+              Command="{Binding QueueNextCommand}"
+              ToolTip.Tip="Play next"
+              AutomationProperties.Name="Play next">
+        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <PathIcon Classes="SelectionBarMinimalIcon" Data="{DynamicResource IconSkipNext}" Width="18" Height="18" />
+          <TextBlock Classes="SelectionBarDesktopLabel" Text="Play next" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
       <Button Grid.Column="2"
-              Classes="Outlined"
-              Content="Add to queue"
-              Command="{Binding AddToQueueCommand}" />
+              Classes="Outlined SelectionBarIconCompact"
+              Command="{Binding AddToQueueCommand}"
+              ToolTip.Tip="Add to queue"
+              AutomationProperties.Name="Add to queue">
+        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <PathIcon Classes="SelectionBarMinimalIcon" Data="{DynamicResource IconTrayPlus}" Width="18" Height="18" />
+          <TextBlock Classes="SelectionBarDesktopLabel" Text="Add to queue" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
       <Button Grid.Column="3"
-              Classes="Outlined"
-              Content="Add to playlist"
-              Click="OnAddToPlaylistClick" />
+              Classes="Outlined SelectionBarIconCompact"
+              Click="OnAddToPlaylistClick"
+              ToolTip.Tip="Add to playlist"
+              AutomationProperties.Name="Add to playlist">
+        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <PathIcon Classes="SelectionBarMinimalIcon" Data="{DynamicResource IconPlaylistPlus}" Width="18" Height="18" />
+          <TextBlock Classes="SelectionBarDesktopLabel" Text="Add to playlist" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
       <Button Grid.Column="4"
-              Classes="Text"
-              Content="Clear"
-              Click="OnClearClick" />
+              Classes="Text SelectionBarIconCompact"
+              Click="OnClearClick"
+              ToolTip.Tip="Clear selection"
+              AutomationProperties.Name="Clear selection">
+        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <PathIcon Classes="SelectionBarMinimalIcon" Data="{DynamicResource IconClose}" Width="18" Height="18" />
+          <TextBlock Classes="SelectionBarDesktopLabel" Text="Clear" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
     </Grid>
   </Border>
 </UserControl>

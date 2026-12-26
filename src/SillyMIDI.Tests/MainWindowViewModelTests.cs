@@ -135,17 +135,18 @@ public sealed class MainWindowViewModelTests
                 await vm.InitializeAsync();
 
                 Assert.True(vm.IsAuthenticated);
-                Assert.Equal(0, vm.SelectedNavIndex);
+                Assert.Equal(SidebarNavDestination.Home, vm.ActiveDestination);
                 Assert.False(vm.IsSettingsSelected);
 
                 vm.OpenSettingsCommand.Execute(null);
                 Assert.True(vm.IsSettingsSelected);
-                Assert.Equal(-1, vm.SelectedNavIndex);
+                Assert.Null(vm.ActiveDestination);
                 Assert.Same(vm.Settings, vm.CurrentPage);
                 Assert.False(vm.ShowUpdateBanner);
 
-                vm.SelectedNavIndex = 2;
+                vm.NavigateToDestinationCommand.Execute(SidebarNavDestination.Artists);
                 Assert.False(vm.IsSettingsSelected);
+                Assert.Equal(SidebarNavDestination.Artists, vm.ActiveDestination);
                 Assert.IsType<ArtistsViewModel>(vm.CurrentPage);
             }
         }

@@ -106,12 +106,6 @@ public sealed class App : Application
                 guard.ActivationRequested += OnActivationRequested;
                 guard.StartListening();
             }
-
-            if (configService.Current.StartInMiniPlayer)
-            {
-                _mainViewModel.IsDesktopMiniPlayerActive = true;
-                Dispatcher.UIThread.Post(ShowMiniPlayerWindow);
-            }
         }
         else if (ApplicationLifetime is ISingleViewApplicationLifetime singleView)
         {
@@ -152,6 +146,13 @@ public sealed class App : Application
             catch (Exception ex)
             {
                 _logger?.LogError(ex, "Main view model initialization failed.");
+            }
+
+            if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime &&
+                _appConfig?.Current.StartInMiniPlayer == true &&
+                _mainViewModel.IsAuthenticated)
+            {
+                Dispatcher.UIThread.Post(ShowMiniPlayerWindow);
             }
         }
     }

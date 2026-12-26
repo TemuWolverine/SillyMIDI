@@ -78,7 +78,8 @@ public sealed partial class MusicAssistantService
         bool favoriteOnly = false,
         OrderBy order = OrderBy.name,
         IReadOnlyList<int>? genreIds = null,
-        IReadOnlyList<string>? providers = null)
+        IReadOnlyList<string>? providers = null,
+        CancellationToken cancellationToken = default)
     {
         var response = await RequireWs().MusicArtistsLibraryItemsAsync(
             favorite: favoriteOnly ? true : null,
@@ -86,7 +87,8 @@ public sealed partial class MusicAssistantService
             offset: offset,
             orderBy: order == OrderBy.Unknown ? null : order.ToString(),
             provider: providers is { Count: > 0 } ? [.. providers] : null,
-            genre: genreIds is { Count: > 0 } ? [.. genreIds] : null).ConfigureAwait(false);
+            genre: genreIds is { Count: > 0 } ? [.. genreIds] : null,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         return response.Result ?? [];
     }
 
@@ -115,7 +117,8 @@ public sealed partial class MusicAssistantService
         OrderBy order = OrderBy.name,
         IReadOnlyList<int>? genreIds = null,
         IReadOnlyList<AlbumType>? albumTypes = null,
-        IReadOnlyList<string>? providers = null)
+        IReadOnlyList<string>? providers = null,
+        CancellationToken cancellationToken = default)
     {
         var response = await RequireWs().MusicAlbumsLibraryItemsAsync(
             favorite: favoriteOnly ? true : null,
@@ -124,7 +127,8 @@ public sealed partial class MusicAssistantService
             orderBy: order == OrderBy.Unknown ? null : order.ToString(),
             provider: providers is { Count: > 0 } ? [.. providers] : null,
             genre: genreIds is { Count: > 0 } ? [.. genreIds] : null,
-            albumTypes: albumTypes is { Count: > 0 } ? [.. albumTypes] : null).ConfigureAwait(false);
+            albumTypes: albumTypes is { Count: > 0 } ? [.. albumTypes] : null,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         return response.Result ?? [];
     }
 
@@ -140,7 +144,8 @@ public sealed partial class MusicAssistantService
         bool favoriteOnly = false,
         OrderBy order = OrderBy.name,
         IReadOnlyList<int>? genreIds = null,
-        IReadOnlyList<string>? providers = null)
+        IReadOnlyList<string>? providers = null,
+        CancellationToken cancellationToken = default)
     {
         var response = await RequireWs().MusicTracksLibraryItemsAsync(
             favorite: favoriteOnly ? true : null,
@@ -148,7 +153,8 @@ public sealed partial class MusicAssistantService
             offset: offset,
             orderBy: order == OrderBy.Unknown ? null : order.ToString(),
             provider: providers is { Count: > 0 } ? [.. providers] : null,
-            genre: genreIds is { Count: > 0 } ? [.. genreIds] : null).ConfigureAwait(false);
+            genre: genreIds is { Count: > 0 } ? [.. genreIds] : null,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         return response.Result ?? [];
     }
 
@@ -252,7 +258,7 @@ public sealed partial class MusicAssistantService
             return [];
         }
 
-        return await GetArtistsAsync(limit: limit, offset: offset, genreIds: [numericGenreId]).ConfigureAwait(false);
+        return await GetArtistsAsync(limit: limit, offset: offset, genreIds: [numericGenreId], cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<Album>> GetGenreAlbumsAsync(
@@ -283,7 +289,7 @@ public sealed partial class MusicAssistantService
 
         if (int.TryParse(genreId, out var numericGenreId))
         {
-            return await GetAlbumsAsync(limit: limit, offset: offset, genreIds: [numericGenreId]).ConfigureAwait(false);
+            return await GetAlbumsAsync(limit: limit, offset: offset, genreIds: [numericGenreId], cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
         return [];
@@ -317,7 +323,7 @@ public sealed partial class MusicAssistantService
 
         if (int.TryParse(genreId, out var numericGenreId))
         {
-            var items = await GetTracksAsync(limit: limit, offset: offset, genreIds: [numericGenreId]).ConfigureAwait(false);
+            var items = await GetTracksAsync(limit: limit, offset: offset, genreIds: [numericGenreId], cancellationToken: cancellationToken).ConfigureAwait(false);
             return [.. items];
         }
 

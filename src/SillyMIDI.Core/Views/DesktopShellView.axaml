@@ -500,5 +500,13 @@
                                Grid.Column="0"
                                Grid.ColumnSpan="2"
                                DataContext="{Binding PlaybackBar}" />
+
+        <!-- Slide-up Bottom Sheet Context Menu Overlay -->
+        <views:BottomSheetOverlayView x:Name="BottomSheetOverlay"
+                                      Grid.Row="0"
+                                      Grid.RowSpan="2"
+                                      Grid.Column="0"
+                                      Grid.ColumnSpan="2"
+                                      ZIndex="100" />
       </Grid>
 </UserControl>

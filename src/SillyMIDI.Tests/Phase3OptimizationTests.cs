@@ -154,11 +154,11 @@ public sealed class Phase3OptimizationTests
             Assert.Equal(0, playlistsCreated);
 
             // Navigate to Artists -> only Artists created.
-            vm.SelectedNavIndex = 2;
+            vm.NavigateToDestinationCommand.Execute(SidebarNavDestination.Artists);
             Assert.Equal(1, artistsCreated);
             Assert.Equal(0, albumsCreated);
 
-            // Sign out and sign back in -> Home is created exactly once (not twice via SelectedNavIndex setter).
+            // Sign out and sign back in -> Home is created exactly once.
             await vm.SignOutCommand.ExecuteAsync(null);
             login.ServerUrl = "10.0.1.20:8095";
             login.Username = "ok";

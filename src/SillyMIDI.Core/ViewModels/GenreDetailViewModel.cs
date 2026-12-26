@@ -21,6 +21,7 @@ public sealed partial class GenreDetailViewModel : PageViewModelBase, IMediaCard
 
     private readonly INavigationService _nav;
     private readonly IMusicAssistantService _service;
+    private int _loadVersion;
     private List<MediaCardViewModel> _allArtists = [];
     private List<MediaCardViewModel> _allAlbums = [];
     private List<TrackRowViewModel> _allTracks = [];
@@ -59,6 +60,7 @@ public sealed partial class GenreDetailViewModel : PageViewModelBase, IMediaCard
 
     public override async Task InitializeAsync()
     {
+        var version = Interlocked.Increment(ref _loadVersion);
         IsLoading = true;
         ErrorMessage = null;
         try
@@ -78,6 +80,11 @@ public sealed partial class GenreDetailViewModel : PageViewModelBase, IMediaCard
                 var tracks = tracksTask.Result.Select((t, i) => new TrackRowViewModel(t, serverUrl, i + 1)).ToList();
                 return (artists, albums, tracks);
             });
+
+            if (version != Volatile.Read(ref _loadVersion))
+            {
+                return;
+            }
 
             _allArtists = allArtists;
             _allAlbums = allAlbums;
@@ -121,11 +128,17 @@ public sealed partial class GenreDetailViewModel : PageViewModelBase, IMediaCard
         }
         catch (Exception ex)
         {
-            ErrorMessage = $"Failed to load genre details: {ex.Message}";
+            if (version == Volatile.Read(ref _loadVersion))
+            {
+                ErrorMessage = $"Failed to load genre details: {ex.Message}";
+            }
         }
         finally
         {
-            IsLoading = false;
+            if (version == Volatile.Read(ref _loadVersion))
+            {
+                IsLoading = false;
+            }
         }
     }
 
