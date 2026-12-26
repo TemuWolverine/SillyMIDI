@@ -583,4 +583,56 @@ public sealed class MainWindowViewModelTests
             }
         }
     }
+
+    [Fact]
+    public async Task SidebarVisibility_AndNavigateToDestination_WorkWithoutIndexCoupling()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"sillymidi-test-{Guid.NewGuid()}");
+        var tempPath = Path.Combine(tempDir, "config.json");
+        try
+        {
+            await new AppConfigStore(tempPath).SaveAsync(new AppConfig
+            {
+                ServerUrl = "10.0.1.20:8095",
+                AuthToken = "tok-123",
+                AutoCheckForUpdates = false,
+                SidebarVisibility = new SidebarVisibilitySettings
+                {
+                    ShowArtists = false,
+                    ShowAudiobooks = false,
+                    ShowGenres = true
+                }
+            });
+
+            var (vm, cfg, art, pb) = CreateShell(tempPath, new FakeUpdateService());
+            using (vm)
+            using (cfg)
+            using (art)
+            using (pb)
+            {
+                await vm.InitializeAsync();
+
+                Assert.False(vm.ShowSidebarArtists);
+                Assert.False(vm.ShowSidebarAudiobooks);
+                Assert.True(vm.ShowSidebarGenres);
+                Assert.True(vm.IsHomeSelected);
+
+                vm.NavigateToDestinationCommand.Execute(SidebarNavDestination.Genres);
+                Assert.True(vm.IsGenresSelected);
+                Assert.False(vm.IsHomeSelected);
+                Assert.IsType<GenresViewModel>(vm.CurrentPage);
+
+                vm.Settings.ShowSidebarGenres = false;
+                await TestHelpers.WaitUntilAsync(() => !vm.ShowSidebarGenres);
+                Assert.False(vm.ShowSidebarGenres);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
 }

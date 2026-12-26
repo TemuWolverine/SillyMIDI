@@ -180,44 +180,136 @@
             <!-- Navigation Rail Destinations -->
             <ScrollViewer VerticalScrollBarVisibility="Hidden"
                           HorizontalScrollBarVisibility="Disabled">
-              <ListBox x:Name="NavigationRailList"
-                       Classes="NavigationRail"
-                       Classes.Expanded="{Binding IsSidebarExpanded}"
-                       SelectedIndex="{Binding SelectedNavIndex, Mode=TwoWay}"
-                       VerticalAlignment="Top"
-                       PointerPressed="OnNavigationRailPointerPressed"
-                       AutomationProperties.Name="Library navigation">
-                <ListBoxItem Tag="Home" ToolTip.Tip="Home" AutomationProperties.Name="Home">
-                  <PathIcon Data="{DynamicResource IconHome}" Width="22" Height="22" />
-                </ListBoxItem>
-                <ListBoxItem Tag="Search" ToolTip.Tip="Search" AutomationProperties.Name="Search">
-                  <PathIcon Data="{DynamicResource IconSearch}" Width="22" Height="22" />
-                </ListBoxItem>
-                <ListBoxItem Tag="Artists" ToolTip.Tip="Artists" AutomationProperties.Name="Artists">
-                  <PathIcon Data="{DynamicResource IconArtist}" Width="22" Height="22" />
-                </ListBoxItem>
-                <ListBoxItem Tag="Albums" ToolTip.Tip="Albums" AutomationProperties.Name="Albums">
-                  <PathIcon Data="{DynamicResource IconAlbum}" Width="22" Height="22" />
-                </ListBoxItem>
-                <ListBoxItem Tag="Tracks" ToolTip.Tip="Tracks" AutomationProperties.Name="Tracks">
-                  <PathIcon Data="{DynamicResource IconTrack}" Width="22" Height="22" />
-                </ListBoxItem>
-                <ListBoxItem Tag="Playlists" ToolTip.Tip="Playlists" AutomationProperties.Name="Playlists">
-                  <PathIcon Data="{DynamicResource IconPlaylist}" Width="22" Height="22" />
-                </ListBoxItem>
-                <ListBoxItem Tag="Audiobooks" ToolTip.Tip="Audiobooks" AutomationProperties.Name="Audiobooks">
-                  <PathIcon Data="{DynamicResource IconAudiobook}" Width="22" Height="22" />
-                </ListBoxItem>
-                <ListBoxItem Tag="Podcasts" ToolTip.Tip="Podcasts" AutomationProperties.Name="Podcasts">
-                  <PathIcon Data="{DynamicResource IconPodcast}" Width="22" Height="22" />
-                </ListBoxItem>
-                <ListBoxItem Tag="Radio" ToolTip.Tip="Radio" AutomationProperties.Name="Radio">
-                  <PathIcon Data="{DynamicResource IconRadio}" Width="22" Height="22" />
-                </ListBoxItem>
-                <ListBoxItem Tag="Genres" ToolTip.Tip="Genres" AutomationProperties.Name="Genres">
-                  <PathIcon Data="{DynamicResource IconGenre}" Width="22" Height="22" />
-                </ListBoxItem>
-              </ListBox>
+              <StackPanel Spacing="2" AutomationProperties.Name="Library navigation">
+                <Button Classes="RailNavItem"
+                        Classes.Expanded="{Binding IsSidebarExpanded}"
+                        Classes.Active="{Binding IsHomeSelected}"
+                        Command="{Binding NavigateToDestinationCommand}"
+                        CommandParameter="{x:Static vm:SidebarNavDestination.Home}"
+                        ToolTip.Tip="Home"
+                        AutomationProperties.Name="Home">
+                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource IconHome}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Classes="LabelLarge" Text="Home" IsVisible="{Binding IsSidebarExpanded}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="RailNavItem"
+                        Classes.Expanded="{Binding IsSidebarExpanded}"
+                        Classes.Active="{Binding IsSearchSelected}"
+                        Command="{Binding NavigateToDestinationCommand}"
+                        CommandParameter="{x:Static vm:SidebarNavDestination.Search}"
+                        ToolTip.Tip="Search"
+                        AutomationProperties.Name="Search">
+                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource IconSearch}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Classes="LabelLarge" Text="Search" IsVisible="{Binding IsSidebarExpanded}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="RailNavItem"
+                        Classes.Expanded="{Binding IsSidebarExpanded}"
+                        Classes.Active="{Binding IsArtistsSelected}"
+                        IsVisible="{Binding ShowSidebarArtists}"
+                        Command="{Binding NavigateToDestinationCommand}"
+                        CommandParameter="{x:Static vm:SidebarNavDestination.Artists}"
+                        ToolTip.Tip="Artists"
+                        AutomationProperties.Name="Artists">
+                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource IconArtist}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Classes="LabelLarge" Text="Artists" IsVisible="{Binding IsSidebarExpanded}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="RailNavItem"
+                        Classes.Expanded="{Binding IsSidebarExpanded}"
+                        Classes.Active="{Binding IsAlbumsSelected}"
+                        IsVisible="{Binding ShowSidebarAlbums}"
+                        Command="{Binding NavigateToDestinationCommand}"
+                        CommandParameter="{x:Static vm:SidebarNavDestination.Albums}"
+                        ToolTip.Tip="Albums"
+                        AutomationProperties.Name="Albums">
+                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource IconAlbum}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Classes="LabelLarge" Text="Albums" IsVisible="{Binding IsSidebarExpanded}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="RailNavItem"
+                        Classes.Expanded="{Binding IsSidebarExpanded}"
+                        Classes.Active="{Binding IsTracksSelected}"
+                        IsVisible="{Binding ShowSidebarTracks}"
+                        Command="{Binding NavigateToDestinationCommand}"
+                        CommandParameter="{x:Static vm:SidebarNavDestination.Tracks}"
+                        ToolTip.Tip="Tracks"
+                        AutomationProperties.Name="Tracks">
+                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource IconTrack}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Classes="LabelLarge" Text="Tracks" IsVisible="{Binding IsSidebarExpanded}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="RailNavItem"
+                        Classes.Expanded="{Binding IsSidebarExpanded}"
+                        Classes.Active="{Binding IsPlaylistsSelected}"
+                        IsVisible="{Binding ShowSidebarPlaylists}"
+                        Command="{Binding NavigateToDestinationCommand}"
+                        CommandParameter="{x:Static vm:SidebarNavDestination.Playlists}"
+                        ToolTip.Tip="Playlists"
+                        AutomationProperties.Name="Playlists">
+                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource IconPlaylist}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Classes="LabelLarge" Text="Playlists" IsVisible="{Binding IsSidebarExpanded}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="RailNavItem"
+                        Classes.Expanded="{Binding IsSidebarExpanded}"
+                        Classes.Active="{Binding IsAudiobooksSelected}"
+                        IsVisible="{Binding ShowSidebarAudiobooks}"
+                        Command="{Binding NavigateToDestinationCommand}"
+                        CommandParameter="{x:Static vm:SidebarNavDestination.Audiobooks}"
+                        ToolTip.Tip="Audiobooks"
+                        AutomationProperties.Name="Audiobooks">
+                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource IconAudiobook}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Classes="LabelLarge" Text="Audiobooks" IsVisible="{Binding IsSidebarExpanded}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="RailNavItem"
+                        Classes.Expanded="{Binding IsSidebarExpanded}"
+                        Classes.Active="{Binding IsPodcastsSelected}"
+                        IsVisible="{Binding ShowSidebarPodcasts}"
+                        Command="{Binding NavigateToDestinationCommand}"
+                        CommandParameter="{x:Static vm:SidebarNavDestination.Podcasts}"
+                        ToolTip.Tip="Podcasts"
+                        AutomationProperties.Name="Podcasts">
+                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource IconPodcast}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Classes="LabelLarge" Text="Podcasts" IsVisible="{Binding IsSidebarExpanded}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="RailNavItem"
+                        Classes.Expanded="{Binding IsSidebarExpanded}"
+                        Classes.Active="{Binding IsRadioSelected}"
+                        IsVisible="{Binding ShowSidebarRadio}"
+                        Command="{Binding NavigateToDestinationCommand}"
+                        CommandParameter="{x:Static vm:SidebarNavDestination.Radio}"
+                        ToolTip.Tip="Radio"
+                        AutomationProperties.Name="Radio">
+                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource IconRadio}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Classes="LabelLarge" Text="Radio" IsVisible="{Binding IsSidebarExpanded}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="RailNavItem"
+                        Classes.Expanded="{Binding IsSidebarExpanded}"
+                        Classes.Active="{Binding IsGenresSelected}"
+                        IsVisible="{Binding ShowSidebarGenres}"
+                        Command="{Binding NavigateToDestinationCommand}"
+                        CommandParameter="{x:Static vm:SidebarNavDestination.Genres}"
+                        ToolTip.Tip="Genres"
+                        AutomationProperties.Name="Genres">
+                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource IconGenre}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Classes="LabelLarge" Text="Genres" IsVisible="{Binding IsSidebarExpanded}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
             </ScrollViewer>
           </DockPanel>
         </Border>

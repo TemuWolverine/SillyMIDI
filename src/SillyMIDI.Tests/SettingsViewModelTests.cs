@@ -205,4 +205,50 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.True(vm.HasAvailableUpdate);
         Assert.Equal("1.5.0", vm.AvailableVersion);
     }
+
+    [Fact]
+    public void SidebarVisibility_DefaultsToTrue_AndPersistsChanges()
+    {
+        var updates = new FakeUpdateService();
+        var (configService, logSettings, launcher) = CreateDependencies();
+        using var _ = configService;
+        var themeService = new ThemeService();
+        var configChanges = 0;
+        configService.ConfigChanged += _ => configChanges++;
+
+        var vm = new SettingsViewModel(updates, configService, themeService, logSettings, launcher);
+
+        Assert.True(vm.ShowSidebarArtists);
+        Assert.True(vm.ShowSidebarAlbums);
+        Assert.True(vm.ShowSidebarTracks);
+        Assert.True(vm.ShowSidebarPlaylists);
+        Assert.True(vm.ShowSidebarAudiobooks);
+        Assert.True(vm.ShowSidebarPodcasts);
+        Assert.True(vm.ShowSidebarRadio);
+        Assert.True(vm.ShowSidebarGenres);
+
+        vm.ShowSidebarAudiobooks = false;
+        vm.ShowSidebarGenres = false;
+
+        Assert.Equal(2, configChanges);
+        Assert.False(configService.Current.SidebarVisibility.ShowAudiobooks);
+        Assert.False(configService.Current.SidebarVisibility.ShowGenres);
+        Assert.True(configService.Current.SidebarVisibility.ShowArtists);
+
+        vm.SyncFromConfig(new AppConfig
+        {
+            SidebarVisibility = new SidebarVisibilitySettings
+            {
+                ShowArtists = false,
+                ShowPodcasts = false,
+                ShowRadio = false
+            }
+        });
+
+        Assert.Equal(2, configChanges);
+        Assert.False(vm.ShowSidebarArtists);
+        Assert.False(vm.ShowSidebarPodcasts);
+        Assert.False(vm.ShowSidebarRadio);
+        Assert.True(vm.ShowSidebarAlbums);
+    }
 }

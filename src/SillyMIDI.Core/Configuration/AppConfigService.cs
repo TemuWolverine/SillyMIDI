@@ -161,6 +161,7 @@ public sealed class AppConfigService : IAppConfigService, IDisposable
         LoggingEnabled = source.LoggingEnabled,
         FileLogLevel = source.FileLogLevel,
         RecentSearches = source.RecentSearches is { Count: > 0 } ? [.. source.RecentSearches] : [],
+        SidebarVisibility = (source.SidebarVisibility ?? new SidebarVisibilitySettings()).Clone(),
         WindowPlacement = source.WindowPlacement is { } wp
             ? new WindowPlacementSettings
             {

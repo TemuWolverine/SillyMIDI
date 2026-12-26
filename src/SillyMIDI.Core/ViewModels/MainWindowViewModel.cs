@@ -139,6 +139,61 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
     public partial bool IsSettingsSelected { get; set; }
 
     [ObservableProperty]
+    public partial SidebarNavDestination? ActiveDestination { get; set; } = SidebarNavDestination.Home;
+
+    public bool IsHomeSelected => !IsSettingsSelected && ActiveDestination == SidebarNavDestination.Home;
+    public bool IsSearchSelected => !IsSettingsSelected && ActiveDestination == SidebarNavDestination.Search;
+    public bool IsArtistsSelected => !IsSettingsSelected && ActiveDestination == SidebarNavDestination.Artists;
+    public bool IsAlbumsSelected => !IsSettingsSelected && ActiveDestination == SidebarNavDestination.Albums;
+    public bool IsTracksSelected => !IsSettingsSelected && ActiveDestination == SidebarNavDestination.Tracks;
+    public bool IsPlaylistsSelected => !IsSettingsSelected && ActiveDestination == SidebarNavDestination.Playlists;
+    public bool IsAudiobooksSelected => !IsSettingsSelected && ActiveDestination == SidebarNavDestination.Audiobooks;
+    public bool IsPodcastsSelected => !IsSettingsSelected && ActiveDestination == SidebarNavDestination.Podcasts;
+    public bool IsRadioSelected => !IsSettingsSelected && ActiveDestination == SidebarNavDestination.Radio;
+    public bool IsGenresSelected => !IsSettingsSelected && ActiveDestination == SidebarNavDestination.Genres;
+
+    [ObservableProperty]
+    public partial bool ShowSidebarArtists { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowSidebarAlbums { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowSidebarTracks { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowSidebarPlaylists { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowSidebarAudiobooks { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowSidebarPodcasts { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowSidebarRadio { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowSidebarGenres { get; set; } = true;
+
+    partial void OnActiveDestinationChanged(SidebarNavDestination? value) => RaiseNavSelectionPropertiesChanged();
+    partial void OnIsSettingsSelectedChanged(bool value) => RaiseNavSelectionPropertiesChanged();
+
+    private void RaiseNavSelectionPropertiesChanged()
+    {
+        OnPropertyChanged(nameof(IsHomeSelected));
+        OnPropertyChanged(nameof(IsSearchSelected));
+        OnPropertyChanged(nameof(IsArtistsSelected));
+        OnPropertyChanged(nameof(IsAlbumsSelected));
+        OnPropertyChanged(nameof(IsTracksSelected));
+        OnPropertyChanged(nameof(IsPlaylistsSelected));
+        OnPropertyChanged(nameof(IsAudiobooksSelected));
+        OnPropertyChanged(nameof(IsPodcastsSelected));
+        OnPropertyChanged(nameof(IsRadioSelected));
+        OnPropertyChanged(nameof(IsGenresSelected));
+    }
+
+    [ObservableProperty]
     public partial bool IsSidebarExpanded { get; set; }
 
     [ObservableProperty]
@@ -212,6 +267,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
         NavigateToIndex(index);
     }
 
+    [RelayCommand]
+    private void NavigateToDestination(SidebarNavDestination destination)
+    {
+        if (!IsAuthenticated)
+        {
+            return;
+        }
+
+        NavigateToIndex((int)destination);
+    }
+
     public async Task InitializeAsync()
     {
         IsInitializing = true;
@@ -224,6 +290,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
             try
             {
                 IsSidebarExpanded = config.IsSidebarExpanded;
+                SyncSidebarVisibility(config);
             }
             finally
             {
@@ -356,6 +423,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
         };
 
         IsSettingsSelected = false;
+        ActiveDestination = (SidebarNavDestination)index;
         _navigation.NavigateTo(target);
     }
 
@@ -421,6 +489,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
         }
 
         SelectedNavIndex = -1;
+        ActiveDestination = null;
         IsSettingsSelected = true;
         ShowUpdateBanner = false;
         ShowSendspinPairingBanner = false;
@@ -470,6 +539,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
         }
 
         SelectedNavIndex = -1;
+        ActiveDestination = null;
         IsSettingsSelected = false;
         _navigation.Push(NowPlaying);
     }
@@ -504,6 +574,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
             else if (ReferenceEquals(CurrentPage, _genresViewModel))
                 SelectedNavIndex = 9;
 
+            ActiveDestination = SelectedNavIndex >= 0 ? (SidebarNavDestination)SelectedNavIndex : null;
             IsSettingsSelected = ReferenceEquals(CurrentPage, Settings);
             UpdateSendspinPairingBanner();
         }
@@ -637,6 +708,20 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
     private void OnConfigChanged(AppConfig config)
     {
         UpdateShowArtworkGradient();
+        UiThread.PostOrInvoke(() => SyncSidebarVisibility(config));
+    }
+
+    private void SyncSidebarVisibility(AppConfig config)
+    {
+        var visibility = config.SidebarVisibility ?? new SidebarVisibilitySettings();
+        ShowSidebarArtists = visibility.ShowArtists;
+        ShowSidebarAlbums = visibility.ShowAlbums;
+        ShowSidebarTracks = visibility.ShowTracks;
+        ShowSidebarPlaylists = visibility.ShowPlaylists;
+        ShowSidebarAudiobooks = visibility.ShowAudiobooks;
+        ShowSidebarPodcasts = visibility.ShowPodcasts;
+        ShowSidebarRadio = visibility.ShowRadio;
+        ShowSidebarGenres = visibility.ShowGenres;
     }
 
     private void UpdateShowArtworkGradient() =>

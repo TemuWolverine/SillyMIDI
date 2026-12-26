@@ -23,5 +23,7 @@ public sealed class AppConfig
 
     public List<string> RecentSearches { get; set; } = [];
 
+    public SidebarVisibilitySettings SidebarVisibility { get; set; } = new();
+
     public WindowPlacementSettings? WindowPlacement { get; set; }
 }

@@ -8,6 +8,7 @@ namespace SillyMIDI.Configuration;
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(AppConfig))]
+[JsonSerializable(typeof(SidebarVisibilitySettings))]
 [JsonSerializable(typeof(WindowPlacementSettings))]
 [JsonSerializable(typeof(AppThemeMode))]
 [JsonSerializable(typeof(LogLevel))]

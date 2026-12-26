@@ -112,6 +112,58 @@
         </Border>
       </StackPanel>
 
+      <!-- Sidebar Section -->
+      <StackPanel Spacing="10">
+        <TextBlock Classes="LabelLarge"
+                   Text="Sidebar"
+                   Foreground="{DynamicResource Primary}"
+                   Margin="4,0,0,0" />
+
+        <Border CornerRadius="20"
+                Background="{DynamicResource SurfaceContainer}"
+                Padding="20">
+          <StackPanel Spacing="14">
+            <TextBlock Classes="BodySmall"
+                       Text="Choose which library sections appear in the desktop sidebar. Home, Search, and Settings are always shown."
+                       Foreground="{DynamicResource OnSurfaceVariant}"
+                       TextWrapping="Wrap" />
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <TextBlock Grid.Column="0" Classes="TitleSmall" Text="Artists" VerticalAlignment="Center" />
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowSidebarArtists, Mode=TwoWay}" OnContent="" OffContent="" VerticalAlignment="Center" AutomationProperties.Name="Show Artists in sidebar" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <TextBlock Grid.Column="0" Classes="TitleSmall" Text="Albums" VerticalAlignment="Center" />
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowSidebarAlbums, Mode=TwoWay}" OnContent="" OffContent="" VerticalAlignment="Center" AutomationProperties.Name="Show Albums in sidebar" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <TextBlock Grid.Column="0" Classes="TitleSmall" Text="Tracks" VerticalAlignment="Center" />
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowSidebarTracks, Mode=TwoWay}" OnContent="" OffContent="" VerticalAlignment="Center" AutomationProperties.Name="Show Tracks in sidebar" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <TextBlock Grid.Column="0" Classes="TitleSmall" Text="Playlists" VerticalAlignment="Center" />
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowSidebarPlaylists, Mode=TwoWay}" OnContent="" OffContent="" VerticalAlignment="Center" AutomationProperties.Name="Show Playlists in sidebar" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <TextBlock Grid.Column="0" Classes="TitleSmall" Text="Audiobooks" VerticalAlignment="Center" />
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowSidebarAudiobooks, Mode=TwoWay}" OnContent="" OffContent="" VerticalAlignment="Center" AutomationProperties.Name="Show Audiobooks in sidebar" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <TextBlock Grid.Column="0" Classes="TitleSmall" Text="Podcasts" VerticalAlignment="Center" />
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowSidebarPodcasts, Mode=TwoWay}" OnContent="" OffContent="" VerticalAlignment="Center" AutomationProperties.Name="Show Podcasts in sidebar" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <TextBlock Grid.Column="0" Classes="TitleSmall" Text="Radio" VerticalAlignment="Center" />
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowSidebarRadio, Mode=TwoWay}" OnContent="" OffContent="" VerticalAlignment="Center" AutomationProperties.Name="Show Radio in sidebar" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <TextBlock Grid.Column="0" Classes="TitleSmall" Text="Genres" VerticalAlignment="Center" />
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowSidebarGenres, Mode=TwoWay}" OnContent="" OffContent="" VerticalAlignment="Center" AutomationProperties.Name="Show Genres in sidebar" />
+            </Grid>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
       <!-- Updates Section -->
       <StackPanel Spacing="10">
         <TextBlock Classes="LabelLarge"

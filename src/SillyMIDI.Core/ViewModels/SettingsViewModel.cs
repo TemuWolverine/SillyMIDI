@@ -96,6 +96,30 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
     public partial bool DynamicColorEnabled { get; set; } = true;
 
     [ObservableProperty]
+    public partial bool ShowSidebarArtists { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowSidebarAlbums { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowSidebarTracks { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowSidebarPlaylists { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowSidebarAudiobooks { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowSidebarPodcasts { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowSidebarRadio { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowSidebarGenres { get; set; } = true;
+
+    [ObservableProperty]
     public partial bool MinimizeToTray { get; set; }
 
     [ObservableProperty]
@@ -288,6 +312,29 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
         {
             _ = _configService.UpdateAsync(c => c.DynamicColorEnabled = value);
         }
+    }
+
+    partial void OnShowSidebarArtistsChanged(bool value) => PersistSidebarVisibility(v => v.ShowArtists = value);
+    partial void OnShowSidebarAlbumsChanged(bool value) => PersistSidebarVisibility(v => v.ShowAlbums = value);
+    partial void OnShowSidebarTracksChanged(bool value) => PersistSidebarVisibility(v => v.ShowTracks = value);
+    partial void OnShowSidebarPlaylistsChanged(bool value) => PersistSidebarVisibility(v => v.ShowPlaylists = value);
+    partial void OnShowSidebarAudiobooksChanged(bool value) => PersistSidebarVisibility(v => v.ShowAudiobooks = value);
+    partial void OnShowSidebarPodcastsChanged(bool value) => PersistSidebarVisibility(v => v.ShowPodcasts = value);
+    partial void OnShowSidebarRadioChanged(bool value) => PersistSidebarVisibility(v => v.ShowRadio = value);
+    partial void OnShowSidebarGenresChanged(bool value) => PersistSidebarVisibility(v => v.ShowGenres = value);
+
+    private void PersistSidebarVisibility(Action<SidebarVisibilitySettings> mutate)
+    {
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        _ = _configService.UpdateAsync(c =>
+        {
+            c.SidebarVisibility ??= new SidebarVisibilitySettings();
+            mutate(c.SidebarVisibility);
+        });
     }
 
     partial void OnMinimizeToTrayChanged(bool value)
@@ -614,6 +661,15 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
             AutoCheckForUpdates = config.AutoCheckForUpdates;
             LoggingEnabled = config.LoggingEnabled;
             FileLogLevel = config.FileLogLevel;
+            var sidebar = config.SidebarVisibility ?? new SidebarVisibilitySettings();
+            ShowSidebarArtists = sidebar.ShowArtists;
+            ShowSidebarAlbums = sidebar.ShowAlbums;
+            ShowSidebarTracks = sidebar.ShowTracks;
+            ShowSidebarPlaylists = sidebar.ShowPlaylists;
+            ShowSidebarAudiobooks = sidebar.ShowAudiobooks;
+            ShowSidebarPodcasts = sidebar.ShowPodcasts;
+            ShowSidebarRadio = sidebar.ShowRadio;
+            ShowSidebarGenres = sidebar.ShowGenres;
             _fileLoggerSettings.Apply(config);
         }
         finally
