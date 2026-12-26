@@ -7,10 +7,10 @@
              x:Class="SillyMIDI.Views.PlaylistsView"
              x:DataType="vm:PlaylistsViewModel">
   <Grid RowDefinitions="Auto,*,Auto" Margin="24,16,24,16" RowSpacing="12">
-    <!-- Row 0: Header + Error -->
+    <!-- Row 0: Header + Filter Bar + Error -->
     <StackPanel Grid.Row="0" Spacing="12">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-        <controls:LibraryFilterBar Grid.Column="0" />
+        <TextBlock Grid.Column="0" Classes="HeadlineMedium" Text="{Binding Title}" VerticalAlignment="Center" />
         <Button x:Name="NewPlaylistButton"
                 Grid.Column="1"
                 Classes="FilledTonal"
@@ -36,6 +36,8 @@
           </Button.Flyout>
         </Button>
       </Grid>
+
+      <controls:LibraryFilterBar />
 
       <Border IsVisible="{Binding HasError}" CornerRadius="16" Padding="18" Background="{DynamicResource ErrorContainer}">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">

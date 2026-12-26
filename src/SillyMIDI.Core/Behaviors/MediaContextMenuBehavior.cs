@@ -35,6 +35,9 @@ public static class MediaContextMenuBehavior
     public static readonly AttachedProperty<bool> QueueItemMenuButtonProperty =
         AvaloniaProperty.RegisterAttached<Button, bool>("QueueItemMenuButton", typeof(MediaContextMenuBehavior), defaultValue: false);
 
+    public static readonly AttachedProperty<bool> HeroMenuButtonProperty =
+        AvaloniaProperty.RegisterAttached<Button, bool>("HeroMenuButton", typeof(MediaContextMenuBehavior), defaultValue: false);
+
     static MediaContextMenuBehavior()
     {
         TrackMenuProperty.Changed.AddClassHandler<Control>(OnTrackMenuChanged);
@@ -42,6 +45,7 @@ public static class MediaContextMenuBehavior
         QueueItemMenuProperty.Changed.AddClassHandler<Control>(OnQueueItemMenuChanged);
         TrackMenuButtonProperty.Changed.AddClassHandler<Button>(OnTrackMenuButtonChanged);
         QueueItemMenuButtonProperty.Changed.AddClassHandler<Button>(OnQueueItemMenuButtonChanged);
+        HeroMenuButtonProperty.Changed.AddClassHandler<Button>(OnHeroMenuButtonChanged);
     }
 
     public static bool GetTrackMenu(Control element) => element.GetValue(TrackMenuProperty);
@@ -58,6 +62,70 @@ public static class MediaContextMenuBehavior
 
     public static bool GetQueueItemMenuButton(Button element) => element.GetValue(QueueItemMenuButtonProperty);
     public static void SetQueueItemMenuButton(Button element, bool value) => element.SetValue(QueueItemMenuButtonProperty, value);
+
+    public static bool GetHeroMenuButton(Button element) => element.GetValue(HeroMenuButtonProperty);
+    public static void SetHeroMenuButton(Button element, bool value) => element.SetValue(HeroMenuButtonProperty, value);
+
+    private static void OnHeroMenuButtonChanged(Button button, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true)
+        {
+            button.Click += OnHeroMenuButtonClick;
+        }
+        else if (e.OldValue is true)
+        {
+            button.Click -= OnHeroMenuButtonClick;
+        }
+    }
+
+    private static void OnHeroMenuButtonClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button)
+        {
+            return;
+        }
+
+        List<object>? items = button.DataContext switch
+        {
+            ArtistHeroSection hero =>
+            [
+                CreateMenuItem("Play next", () => hero.ViewModel.QueueArtistNextCommand.Execute(null)),
+                CreateMenuItem("Add to queue", () => hero.ViewModel.AddArtistToQueueCommand.Execute(null)),
+                CreateMenuItem("Start radio", () => hero.ViewModel.StartArtistRadioCommand.Execute(null))
+            ],
+            GenreHeroSection genre =>
+            [
+                CreateMenuItem("Play next", () => genre.ViewModel.QueueGenreNextCommand.Execute(null)),
+                CreateMenuItem("Add to queue", () => genre.ViewModel.AddGenreToQueueCommand.Execute(null)),
+                CreateMenuItem("Start radio", () => genre.ViewModel.StartGenreRadioCommand.Execute(null))
+            ],
+            AlbumDetailViewModel album =>
+            [
+                CreateMenuItem("Play next", () => album.QueueAlbumNextCommand.Execute(null)),
+                CreateMenuItem("Add to queue", () => album.AddAlbumToQueueCommand.Execute(null)),
+                CreateMenuItem("Start radio", () => album.StartAlbumRadioCommand.Execute(null)),
+                new Separator(),
+                CreateMenuItem(album.IsFavorite ? "Remove from favorites" : "Add to favorites", () => album.ToggleAlbumFavoriteCommand.Execute(null))
+            ],
+            PlaylistDetailViewModel playlist =>
+            [
+                CreateMenuItem("Play next", () => playlist.QueuePlaylistNextCommand.Execute(null)),
+                CreateMenuItem("Add to queue", () => playlist.AddPlaylistToQueueCommand.Execute(null)),
+                CreateMenuItem("Start radio", () => playlist.StartPlaylistRadioCommand.Execute(null)),
+                new Separator(),
+                CreateMenuItem(playlist.IsFavorite ? "Remove from favorites" : "Add to favorites", () => playlist.TogglePlaylistFavoriteCommand.Execute(null))
+            ],
+            _ => null
+        };
+
+        if (items is null)
+        {
+            return;
+        }
+
+        var menu = new ContextMenu { ItemsSource = items };
+        OpenMenuForControl(button, menu);
+    }
 
     private static void OnQueueItemMenuButtonChanged(Button button, AvaloniaPropertyChangedEventArgs e)
     {
@@ -115,6 +183,11 @@ public static class MediaContextMenuBehavior
         };
 
         var menu = new ContextMenu { ItemsSource = items };
+        if (TryShowInBottomSheet(anchor, menu))
+        {
+            return;
+        }
+
         anchor.ContextMenu = menu;
         menu.Open(anchor);
     }
@@ -151,6 +224,11 @@ public static class MediaContextMenuBehavior
         }
 
         var menu = BuildTrackMenu(row, shell.Navigation, anchor, shell);
+        if (TryShowInBottomSheet(anchor, menu))
+        {
+            return;
+        }
+
         anchor.ContextMenu = menu;
         menu.Open(anchor);
     }
@@ -167,6 +245,11 @@ public static class MediaContextMenuBehavior
         }
 
         var menu = BuildCardMenu(card, shell.Navigation, anchor, shell);
+        if (TryShowInBottomSheet(anchor, menu))
+        {
+            return;
+        }
+
         anchor.ContextMenu = menu;
         menu.Open(anchor);
     }
@@ -649,8 +732,58 @@ public static class MediaContextMenuBehavior
         }
     }
 
+    private static bool TryShowInBottomSheet(Control control, ContextMenu menu)
+    {
+        var mobileShell = control.FindAncestorOfType<MobileShellView>(includeSelf: true);
+        if (mobileShell is null)
+        {
+            return false;
+        }
+
+        var source = menu.ItemsSource ?? menu.Items;
+        var sheetItems = new List<BottomSheetMenuItem>();
+        foreach (var entry in source)
+        {
+            switch (entry)
+            {
+                case Separator:
+                    if (sheetItems.Count > 0 && !sheetItems[^1].IsSeparator)
+                    {
+                        sheetItems.Add(BottomSheetMenuItem.Separator());
+                    }
+                    break;
+                case MenuItem mi:
+                    var label = mi.Header?.ToString();
+                    if (!string.IsNullOrWhiteSpace(label))
+                    {
+                        sheetItems.Add(new BottomSheetMenuItem(label, mi.Command, mi.IsEnabled));
+                    }
+                    break;
+            }
+        }
+
+        while (sheetItems.Count > 0 && sheetItems[^1].IsSeparator)
+        {
+            sheetItems.RemoveAt(sheetItems.Count - 1);
+        }
+
+        if (sheetItems.Count == 0)
+        {
+            return false;
+        }
+
+        mobileShell.ShowBottomSheet(sheetItems);
+        return true;
+    }
+
     private static void OpenMenuAtPointer(Control control, ContextMenu menu, ContextRequestedEventArgs e)
     {
+        if (TryShowInBottomSheet(control, menu))
+        {
+            e.Handled = true;
+            return;
+        }
+
         menu.Placement = PlacementMode.Pointer;
         control.ContextMenu = menu;
         menu.Open(control);
@@ -659,6 +792,11 @@ public static class MediaContextMenuBehavior
 
     private static void OpenMenuForControl(Control control, ContextMenu menu)
     {
+        if (TryShowInBottomSheet(control, menu))
+        {
+            return;
+        }
+
         menu.Placement = PlacementMode.BottomEdgeAlignedLeft;
         control.ContextMenu = menu;
         menu.Open(control);

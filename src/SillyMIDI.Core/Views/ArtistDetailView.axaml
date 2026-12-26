@@ -20,7 +20,7 @@
         <StackPanel Spacing="24" Margin="0,0,0,24">
           <!-- Hero Banner -->
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24">
-            <controls:AsyncArtworkImage Grid.Column="0" Width="168" Height="168" DecodeWidth="320" ArtworkCornerRadius="999" ImageUrl="{Binding ViewModel.ImageUrl}" />
+            <controls:AsyncArtworkImage Classes="HeroArtwork" Grid.Column="0" Width="168" Height="168" DecodeWidth="320" ArtworkCornerRadius="999" ImageUrl="{Binding ViewModel.ImageUrl}" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="10">
               <TextBlock Classes="LabelMedium" Text="ARTIST" Foreground="{DynamicResource Primary}" />
               <TextBlock Classes="HeadlineLarge" Text="{Binding ViewModel.Title}" TextWrapping="Wrap" />
@@ -39,28 +39,34 @@
                       Content="{Binding ViewModel.DescriptionToggleText}"
                       Command="{Binding ViewModel.ToggleDescriptionCommand}" />
               <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
-                <Button Classes="Filled" Command="{Binding ViewModel.PlayArtistCommand}">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Classes="Filled HeroIconCompact" Command="{Binding ViewModel.PlayArtistCommand}" ToolTip.Tip="Play" AutomationProperties.Name="Play artist">
+                  <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
                     <PathIcon Data="{DynamicResource IconPlay}" Width="18" Height="18" />
-                    <TextBlock Text="Play" VerticalAlignment="Center" />
+                    <TextBlock Classes="HeroActionLabel" Text="Play" VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
-                <Button Classes="FilledTonal"
+                <Button Classes="FilledTonal HeroIconCompact"
                         Command="{Binding ViewModel.ShufflePlayArtistCommand}"
                         ToolTip.Tip="Shuffle play"
                         AutomationProperties.Name="Shuffle play artist">
-                  <StackPanel Orientation="Horizontal" Spacing="6">
+                  <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
                     <PathIcon Data="{DynamicResource IconShuffle}" Width="16" Height="16" />
-                    <TextBlock Text="Shuffle" VerticalAlignment="Center" />
+                    <TextBlock Classes="HeroActionLabel" Text="Shuffle" VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
-                <Button Classes="FilledTonal" Content="Play next" Command="{Binding ViewModel.QueueArtistNextCommand}" />
-                <Button Classes="Outlined" Content="Add to queue" Command="{Binding ViewModel.AddArtistToQueueCommand}" />
-                <Button Classes="TransportIcon"
+                <Button Classes="FilledTonal HeroDesktopAction" Content="Play next" Command="{Binding ViewModel.QueueArtistNextCommand}" />
+                <Button Classes="Outlined HeroDesktopAction" Content="Add to queue" Command="{Binding ViewModel.AddArtistToQueueCommand}" />
+                <Button Classes="TransportIcon HeroDesktopAction"
                         Command="{Binding ViewModel.StartArtistRadioCommand}"
                         ToolTip.Tip="Start radio"
                         AutomationProperties.Name="Start artist radio">
                   <PathIcon Data="{DynamicResource IconRadio}" Width="20" Height="20" />
+                </Button>
+                <Button Classes="TransportIcon HeroMinimalOverflowAction"
+                        behaviors:MediaContextMenuBehavior.HeroMenuButton="True"
+                        ToolTip.Tip="More actions"
+                        AutomationProperties.Name="More artist actions">
+                  <PathIcon Data="{DynamicResource IconMoreVert}" Width="20" Height="20" />
                 </Button>
               </StackPanel>
             </StackPanel>

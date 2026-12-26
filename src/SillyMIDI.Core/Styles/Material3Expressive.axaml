@@ -223,8 +223,11 @@
     <Setter Property="Width" Value="212" />
   </Style>
 
-  <!-- Minimal-mode queue overflow button (hidden on desktop) -->
+  <!-- Minimal-mode queue & hero overflow buttons (hidden on desktop) -->
   <Style Selector="Button.QueueMinimalAction">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Button.HeroMinimalOverflowAction">
     <Setter Property="IsVisible" Value="False" />
   </Style>
 

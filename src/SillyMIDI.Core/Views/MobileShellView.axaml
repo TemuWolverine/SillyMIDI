@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:SillyMIDI.ViewModels"
              xmlns:views="using:SillyMIDI.Views"
+             xmlns:controls="using:SillyMIDI.Controls"
              xmlns:theme="using:CCSWE.Avalonia.Material"
              x:Class="SillyMIDI.Views.MobileShellView"
              x:DataType="vm:MainWindowViewModel"
@@ -15,6 +16,50 @@
     </Style>
     <Style Selector="Button.QueueMinimalAction">
       <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="TextBlock.HeroActionLabel">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Button.HeroDesktopAction">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Button.HeroMinimalOverflowAction">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="Button.HeroIconCompact">
+      <Setter Property="Width" Value="40" />
+      <Setter Property="Height" Value="40" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="controls|AsyncArtworkImage.HeroArtwork">
+      <Setter Property="Width" Value="96" />
+      <Setter Property="Height" Value="96" />
+    </Style>
+    <Style Selector="Border.BottomSheetPanel">
+      <Setter Property="RenderTransform" Value="translateY(420px)" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Border.BottomSheetPanel.Open">
+      <Setter Property="RenderTransform" Value="translateY(0px)" />
+    </Style>
+    <Style Selector="Button.BottomSheetAction">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurface}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="16,12" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="FontSize" Value="14" />
+    </Style>
+    <Style Selector="Button.BottomSheetAction:pointerover">
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerHighest}" />
     </Style>
   </UserControl.Styles>
   <Grid RowDefinitions="*,Auto,Auto">
@@ -193,5 +238,52 @@
         </Button>
       </Grid>
     </Border>
+
+    <!-- Slide-up Bottom Sheet Context Menu Overlay -->
+    <Panel x:Name="BottomSheetOverlay"
+           Grid.Row="0"
+           Grid.RowSpan="3"
+           IsVisible="False"
+           ZIndex="100">
+      <Border Background="#99000000"
+              PointerPressed="OnBottomSheetBackdropPressed" />
+      <Border x:Name="BottomSheetPanel"
+              Classes="BottomSheetPanel"
+              VerticalAlignment="Bottom"
+              HorizontalAlignment="Stretch"
+              CornerRadius="24,24,0,0"
+              Padding="12,10,12,16"
+              Background="{DynamicResource SurfaceContainerHigh}">
+        <StackPanel Spacing="6">
+          <Border Width="36"
+                  Height="4"
+                  CornerRadius="2"
+                  HorizontalAlignment="Center"
+                  Margin="0,0,0,6"
+                  Background="{DynamicResource OnSurfaceVariant}"
+                  Opacity="0.4" />
+          <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
+            <ItemsControl x:Name="BottomSheetItems">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:BottomSheetMenuItem">
+                  <Panel>
+                    <Border IsVisible="{Binding IsSeparator}"
+                            Height="1"
+                            Margin="12,4"
+                            Background="{DynamicResource OutlineVariant}"
+                            Opacity="0.6" />
+                    <Button Classes="BottomSheetAction"
+                            IsVisible="{Binding IsAction}"
+                            IsEnabled="{Binding IsEnabled}"
+                            Content="{Binding Label}"
+                            Click="OnBottomSheetItemClick" />
+                  </Panel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </StackPanel>
+      </Border>
+    </Panel>
   </Grid>
 </UserControl>
