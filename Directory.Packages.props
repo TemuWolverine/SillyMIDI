@@ -10,6 +10,7 @@
     <PackageVersion Include="Avalonia.Skia" Version="12.2.2" />
     <PackageVersion Include="Avalonia.Win32" Version="12.2.2" />
     <PackageVersion Include="Avalonia.X11" Version="12.2.2" />
+    <PackageVersion Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3" />
     <PackageVersion Include="CCSWE.Avalonia.Material" Version="12.6.1" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />

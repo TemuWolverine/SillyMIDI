@@ -68,6 +68,8 @@
       <StreamGeometry x:Key="IconMiniPlayer">M19 11h-8v6h8v-6zm4 8V4.98C23 3.88 22.1 3 21 3H3c-1.1 0-2 .88-2 1.98V19c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2zm-2 .02H3V4.97h18v14.05z</StreamGeometry>
       <StreamGeometry x:Key="IconFullscreen">M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z</StreamGeometry>
       <StreamGeometry x:Key="IconCopy">M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z</StreamGeometry>
+      <StreamGeometry x:Key="IconMenu">M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z</StreamGeometry>
+      <StreamGeometry x:Key="IconMenuOpen">M3 18h13v-2H3v2zm0-5h10v-2H3v2zm0-7v2h13V6H3zm18 9.59L17.42 12 21 8.41 19.59 7l-5 5 5 5L21 15.59z</StreamGeometry>
 
     <!-- Expressive shape tokens -->
     <CornerRadius x:Key="M3EShellRadius">24</CornerRadius>
@@ -76,6 +78,10 @@
     <CornerRadius x:Key="M3EPillRadius">999</CornerRadius>
     <CornerRadius x:Key="M3EPlaySquircle">14</CornerRadius>
       <CornerRadius x:Key="M3EPlayPill">24</CornerRadius>
+
+    <!-- Theme-independent scrims behind the current queue row and now playing track text so text can always be white -->
+    <SolidColorBrush x:Key="QueueCurrentRowScrim" Color="#B3000000" />
+    <SolidColorBrush x:Key="NowPlayingTrackScrim" Color="#B3000000" />
     </ResourceDictionary>
   </Styles.Resources>
 
@@ -203,12 +209,25 @@
     <Setter Property="Foreground" Value="{DynamicResource OnPrimaryContainer}" />
   </Style>
 
-  <!-- Navigation rail items: unified hover/pressed surface covering both icon and label -->
+  <!-- Collapsible / expandable navigation rail container -->
+  <Style Selector="Border.NavigationRailContainer">
+    <Setter Property="Width" Value="72" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Width" Duration="0:0:0.18" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Border.NavigationRailContainer.Expanded">
+    <Setter Property="Width" Value="212" />
+  </Style>
+
+  <!-- Navigation rail items: icon-only when collapsed, horizontal icon + label when expanded -->
   <Style Selector="ListBox.NavigationRail > ListBoxItem">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariant}" />
-    <Setter Property="Padding" Value="4,8" />
-    <Setter Property="Margin" Value="8,2" />
+    <Setter Property="Padding" Value="0,6" />
+    <Setter Property="Margin" Value="10,2" />
     <Setter Property="CornerRadius" Value="16" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -219,13 +238,18 @@
                 Background="{TemplateBinding Background}"
                 CornerRadius="{TemplateBinding CornerRadius}"
                 Padding="{TemplateBinding Padding}">
-          <StackPanel Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <StackPanel x:Name="PART_ItemLayout"
+                      Orientation="Horizontal"
+                      Spacing="0"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center">
             <Border x:Name="PART_Indicator"
-                    Width="56"
-                    Height="32"
-                    CornerRadius="16"
+                    Width="48"
+                    Height="36"
+                    CornerRadius="18"
                     Background="Transparent"
-                    HorizontalAlignment="Center">
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
               <ContentPresenter x:Name="PART_ContentPresenter"
                                 Content="{TemplateBinding Content}"
                                 ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -234,15 +258,33 @@
                                 VerticalAlignment="Center" />
             </Border>
             <TextBlock x:Name="PART_Label"
-                       Classes="LabelMedium"
+                       Classes="LabelLarge"
                        Text="{TemplateBinding Tag}"
                        Foreground="{TemplateBinding Foreground}"
-                       HorizontalAlignment="Center"
-                       TextAlignment="Center" />
+                       IsVisible="False"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis"
+                       MaxLines="1" />
           </StackPanel>
         </Border>
       </ControlTemplate>
     </Setter>
+  </Style>
+  <Style Selector="ListBox.NavigationRail.Expanded > ListBoxItem">
+    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="Margin" Value="10,2" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="ListBox.NavigationRail.Expanded > ListBoxItem /template/ StackPanel#PART_ItemLayout">
+    <Setter Property="Spacing" Value="12" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector="ListBox.NavigationRail.Expanded > ListBoxItem /template/ Border#PART_Indicator">
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
+  </Style>
+  <Style Selector="ListBox.NavigationRail.Expanded > ListBoxItem /template/ TextBlock#PART_Label">
+    <Setter Property="IsVisible" Value="True" />
   </Style>
   <Style Selector="ListBox.NavigationRail > ListBoxItem:pointerover">
     <Setter Property="Background" Value="{DynamicResource SurfaceContainerHigh}" />
@@ -318,14 +360,29 @@
   <Style Selector="Border.QueueTrackRow:pointerover">
     <Setter Property="Background" Value="{DynamicResource SurfaceContainerHigh}" />
   </Style>
-  <Style Selector="Border.QueueTrackRow.Current">
-    <Setter Property="Background" Value="{DynamicResource PrimaryContainer}" />
+  <Style Selector="TextBlock.QueueSubtitle, TextBlock.QueueMeta">
+    <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariant}" />
+  </Style>
+  <Style Selector="Border.QueueTrackRow.Current, Border.QueueTrackRow.Current:pointerover">
+    <Setter Property="Background" Value="{DynamicResource QueueCurrentRowScrim}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
     <Setter Property="BorderThickness" Value="3,0,0,0" />
+    <Setter Property="TextElement.Foreground" Value="White" />
   </Style>
-  <Style Selector="Border.QueueTrackRow.Current TextBlock.QueueTitle">
-    <Setter Property="Foreground" Value="{DynamicResource OnPrimaryContainer}" />
+  <Style Selector="Border.QueueTrackRow.Current TextBlock.QueueTitle, Border.QueueTrackRow.Current:pointerover TextBlock.QueueTitle">
+    <Setter Property="Foreground" Value="White" />
     <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.QueueTrackRow.Current TextBlock.QueueSubtitle, Border.QueueTrackRow.Current TextBlock.QueueMeta, Border.QueueTrackRow.Current:pointerover TextBlock.QueueSubtitle, Border.QueueTrackRow.Current:pointerover TextBlock.QueueMeta">
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="Opacity" Value="0.85" />
+  </Style>
+  <Style Selector="Border.QueueTrackRow.Current Button.TransportIcon, Border.QueueTrackRow.Current:pointerover Button.TransportIcon">
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Border.QueueTrackRow.Current Button.TransportIcon:pointerover">
+    <Setter Property="Background" Value="#33FFFFFF" />
+    <Setter Property="Foreground" Value="White" />
   </Style>
   <Style Selector="Border.QueueTrackRow.Played">
     <Setter Property="Opacity" Value="0.45" />

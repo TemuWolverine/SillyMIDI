@@ -36,6 +36,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
     private bool _updateBannerDismissed;
     private bool _sendspinBannerDismissed;
     private bool _syncingNavSelection;
+    private bool _syncingConfig;
     private HomeViewModel? _homeViewModel;
     private SearchViewModel? _searchViewModel;
     private ArtistsViewModel? _artistsViewModel;
@@ -138,6 +139,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
     public partial bool IsSettingsSelected { get; set; }
 
     [ObservableProperty]
+    public partial bool IsSidebarExpanded { get; set; }
+
+    [ObservableProperty]
     public partial bool IsQueueDrawerOpen { get; set; }
 
     [ObservableProperty]
@@ -177,6 +181,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
 
     partial void OnIsAuthenticatedChanged(bool value) => UpdateWindowTitle();
 
+    partial void OnIsSidebarExpandedChanged(bool value)
+    {
+        if (!_syncingConfig)
+        {
+            _ = _configService.UpdateAsync(c => c.IsSidebarExpanded = value);
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleSidebar() => IsSidebarExpanded = !IsSidebarExpanded;
+
     partial void OnSelectedNavIndexChanged(int value)
     {
         if (_syncingNavSelection || !IsAuthenticated || value < 0)
@@ -205,6 +220,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
             var config = _configService.IsLoaded ? _configService.Current : await _configService.LoadAsync();
             Settings.SyncFromConfig(config);
             _themeService.ApplyTheme(config.ThemeMode);
+            _syncingConfig = true;
+            try
+            {
+                IsSidebarExpanded = config.IsSidebarExpanded;
+            }
+            finally
+            {
+                _syncingConfig = false;
+            }
             UpdateShowArtworkGradient();
             Login.ServerUrl = config.ServerUrl ?? string.Empty;
             _logger.LogInformation("Loaded app configuration (theme: {ThemeMode}, autoUpdate: {AutoUpdate}, fileLogging: {LoggingEnabled}, logLevel: {LogLevel}).",

@@ -88,7 +88,13 @@
                 Classes.Current="{Binding IsCurrent}"
                 Classes.Played="{Binding IsPlayed}"
                 Classes.Unavailable="{Binding IsUnavailable}">
-          <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+          <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" MinWidth="0" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
             <Panel Grid.Column="0" Width="38" Height="38">
               <controls:AsyncArtworkImage Width="38"
                                           Height="38"
@@ -106,12 +112,19 @@
                 <PathIcon Data="{DynamicResource IconCheckCircle}" Width="14" Height="14" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
               </Border>
             </Panel>
-            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-              <StackPanel Orientation="Horizontal" Spacing="4">
-                <TextBlock Classes="BodyMedium QueueTitle"
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1" MinWidth="0" ClipToBounds="True">
+              <Grid ColumnSpacing="4" MinWidth="0" ClipToBounds="True">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" MinWidth="0" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0"
+                           Classes="BodyMedium QueueTitle"
                            Text="{Binding Title}"
+                           TextWrapping="NoWrap"
                            TextTrimming="CharacterEllipsis"
                            MaxLines="1" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                 <Border IsVisible="{Binding IsNext}"
                         CornerRadius="5"
                         Padding="4,1"
@@ -133,17 +146,16 @@
                         Background="{DynamicResource ErrorContainer}">
                   <TextBlock Classes="LabelSmall" Text="UNAVAILABLE" Foreground="{DynamicResource OnErrorContainer}" FontSize="9" />
                 </Border>
-              </StackPanel>
-              <TextBlock Classes="BodySmall"
+                </StackPanel>
+              </Grid>
+              <TextBlock Classes="BodySmall QueueSubtitle"
                          Text="{Binding ArtistName}"
-                         Foreground="{DynamicResource OnSurfaceVariant}"
                          TextTrimming="CharacterEllipsis"
                          MaxLines="1" />
             </StackPanel>
             <TextBlock Grid.Column="2"
-                       Classes="BodySmall"
+                       Classes="BodySmall QueueMeta"
                        Text="{Binding DurationText}"
-                       Foreground="{DynamicResource OnSurfaceVariant}"
                        VerticalAlignment="Center" />
             <Button Grid.Column="3"
                     Classes="TransportIcon"
@@ -194,7 +206,15 @@
                 Classes.Current="{Binding IsCurrent}"
                 Classes.Played="{Binding IsPlayed}"
                 Classes.Unavailable="{Binding IsUnavailable}">
-          <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="6">
+          <Grid ColumnSpacing="6">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" MinWidth="0" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
             <Panel Grid.Column="0" Width="42" Height="42">
               <controls:AsyncArtworkImage Width="42"
                                           Height="42"
@@ -212,12 +232,19 @@
                 <PathIcon Data="{DynamicResource IconCheckCircle}" Width="16" Height="16" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
               </Border>
             </Panel>
-            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBlock Classes="BodyLarge QueueTitle"
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1" MinWidth="0" ClipToBounds="True">
+              <Grid ColumnSpacing="6" MinWidth="0" ClipToBounds="True">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" MinWidth="0" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0"
+                           Classes="BodyLarge QueueTitle"
                            Text="{Binding Title}"
+                           TextWrapping="NoWrap"
                            TextTrimming="CharacterEllipsis"
                            MaxLines="1" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                 <Border IsVisible="{Binding IsNext}"
                         CornerRadius="6"
                         Padding="5,1"
@@ -239,17 +266,16 @@
                         Background="{DynamicResource ErrorContainer}">
                   <TextBlock Classes="LabelSmall" Text="UNAVAILABLE" Foreground="{DynamicResource OnErrorContainer}" FontSize="9" />
                 </Border>
-              </StackPanel>
-              <TextBlock Classes="BodySmall"
+                </StackPanel>
+              </Grid>
+              <TextBlock Classes="BodySmall QueueSubtitle"
                          Text="{Binding Subtitle}"
-                         Foreground="{DynamicResource OnSurfaceVariant}"
                          TextTrimming="CharacterEllipsis"
                          MaxLines="1" />
             </StackPanel>
             <TextBlock Grid.Column="2"
-                       Classes="BodySmall"
+                       Classes="BodySmall QueueMeta"
                        Text="{Binding DurationText}"
-                       Foreground="{DynamicResource OnSurfaceVariant}"
                        VerticalAlignment="Center"
                        Margin="6,0" />
             <Button Grid.Column="3"

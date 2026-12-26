@@ -20,58 +20,67 @@
                                     HorizontalAlignment="Center"
                                     ImageUrl="{Binding LargeArtworkUrl}" />
 
-        <StackPanel Spacing="6" HorizontalAlignment="Center">
-          <TextBlock Classes="HeadlineMedium"
-                     Text="{Binding TrackTitle}"
-                     TextWrapping="Wrap"
-                     MaxLines="2"
-                     TextAlignment="Center"
-                     TextTrimming="CharacterEllipsis" />
+        <Border CornerRadius="16"
+                Padding="16,12"
+                HorizontalAlignment="Stretch"
+                Background="{DynamicResource NowPlayingTrackScrim}">
+          <StackPanel Spacing="6" HorizontalAlignment="Stretch">
+            <TextBlock Classes="HeadlineMedium"
+                       Text="{Binding TrackTitle}"
+                       Foreground="White"
+                       HorizontalAlignment="Stretch"
+                       TextWrapping="Wrap"
+                       MaxLines="2"
+                       TextAlignment="Center"
+                       TextTrimming="CharacterEllipsis" />
 
-          <!-- Artist (clickable when navigable) -->
-          <Panel IsVisible="{Binding HasArtist}" HorizontalAlignment="Center">
-            <Button Classes="Text"
-                    Padding="8,2"
-                    IsVisible="{Binding CanOpenArtist}"
-                    Command="{Binding OpenArtistCommand}"
-                    HorizontalAlignment="Center">
+            <!-- Artist (clickable when navigable) -->
+            <Panel IsVisible="{Binding HasArtist}" HorizontalAlignment="Center">
+              <Button Classes="Text"
+                      Padding="8,2"
+                      IsVisible="{Binding CanOpenArtist}"
+                      Command="{Binding OpenArtistCommand}"
+                      Foreground="White"
+                      HorizontalAlignment="Center">
+                <TextBlock Classes="TitleMedium"
+                           Text="{Binding ArtistName}"
+                           Foreground="White"
+                           TextTrimming="CharacterEllipsis"
+                           MaxLines="1" />
+              </Button>
               <TextBlock Classes="TitleMedium"
+                         IsVisible="{Binding !CanOpenArtist}"
                          Text="{Binding ArtistName}"
-                         Foreground="{DynamicResource Primary}"
+                         Foreground="White"
+                         TextAlignment="Center"
                          TextTrimming="CharacterEllipsis"
                          MaxLines="1" />
-            </Button>
-            <TextBlock Classes="TitleMedium"
-                       IsVisible="{Binding !CanOpenArtist}"
-                       Text="{Binding ArtistName}"
-                       Foreground="{DynamicResource OnSurface}"
-                       TextAlignment="Center"
-                       TextTrimming="CharacterEllipsis"
-                       MaxLines="1" />
-          </Panel>
+            </Panel>
 
-          <!-- Album & Year (clickable when navigable) -->
-          <Panel IsVisible="{Binding HasAlbumOrYear}" HorizontalAlignment="Center">
-            <Button Classes="Text"
-                    Padding="8,2"
-                    IsVisible="{Binding CanOpenAlbum}"
-                    Command="{Binding OpenAlbumCommand}"
-                    HorizontalAlignment="Center">
+            <!-- Album & Year (clickable when navigable) -->
+            <Panel IsVisible="{Binding HasAlbumOrYear}" HorizontalAlignment="Center">
+              <Button Classes="Text"
+                      Padding="8,2"
+                      IsVisible="{Binding CanOpenAlbum}"
+                      Command="{Binding OpenAlbumCommand}"
+                      Foreground="#D9FFFFFF"
+                      HorizontalAlignment="Center">
+                <TextBlock Classes="BodyLarge"
+                           Text="{Binding AlbumAndYearText}"
+                           Foreground="#D9FFFFFF"
+                           TextTrimming="CharacterEllipsis"
+                           MaxLines="1" />
+              </Button>
               <TextBlock Classes="BodyLarge"
+                         IsVisible="{Binding !CanOpenAlbum}"
                          Text="{Binding AlbumAndYearText}"
-                         Foreground="{DynamicResource OnSurfaceVariant}"
+                         Foreground="#D9FFFFFF"
+                         TextAlignment="Center"
                          TextTrimming="CharacterEllipsis"
                          MaxLines="1" />
-            </Button>
-            <TextBlock Classes="BodyLarge"
-                       IsVisible="{Binding !CanOpenAlbum}"
-                       Text="{Binding AlbumAndYearText}"
-                       Foreground="{DynamicResource OnSurfaceVariant}"
-                       TextAlignment="Center"
-                       TextTrimming="CharacterEllipsis"
-                       MaxLines="1" />
-          </Panel>
-        </StackPanel>
+            </Panel>
+          </StackPanel>
+        </Border>
 
         <!-- Quick Track Actions: Row 1 (Skip -10s, Stop, Skip +10s), Row 2 (Favorite, Radio, Sleep timer, Speed/Options) -->
         <StackPanel Spacing="6"

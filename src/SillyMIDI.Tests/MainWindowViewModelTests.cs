@@ -538,4 +538,49 @@ public sealed class MainWindowViewModelTests
             }
         }
     }
+
+    [Fact]
+    public async Task ToggleSidebar_PersistsStateAcrossInitialization()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"sillymidi-test-{Guid.NewGuid()}");
+        var tempPath = Path.Combine(tempDir, "config.json");
+        try
+        {
+            var (vm1, cfg1, art1, pb1) = CreateShell(tempPath, new FakeUpdateService());
+            using (vm1)
+            using (cfg1)
+            using (art1)
+            using (pb1)
+            {
+                await vm1.InitializeAsync();
+                Assert.False(vm1.IsSidebarExpanded);
+
+                vm1.ToggleSidebarCommand.Execute(null);
+                Assert.True(vm1.IsSidebarExpanded);
+                await TestHelpers.WaitUntilAsync(() => cfg1.Current.IsSidebarExpanded);
+            }
+
+            // Reload fresh VM from same config file
+            var (vm2, cfg2, art2, pb2) = CreateShell(tempPath, new FakeUpdateService());
+            using (vm2)
+            using (cfg2)
+            using (art2)
+            using (pb2)
+            {
+                await vm2.InitializeAsync();
+                Assert.True(vm2.IsSidebarExpanded);
+
+                vm2.ToggleSidebarCommand.Execute(null);
+                Assert.False(vm2.IsSidebarExpanded);
+                await TestHelpers.WaitUntilAsync(() => !cfg2.Current.IsSidebarExpanded);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
 }

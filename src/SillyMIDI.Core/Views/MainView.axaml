@@ -85,36 +85,70 @@
 
       <!-- Main Authenticated Shell -->
       <Grid RowDefinitions="*,Auto"
-            ColumnDefinitions="80,*"
+            ColumnDefinitions="Auto,*"
             IsVisible="{Binding IsAuthenticated}"
             Background="{DynamicResource Surface}">
 
-        <!-- Row 0, Col 0: Narrow Left Navigation Rail -->
+        <!-- Row 0, Col 0: Collapsible / Expandable Left Navigation Rail -->
         <Border Grid.Row="0"
                 Grid.Column="0"
+                Classes="NavigationRailContainer"
+                Classes.Expanded="{Binding IsSidebarExpanded}"
                 Background="{DynamicResource Surface}">
           <DockPanel LastChildFill="True">
-            <!-- Brand Logo -->
-            <Image DockPanel.Dock="Top"
-                   Source="avares://SillyMIDI.Core/Assets/logo-128.png"
-                   Width="32"
-                   Height="32"
-                   Margin="0,6,0,10"
-                   HorizontalAlignment="Center"
-                   Stretch="Uniform"
-                   RenderOptions.BitmapInterpolationMode="HighQuality"
-                   ToolTip.Tip="SillyMIDI"
-                   AutomationProperties.Name="SillyMIDI" />
+            <!-- Header: Sidebar toggle + Brand Logo -->
+            <StackPanel DockPanel.Dock="Top"
+                        Spacing="8"
+                        Margin="10,6,10,10">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" IsVisible="{Binding IsSidebarExpanded}">
+                <Button Grid.Column="0"
+                        Classes="RailUtility"
+                        Command="{Binding ToggleSidebarCommand}"
+                        ToolTip.Tip="Collapse sidebar"
+                        AutomationProperties.Name="Collapse sidebar">
+                  <PathIcon Data="{DynamicResource IconMenuOpen}" Width="20" Height="20" />
+                </Button>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <Image Source="avares://SillyMIDI.Core/Assets/logo-128.png"
+                         Width="24"
+                         Height="24"
+                         Stretch="Uniform"
+                         RenderOptions.BitmapInterpolationMode="HighQuality" />
+                  <TextBlock Classes="TitleMedium"
+                             Text="SillyMIDI"
+                             VerticalAlignment="Center"
+                             TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </Grid>
 
-            <!-- Bottom utility controls: Liked Tracks, Settings -->
-            <StackPanel DockPanel.Dock="Bottom"
-                        Spacing="6"
-                        Margin="0,8,0,14"
-                        HorizontalAlignment="Center">
+              <StackPanel Spacing="8"
+                          HorizontalAlignment="Center"
+                          IsVisible="{Binding !IsSidebarExpanded}">
+                <Button Classes="RailUtility"
+                        Command="{Binding ToggleSidebarCommand}"
+                        ToolTip.Tip="Expand sidebar"
+                        AutomationProperties.Name="Expand sidebar">
+                  <PathIcon Data="{DynamicResource IconMenu}" Width="20" Height="20" />
+                </Button>
+                <Image Source="avares://SillyMIDI.Core/Assets/logo-128.png"
+                       Width="28"
+                       Height="28"
+                       HorizontalAlignment="Center"
+                       Stretch="Uniform"
+                       RenderOptions.BitmapInterpolationMode="HighQuality"
+                       ToolTip.Tip="SillyMIDI"
+                       AutomationProperties.Name="SillyMIDI" />
+              </StackPanel>
+            </StackPanel>
 
+            <!-- Bottom utility controls: Settings -->
+            <Panel DockPanel.Dock="Bottom"
+                   Margin="10,8,10,14">
               <Button Classes="RailUtility"
                       Classes.Active="{Binding IsSettingsSelected}"
                       Command="{Binding OpenSettingsCommand}"
+                      IsVisible="{Binding !IsSidebarExpanded}"
+                      HorizontalAlignment="Center"
                       ToolTip.Tip="Settings"
                       AutomationProperties.Name="Settings">
                 <theme:MaterialBadgedPanel>
@@ -122,13 +156,33 @@
                   <theme:MaterialBadge IsVisible="{Binding HasAvailableUpdate}" />
                 </theme:MaterialBadgedPanel>
               </Button>
-            </StackPanel>
+              <Button Classes="RailUtility"
+                      Classes.Active="{Binding IsSettingsSelected}"
+                      Command="{Binding OpenSettingsCommand}"
+                      IsVisible="{Binding IsSidebarExpanded}"
+                      Width="NaN"
+                      Height="44"
+                      Padding="12,0"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left"
+                      ToolTip.Tip="Settings"
+                      AutomationProperties.Name="Settings">
+                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                  <theme:MaterialBadgedPanel Width="28" Height="28">
+                    <PathIcon Data="{DynamicResource IconSettings}" Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <theme:MaterialBadge IsVisible="{Binding HasAvailableUpdate}" />
+                  </theme:MaterialBadgedPanel>
+                  <TextBlock Classes="LabelLarge" Text="Settings" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </Panel>
 
             <!-- Navigation Rail Destinations -->
             <ScrollViewer VerticalScrollBarVisibility="Hidden"
                           HorizontalScrollBarVisibility="Disabled">
               <ListBox x:Name="NavigationRailList"
                        Classes="NavigationRail"
+                       Classes.Expanded="{Binding IsSidebarExpanded}"
                        SelectedIndex="{Binding SelectedNavIndex, Mode=TwoWay}"
                        VerticalAlignment="Top"
                        PointerPressed="OnNavigationRailPointerPressed"
