@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:chrome="using:Avalonia.Controls.Chrome"
         xmlns:vm="using:SillyMIDI.ViewModels"
         xmlns:views="using:SillyMIDI.Views"
         x:Class="SillyMIDI.Views.MiniPlayerWindow"
@@ -12,6 +13,16 @@
         MinHeight="560"
         CanResize="True"
         WindowStartupLocation="CenterScreen"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="36"
+        chrome:WindowDrawnDecorations.TitleBarDecorations="MinimizeButton, MaximizeButton, CloseButton"
         Background="{DynamicResource Surface}">
-  <views:MobileShellView />
+  <Window.Styles>
+    <Style Selector="Button#PART_FullScreenButton">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+  </Window.Styles>
+  <Grid x:Name="WindowRoot">
+    <views:MobileShellView />
+  </Grid>
 </Window>

@@ -157,6 +157,7 @@ public sealed class AppConfigService : IAppConfigService, IDisposable
         CloseToTray = source.CloseToTray,
         AlwaysOnTop = source.AlwaysOnTop,
         IsSidebarExpanded = source.IsSidebarExpanded,
+        StartInMiniPlayer = source.StartInMiniPlayer,
         AutoCheckForUpdates = source.AutoCheckForUpdates,
         LoggingEnabled = source.LoggingEnabled,
         FileLogLevel = source.FileLogLevel,

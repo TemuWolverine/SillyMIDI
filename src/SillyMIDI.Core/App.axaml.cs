@@ -25,6 +25,7 @@ public sealed class App : Application
     private TrayIcon? _trayIcon;
     private NativeMenuItem? _trayTrackItem;
     private MiniPlayerWindow? _miniPlayerWindow;
+    private bool _isRestoringFromMiniPlayer;
     private int _osMediaUpdatePending;
     private ILogger<App>? _logger;
 
@@ -104,6 +105,12 @@ public sealed class App : Application
             {
                 guard.ActivationRequested += OnActivationRequested;
                 guard.StartListening();
+            }
+
+            if (configService.Current.StartInMiniPlayer)
+            {
+                _mainViewModel.IsDesktopMiniPlayerActive = true;
+                Dispatcher.UIThread.Post(ShowMiniPlayerWindow);
             }
         }
         else if (ApplicationLifetime is ISingleViewApplicationLifetime singleView)
@@ -219,6 +226,26 @@ public sealed class App : Application
     {
         Dispatcher.UIThread.Post(() =>
         {
+            if (_miniPlayerWindow is { } miniWindow)
+            {
+                if (miniWindow.WindowState == WindowState.Minimized)
+                {
+                    miniWindow.WindowState = WindowState.Normal;
+                }
+
+                miniWindow.Show();
+                miniWindow.Activate();
+
+                if (OperatingSystem.IsWindows())
+                {
+                    var prev = miniWindow.Topmost;
+                    miniWindow.Topmost = true;
+                    miniWindow.Topmost = prev;
+                }
+
+                return;
+            }
+
             if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } window })
             {
                 return;
@@ -267,6 +294,12 @@ public sealed class App : Application
 
     private void OnMiniPlayerRequested()
     {
+        _ = _appConfig?.UpdateAsync(c => c.StartInMiniPlayer = true);
+        ShowMiniPlayerWindow();
+    }
+
+    private void ShowMiniPlayerWindow()
+    {
         if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop || _mainViewModel is null)
         {
             return;
@@ -293,6 +326,8 @@ public sealed class App : Application
 
     private void OnMiniPlayerRestoreRequested()
     {
+        _ = _appConfig?.UpdateAsync(c => c.StartInMiniPlayer = false);
+
         if (_mainViewModel is not null)
         {
             _mainViewModel.IsDesktopMiniPlayerActive = false;
@@ -300,10 +335,18 @@ public sealed class App : Application
 
         if (_miniPlayerWindow is not null)
         {
-            var win = _miniPlayerWindow;
-            _miniPlayerWindow = null;
-            win.Closed -= OnMiniPlayerClosed;
-            win.Close();
+            _isRestoringFromMiniPlayer = true;
+            try
+            {
+                var win = _miniPlayerWindow;
+                _miniPlayerWindow = null;
+                win.Closed -= OnMiniPlayerClosed;
+                win.Close();
+            }
+            finally
+            {
+                _isRestoringFromMiniPlayer = false;
+            }
         }
 
         OnActivationRequested();
@@ -312,11 +355,20 @@ public sealed class App : Application
     private void OnMiniPlayerClosed(object? sender, EventArgs e)
     {
         _miniPlayerWindow = null;
-        if (_mainViewModel is not null)
+        if (_isRestoringFromMiniPlayer)
         {
-            _mainViewModel.IsDesktopMiniPlayerActive = false;
+            return;
         }
-        OnActivationRequested();
+
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            if (desktop.MainWindow is MainWindow mainWindow)
+            {
+                mainWindow.AllowClose = true;
+            }
+
+            desktop.Shutdown();
+        }
     }
 
     private void OnShutdownRequested(object? sender, ShutdownRequestedEventArgs e)

@@ -55,7 +55,7 @@
       </Rectangle>
 
       <DockPanel LastChildFill="True">
-        <!-- Contextual top bar: Back / Forward + optional Expand button -->
+        <!-- Contextual top bar: Back / Forward / Expand (kept left of window chrome buttons) -->
         <Grid DockPanel.Dock="Top"
               ColumnDefinitions="Auto,*,Auto"
               Margin="10,6,10,2">
@@ -65,8 +65,16 @@
               <Binding Path="ShowExpandFromCompactButton" />
             </MultiBinding>
           </Grid.IsVisible>
-          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2" IsVisible="{Binding ShowNavigationBar}">
+          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2">
             <Button Classes="TransportIcon"
+                    IsVisible="{Binding ShowExpandFromCompactButton}"
+                    Command="{Binding ExpandFromCompactModeCommand}"
+                    ToolTip.Tip="Return to full view"
+                    AutomationProperties.Name="Return to full view">
+              <PathIcon Data="{DynamicResource IconFullscreen}" Width="18" Height="18" />
+            </Button>
+            <Button Classes="TransportIcon"
+                    IsVisible="{Binding ShowNavigationBar}"
                     Command="{Binding GoBackCommand}"
                     IsEnabled="{Binding CanGoBack}"
                     ToolTip.Tip="Back"
@@ -74,6 +82,7 @@
               <PathIcon Data="{DynamicResource IconBack}" Width="20" Height="20" />
             </Button>
             <Button Classes="TransportIcon"
+                    IsVisible="{Binding ShowNavigationBar}"
                     Command="{Binding GoForwardCommand}"
                     IsEnabled="{Binding CanGoForward}"
                     ToolTip.Tip="Forward"
@@ -81,15 +90,6 @@
               <PathIcon Data="{DynamicResource IconForward}" Width="20" Height="20" />
             </Button>
           </StackPanel>
-
-          <Button Grid.Column="2"
-                  Classes="TransportIcon"
-                  IsVisible="{Binding ShowExpandFromCompactButton}"
-                  Command="{Binding ExpandFromCompactModeCommand}"
-                  ToolTip.Tip="Return to full view"
-                  AutomationProperties.Name="Return to full view">
-            <PathIcon Data="{DynamicResource IconFullscreen}" Width="18" Height="18" />
-          </Button>
         </Grid>
 
         <!-- Slim dismissible playback error banner -->

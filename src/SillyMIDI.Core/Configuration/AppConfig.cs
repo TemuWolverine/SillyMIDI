@@ -15,6 +15,7 @@ public sealed class AppConfig
     public bool CloseToTray { get; set; }
     public bool AlwaysOnTop { get; set; }
     public bool IsSidebarExpanded { get; set; }
+    public bool StartInMiniPlayer { get; set; }
     public bool AutoCheckForUpdates { get; set; } = true;
     public bool LoggingEnabled { get; set; }
 
