@@ -41,6 +41,23 @@ public sealed partial class AlbumsViewModel : LibraryPageViewModelBase, IMediaCa
         INavigationService nav)
         => new(artist, albums, service, nav);
 
+    private AlbumsViewModel(
+        Genre genre,
+        IReadOnlyList<MediaCardViewModel> albums,
+        IMusicAssistantService service,
+        INavigationService nav)
+        : base(service, nav, $"{genre.Name} — Albums")
+    {
+        _scopedAlbums = albums;
+    }
+
+    public static AlbumsViewModel ForGenre(
+        Genre genre,
+        IReadOnlyList<MediaCardViewModel> albums,
+        IMusicAssistantService service,
+        INavigationService nav)
+        => new(genre, albums, service, nav);
+
     protected override async Task LoadMoreCoreAsync()
     {
         if (_scopedAlbums is not null || IsLoading || IsLoadingMore || !CanLoadMore) return;

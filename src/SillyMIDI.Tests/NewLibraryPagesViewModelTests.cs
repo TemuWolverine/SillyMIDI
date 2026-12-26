@@ -81,7 +81,7 @@ public sealed class NewLibraryPagesViewModelTests
     }
 
     [Fact]
-    public async Task GenresViewModel_LoadsItemsAndPlaysOnOpen()
+    public async Task GenresViewModel_LoadsItemsAndOpensDetailPageOnOpen()
     {
         var rock = new Genre { ItemId = "1", Name = "Rock", MediaType = MediaType.Genre };
         var service = new FakeMusicAssistantService
@@ -99,6 +99,9 @@ public sealed class NewLibraryPagesViewModelTests
         Assert.Equal("Genre", vm.Genres[0].Subtitle);
         Assert.Equal(12, vm.TotalCount);
 
-        await vm.OpenGenreCommand.ExecuteAsync(vm.Genres[0]);
+        vm.OpenGenreCommand.Execute(vm.Genres[0]);
+        Assert.Single(nav.OpenedGenres);
+        Assert.Same(rock, nav.OpenedGenres[0]);
+        Assert.Empty(nav.PlayedItems);
     }
 }

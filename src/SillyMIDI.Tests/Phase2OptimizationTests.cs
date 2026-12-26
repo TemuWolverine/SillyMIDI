@@ -49,6 +49,7 @@ public sealed class Phase2OptimizationTests : IDisposable
         public void OpenArtist(Artist artist) { }
         public void OpenAlbum(Album album) { }
         public void OpenPlaylist(Playlist playlist) { }
+        public void OpenGenre(Genre genre) { }
         public Task PlayItemAsync(MediaItemBase item, PlayMode mode, bool radioMode = false) => Task.CompletedTask;
         public Task ShufflePlayItemAsync(MediaItemBase item) => Task.CompletedTask;
         public Task ToggleFavoriteAsync(MediaItemBase item) => Task.CompletedTask;

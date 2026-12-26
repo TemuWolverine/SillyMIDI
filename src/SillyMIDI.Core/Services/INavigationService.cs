@@ -21,6 +21,7 @@ public interface INavigationService
     void OpenArtist(Artist artist);
     void OpenAlbum(Album album);
     void OpenPlaylist(Playlist playlist);
+    void OpenGenre(Genre genre);
     Task PlayItemAsync(MediaItemBase item, PlayMode mode, bool radioMode = false);
     Task ShufflePlayItemAsync(MediaItemBase item);
     Task ToggleFavoriteAsync(MediaItemBase item);

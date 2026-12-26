@@ -49,6 +49,9 @@
     <DataTemplate DataType="vm:GenresViewModel">
       <views:GenresView />
     </DataTemplate>
+    <DataTemplate DataType="vm:GenreDetailViewModel">
+      <views:GenreDetailView />
+    </DataTemplate>
     <DataTemplate DataType="vm:SettingsViewModel">
       <views:SettingsView />
     </DataTemplate>

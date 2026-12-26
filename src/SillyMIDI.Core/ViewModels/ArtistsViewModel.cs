@@ -9,10 +9,31 @@ namespace SillyMIDI.ViewModels;
 public sealed partial class ArtistsViewModel : LibraryPageViewModelBase, IMediaCardHost
 {
     ICommand IMediaCardHost.OpenCardCommand => OpenArtistCommand;
+    private readonly IReadOnlyList<MediaCardViewModel>? _scopedArtists;
+
+    public override bool ShowFilters => _scopedArtists is null;
+
     public ArtistsViewModel(IMusicAssistantService service, INavigationService nav)
         : base(service, nav, "Artists")
     {
     }
+
+    private ArtistsViewModel(
+        Genre genre,
+        IReadOnlyList<MediaCardViewModel> artists,
+        IMusicAssistantService service,
+        INavigationService nav)
+        : base(service, nav, $"{genre.Name} — Artists")
+    {
+        _scopedArtists = artists;
+    }
+
+    public static ArtistsViewModel ForGenre(
+        Genre genre,
+        IReadOnlyList<MediaCardViewModel> artists,
+        IMusicAssistantService service,
+        INavigationService nav)
+        => new(genre, artists, service, nav);
 
     public BulkObservableCollection<MediaCardViewModel> Artists { get; } = [];
 
@@ -20,6 +41,17 @@ public sealed partial class ArtistsViewModel : LibraryPageViewModelBase, IMediaC
 
     protected override async Task ReloadCoreAsync()
     {
+        if (_scopedArtists is not null)
+        {
+            Artists.ReplaceAll(_scopedArtists);
+            TotalCount = _scopedArtists.Count;
+            CanLoadMore = false;
+            IsEmpty = Artists.Count == 0;
+            IsLoading = false;
+            MarkLoaded();
+            return;
+        }
+
         var version = NextLoadVersion();
         IsLoading = true;
         IsLoadingMore = false;
@@ -67,7 +99,7 @@ public sealed partial class ArtistsViewModel : LibraryPageViewModelBase, IMediaC
 
     protected override async Task LoadMoreCoreAsync()
     {
-        if (IsLoading || IsLoadingMore || !CanLoadMore) return;
+        if (_scopedArtists is not null || IsLoading || IsLoadingMore || !CanLoadMore) return;
         var version = CurrentLoadVersion();
         var offset = Artists.Count;
         var query = CaptureQuerySnapshot();

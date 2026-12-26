@@ -21,4 +21,7 @@ public sealed class DetailViewModelFactory : IDetailViewModelFactory
 
     public PlaylistDetailViewModel CreatePlaylistDetail(Playlist playlist, INavigationService navigation)
         => new(playlist, _service, navigation);
+
+    public GenreDetailViewModel CreateGenreDetail(Genre genre, INavigationService navigation)
+        => new(genre, _service, navigation);
 }

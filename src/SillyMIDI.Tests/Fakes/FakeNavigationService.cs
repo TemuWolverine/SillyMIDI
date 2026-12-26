@@ -88,6 +88,7 @@ internal sealed class FakeNavigationService : INavigationService
     public List<Artist> OpenedArtists { get; } = [];
     public List<Album> OpenedAlbums { get; } = [];
     public List<Playlist> OpenedPlaylists { get; } = [];
+    public List<Genre> OpenedGenres { get; } = [];
     public List<(MediaItemBase Item, PlayMode Mode)> PlayedItems { get; } = [];
     public List<(MediaItemBase Item, PlayMode Mode, bool RadioMode)> PlayedItemsWithRadio { get; } = [];
 
@@ -96,6 +97,8 @@ internal sealed class FakeNavigationService : INavigationService
     public void OpenAlbum(Album album) => OpenedAlbums.Add(album);
 
     public void OpenPlaylist(Playlist playlist) => OpenedPlaylists.Add(playlist);
+
+    public void OpenGenre(Genre genre) => OpenedGenres.Add(genre);
 
     public Task PlayItemAsync(MediaItemBase item, PlayMode mode, bool radioMode = false)
     {

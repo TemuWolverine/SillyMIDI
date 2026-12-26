@@ -108,6 +108,8 @@ public sealed class NavigationService : INavigationService
 
     public void OpenPlaylist(Playlist playlist) => Push(_detailFactory.CreatePlaylistDetail(playlist, this));
 
+    public void OpenGenre(Genre genre) => Push(_detailFactory.CreateGenreDetail(genre, this));
+
     public Task PlayItemAsync(MediaItemBase item, PlayMode mode, bool radioMode = false)
         => _playbackBar.PlayItemAsync(item, mode, radioMode);
 

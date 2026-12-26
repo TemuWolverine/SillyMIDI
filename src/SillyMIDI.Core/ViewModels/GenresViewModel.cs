@@ -108,12 +108,12 @@ public sealed partial class GenresViewModel : LibraryPageViewModelBase, IMediaCa
         }
     }
 
-    [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task OpenGenreAsync(MediaCardViewModel? card)
+    [RelayCommand]
+    private void OpenGenre(MediaCardViewModel? card)
     {
         if (card?.Item is Genre genre)
         {
-            await Navigation.PlayItemAsync(genre, PlayMode.Replace);
+            Navigation.OpenGenre(genre);
         }
     }
 }

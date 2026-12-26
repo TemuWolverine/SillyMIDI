@@ -59,6 +59,24 @@ public sealed partial class TracksViewModel : LibraryPageViewModelBase, ITrackRo
         INavigationService nav)
         => new(artist, tracks, service, nav);
 
+    private TracksViewModel(
+        Genre genre,
+        IReadOnlyList<TrackRowViewModel> tracks,
+        IMusicAssistantService service,
+        INavigationService nav)
+        : base(service, nav, $"{genre.Name} — Tracks")
+    {
+        _scopedTracks = tracks;
+        Selection = new TrackSelectionState(nav);
+    }
+
+    public static TracksViewModel ForGenre(
+        Genre genre,
+        IReadOnlyList<TrackRowViewModel> tracks,
+        IMusicAssistantService service,
+        INavigationService nav)
+        => new(genre, tracks, service, nav);
+
     protected override async Task LoadMoreCoreAsync()
     {
         if (_scopedTracks is not null || IsLoading || IsLoadingMore || !CanLoadMore) return;

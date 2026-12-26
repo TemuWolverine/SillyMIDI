@@ -255,6 +255,18 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
     public Func<string, string, IReadOnlyList<Album>>? ArtistAlbumsProvider { get; set; }
     public Func<string, string, IReadOnlyList<Item>>? ArtistTracksProvider { get; set; }
     public Func<string, string, IReadOnlyList<Artist>>? SimilarArtistsProvider { get; set; }
+    public Func<string, IReadOnlyList<Artist>>? GenreArtistsProvider { get; set; }
+    public Func<string, IReadOnlyList<Album>>? GenreAlbumsProvider { get; set; }
+    public Func<string, IReadOnlyList<MediaItemBase>>? GenreTracksProvider { get; set; }
+
+    public Task<IReadOnlyList<Artist>> GetGenreArtistsAsync(string genreId, int limit = 50, int offset = 0, CancellationToken cancellationToken = default)
+        => Task.FromResult(GenreArtistsProvider is not null ? GenreArtistsProvider(genreId) : []);
+
+    public Task<IReadOnlyList<Album>> GetGenreAlbumsAsync(string genreId, int limit = 50, int offset = 0, CancellationToken cancellationToken = default)
+        => Task.FromResult(GenreAlbumsProvider is not null ? GenreAlbumsProvider(genreId) : []);
+
+    public Task<IReadOnlyList<MediaItemBase>> GetGenreTracksAsync(string genreId, int limit = 50, int offset = 0, CancellationToken cancellationToken = default)
+        => Task.FromResult(GenreTracksProvider is not null ? GenreTracksProvider(genreId) : []);
 
     public Func<MediaType, bool, IReadOnlyList<AlbumType>?, int?>? LibraryItemCountProvider { get; set; }
 

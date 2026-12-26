@@ -1,0 +1,132 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SillyMIDI.ViewModels"
+             xmlns:behaviors="using:SillyMIDI.Behaviors"
+             xmlns:controls="using:SillyMIDI.Controls"
+             xmlns:theme="using:CCSWE.Avalonia.Material"
+             x:Class="SillyMIDI.Views.GenreDetailView"
+             x:DataType="vm:GenreDetailViewModel">
+  <ListBox Classes="VirtualizedList"
+           ItemsSource="{Binding DisplayItems}"
+           Margin="24,12,24,16"
+           behaviors:ScrollPositionBehavior.RememberPosition="True">
+    <ListBox.ItemsPanel>
+      <ItemsPanelTemplate>
+        <VirtualizingStackPanel />
+      </ItemsPanelTemplate>
+    </ListBox.ItemsPanel>
+    <ListBox.DataTemplates>
+      <DataTemplate DataType="vm:GenreHeroSection">
+        <StackPanel Spacing="24" Margin="0,0,0,24">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24">
+            <controls:AsyncArtworkImage Grid.Column="0" Width="168" Height="168" DecodeWidth="320" ArtworkCornerRadius="24" ImageUrl="{Binding ViewModel.ImageUrl}" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="10">
+              <TextBlock Classes="LabelMedium" Text="GENRE" Foreground="{DynamicResource Primary}" />
+              <TextBlock Classes="HeadlineLarge" Text="{Binding ViewModel.Title}" TextWrapping="Wrap" />
+              <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
+                <Button Classes="Filled" Command="{Binding ViewModel.PlayGenreCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <PathIcon Data="{DynamicResource IconPlay}" Width="18" Height="18" />
+                    <TextBlock Text="Play" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="FilledTonal"
+                        Command="{Binding ViewModel.ShufflePlayGenreCommand}"
+                        ToolTip.Tip="Shuffle play"
+                        AutomationProperties.Name="Shuffle play genre">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Data="{DynamicResource IconShuffle}" Width="16" Height="16" />
+                    <TextBlock Text="Shuffle" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="FilledTonal" Content="Play next" Command="{Binding ViewModel.QueueGenreNextCommand}" />
+                <Button Classes="Outlined" Content="Add to queue" Command="{Binding ViewModel.AddGenreToQueueCommand}" />
+                <Button Classes="TransportIcon"
+                        Command="{Binding ViewModel.StartGenreRadioCommand}"
+                        ToolTip.Tip="Start radio"
+                        AutomationProperties.Name="Start genre radio">
+                  <PathIcon Data="{DynamicResource IconRadio}" Width="20" Height="20" />
+                </Button>
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+
+          <StackPanel IsVisible="{Binding ViewModel.IsLoading}" Spacing="10" HorizontalAlignment="Center" Margin="0,32">
+            <theme:MaterialCircularProgressIndicator IsIndeterminate="True" Width="32" Height="32" />
+          </StackPanel>
+
+          <Border IsVisible="{Binding ViewModel.HasError}" CornerRadius="16" Padding="16" Background="{DynamicResource ErrorContainer}">
+            <TextBlock Classes="BodyMedium" Text="{Binding ViewModel.ErrorMessage}" Foreground="{DynamicResource OnErrorContainer}" TextWrapping="Wrap" />
+          </Border>
+        </StackPanel>
+      </DataTemplate>
+
+      <DataTemplate DataType="vm:GenreArtistsSection">
+        <StackPanel Spacing="10" Margin="0,0,0,24">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBlock Grid.Column="0" Classes="TitleLarge" Text="Artists" VerticalAlignment="Center" />
+            <Button Grid.Column="1"
+                    Classes="Text"
+                    Content="View all"
+                    IsVisible="{Binding ViewModel.HasMoreArtists}"
+                    Command="{Binding ViewModel.ViewAllArtistsCommand}"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="View all artists" />
+          </Grid>
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding ViewModel.Artists}"
+                          ItemTemplate="{StaticResource ArtistCircleCardTemplate}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="10" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </ScrollViewer>
+        </StackPanel>
+      </DataTemplate>
+
+      <DataTemplate DataType="vm:GenreAlbumsSection">
+        <StackPanel Spacing="10" Margin="0,0,0,24">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBlock Grid.Column="0" Classes="TitleLarge" Text="Albums" VerticalAlignment="Center" />
+            <Button Grid.Column="1"
+                    Classes="Text"
+                    Content="View all"
+                    IsVisible="{Binding ViewModel.HasMoreAlbums}"
+                    Command="{Binding ViewModel.ViewAllAlbumsCommand}"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="View all albums" />
+          </Grid>
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding ViewModel.Albums}"
+                          ItemTemplate="{StaticResource SquareMediaCardTemplate}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="10" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </ScrollViewer>
+        </StackPanel>
+      </DataTemplate>
+
+      <DataTemplate DataType="vm:GenreTracksHeaderSection">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,0,0,10">
+          <TextBlock Grid.Column="0" Classes="TitleLarge" Text="Tracks" VerticalAlignment="Center" />
+          <Button Grid.Column="1"
+                  Classes="Text"
+                  Content="View all"
+                  IsVisible="{Binding ViewModel.HasMoreTracks}"
+                  Command="{Binding ViewModel.ViewAllTracksCommand}"
+                  VerticalAlignment="Center"
+                  AutomationProperties.Name="View all tracks" />
+        </Grid>
+      </DataTemplate>
+
+      <DataTemplate DataType="vm:TrackRowViewModel">
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource TrackRowCompactTemplate}" />
+      </DataTemplate>
+    </ListBox.DataTemplates>
+  </ListBox>
+</UserControl>

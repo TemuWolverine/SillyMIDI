@@ -241,6 +241,89 @@ public sealed partial class MusicAssistantService
         return response.Result ?? [];
     }
 
+    public async Task<IReadOnlyList<Artist>> GetGenreArtistsAsync(
+        string genreId,
+        int limit = 50,
+        int offset = 0,
+        CancellationToken cancellationToken = default)
+    {
+        if (!int.TryParse(genreId, out var numericGenreId))
+        {
+            return [];
+        }
+
+        return await GetArtistsAsync(limit: limit, offset: offset, genreIds: [numericGenreId]).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<Album>> GetGenreAlbumsAsync(
+        string genreId,
+        int limit = 50,
+        int offset = 0,
+        CancellationToken cancellationToken = default)
+    {
+        if (!string.IsNullOrWhiteSpace(genreId))
+        {
+            try
+            {
+                var response = await RequireWs().MusicGenresAlbumsAsync(
+                    genreId,
+                    limit: limit,
+                    offset: offset,
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+                if (response.Result is { Count: > 0 } albums)
+                {
+                    return albums;
+                }
+            }
+            catch (MusicAssistantException ex)
+            {
+                _logger.LogDebug(ex, "Genre albums query failed for {GenreId}; falling back to library filter.", genreId);
+            }
+        }
+
+        if (int.TryParse(genreId, out var numericGenreId))
+        {
+            return await GetAlbumsAsync(limit: limit, offset: offset, genreIds: [numericGenreId]).ConfigureAwait(false);
+        }
+
+        return [];
+    }
+
+    public async Task<IReadOnlyList<MediaItemBase>> GetGenreTracksAsync(
+        string genreId,
+        int limit = 50,
+        int offset = 0,
+        CancellationToken cancellationToken = default)
+    {
+        if (!string.IsNullOrWhiteSpace(genreId))
+        {
+            try
+            {
+                var response = await RequireWs().MusicGenresTracksAsync(
+                    genreId,
+                    limit: limit,
+                    offset: offset,
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+                if (response.Result is { Count: > 0 } tracks)
+                {
+                    return [.. tracks];
+                }
+            }
+            catch (MusicAssistantException ex)
+            {
+                _logger.LogDebug(ex, "Genre tracks query failed for {GenreId}; falling back to library filter.", genreId);
+            }
+        }
+
+        if (int.TryParse(genreId, out var numericGenreId))
+        {
+            var items = await GetTracksAsync(limit: limit, offset: offset, genreIds: [numericGenreId]).ConfigureAwait(false);
+            return [.. items];
+        }
+
+        return [];
+    }
+
     public async Task<int?> GetLibraryItemCountAsync(
         MediaType mediaType,
         bool favoriteOnly = false,
