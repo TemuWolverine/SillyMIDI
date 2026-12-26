@@ -1,0 +1,103 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SillyMIDI.ViewModels"
+             xmlns:controls="using:SillyMIDI.Controls"
+             x:Class="SillyMIDI.Views.MiniPlayerBarView"
+             x:DataType="vm:PlaybackBarViewModel">
+  <Border Height="68"
+          Background="{DynamicResource SurfaceContainerHigh}"
+          ClipToBounds="True">
+    <Grid RowDefinitions="Auto,*">
+      <!-- Edge-to-edge interactive progress bar along top edge -->
+      <controls:WaveformProgressBar Grid.Row="0"
+                                    Height="8"
+                                    Margin="0"
+                                    Resolution="2"
+                                    HorizontalAlignment="Stretch"
+                                    IsEnabled="{Binding CanControlPlayback}"
+                                    Peaks="{Binding WaveformPeaks}"
+                                    Progress="{Binding ProgressPercent, Mode=TwoWay}"
+                                    PlayedBrush="{DynamicResource Primary}"
+                                    UnplayedBrush="{DynamicResource SurfaceContainerHighest}"
+                                    PointerPressedCommand="{Binding BeginSeekCommand}"
+                                    SeekCommand="{Binding CommitSeekPercentCommand}"
+                                    SeekCancelledCommand="{Binding CancelSeekCommand}"
+                                    AutomationProperties.Name="Playback progress" />
+
+      <!-- Main bar content: square art + title/artist + Previous / Play-Pause / Next -->
+      <Grid Grid.Row="1"
+            ColumnSpacing="10"
+            Margin="10,4,8,6">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" MinWidth="0" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <Button Grid.Column="0"
+                Classes="NowPlayingTrigger"
+                Padding="2"
+                HorizontalAlignment="Stretch"
+                Command="{Binding OpenNowPlayingCommand}"
+                AutomationProperties.Name="Open Now Playing">
+          <Grid ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" MinWidth="0" />
+            </Grid.ColumnDefinitions>
+            <controls:AsyncArtworkImage Grid.Column="0"
+                                        Width="46"
+                                        Height="46"
+                                        DecodeWidth="128"
+                                        ArtworkCornerRadius="10"
+                                        ImageUrl="{Binding ArtworkUrl}" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1" MinWidth="0" ClipToBounds="True">
+              <TextBlock Classes="TitleSmall"
+                         Text="{Binding TrackTitle}"
+                         Foreground="{DynamicResource OnSurface}"
+                         TextWrapping="NoWrap"
+                         TextTrimming="CharacterEllipsis"
+                         MaxLines="1" />
+              <TextBlock Classes="BodySmall"
+                         Text="{Binding TrackSubtitle}"
+                         Foreground="{DynamicResource OnSurfaceVariant}"
+                         TextWrapping="NoWrap"
+                         TextTrimming="CharacterEllipsis"
+                         MaxLines="1" />
+            </StackPanel>
+          </Grid>
+        </Button>
+
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+          <Button Classes="TransportIcon"
+                  Width="36" Height="36"
+                  Command="{Binding PreviousCommand}"
+                  IsEnabled="{Binding CanControlPlayback}"
+                  ToolTip.Tip="Previous track"
+                  AutomationProperties.Name="Previous track">
+            <PathIcon Data="{DynamicResource IconSkipPrevious}" Width="20" Height="20" />
+          </Button>
+          <Button Classes="PlayPauseHero"
+                  Width="40" Height="40"
+                  Classes.Playing="{Binding IsPlaying}"
+                  Command="{Binding PlayPauseCommand}"
+                  IsEnabled="{Binding CanControlPlayback}"
+                  ToolTip.Tip="Play / Pause"
+                  AutomationProperties.Name="Play or pause">
+            <Panel>
+              <PathIcon Data="{DynamicResource IconPlay}" Width="22" Height="22" Margin="2,0,0,0" IsVisible="{Binding !IsPlaying}" />
+              <PathIcon Data="{DynamicResource IconPause}" Width="22" Height="22" IsVisible="{Binding IsPlaying}" />
+            </Panel>
+          </Button>
+          <Button Classes="TransportIcon"
+                  Width="36" Height="36"
+                  Command="{Binding NextCommand}"
+                  IsEnabled="{Binding CanControlPlayback}"
+                  ToolTip.Tip="Next track"
+                  AutomationProperties.Name="Next track">
+            <PathIcon Data="{DynamicResource IconSkipNext}" Width="20" Height="20" />
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Grid>
+  </Border>
+</UserControl>

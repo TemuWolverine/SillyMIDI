@@ -32,12 +32,16 @@ public static class MediaContextMenuBehavior
     public static readonly AttachedProperty<bool> TrackMenuButtonProperty =
         AvaloniaProperty.RegisterAttached<Button, bool>("TrackMenuButton", typeof(MediaContextMenuBehavior), defaultValue: false);
 
+    public static readonly AttachedProperty<bool> QueueItemMenuButtonProperty =
+        AvaloniaProperty.RegisterAttached<Button, bool>("QueueItemMenuButton", typeof(MediaContextMenuBehavior), defaultValue: false);
+
     static MediaContextMenuBehavior()
     {
         TrackMenuProperty.Changed.AddClassHandler<Control>(OnTrackMenuChanged);
         CardMenuProperty.Changed.AddClassHandler<Control>(OnCardMenuChanged);
         QueueItemMenuProperty.Changed.AddClassHandler<Control>(OnQueueItemMenuChanged);
         TrackMenuButtonProperty.Changed.AddClassHandler<Button>(OnTrackMenuButtonChanged);
+        QueueItemMenuButtonProperty.Changed.AddClassHandler<Button>(OnQueueItemMenuButtonChanged);
     }
 
     public static bool GetTrackMenu(Control element) => element.GetValue(TrackMenuProperty);
@@ -51,6 +55,69 @@ public static class MediaContextMenuBehavior
 
     public static bool GetTrackMenuButton(Button element) => element.GetValue(TrackMenuButtonProperty);
     public static void SetTrackMenuButton(Button element, bool value) => element.SetValue(TrackMenuButtonProperty, value);
+
+    public static bool GetQueueItemMenuButton(Button element) => element.GetValue(QueueItemMenuButtonProperty);
+    public static void SetQueueItemMenuButton(Button element, bool value) => element.SetValue(QueueItemMenuButtonProperty, value);
+
+    private static void OnQueueItemMenuButtonChanged(Button button, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true)
+        {
+            button.Click += OnQueueItemMenuButtonClick;
+        }
+        else if (e.OldValue is true)
+        {
+            button.Click -= OnQueueItemMenuButtonClick;
+        }
+    }
+
+    private static void OnQueueItemMenuButtonClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: QueueTrackItemViewModel itemVm } button)
+        {
+            ShowMinimalQueueItemMenu(button, itemVm);
+        }
+    }
+
+    public static void ShowMinimalQueueItemMenu(Control anchor, QueueTrackItemViewModel itemVm)
+    {
+        ArgumentNullException.ThrowIfNull(anchor);
+        ArgumentNullException.ThrowIfNull(itemVm);
+
+        var shell = ResolveShell(anchor);
+        if (shell is null)
+        {
+            return;
+        }
+
+        var mediaItem = itemVm.Model.MediaItem;
+        var album = mediaItem?.Album is { ItemId.Length: > 0, Provider.Length: > 0 } a ? a : null;
+        var artist = mediaItem?.Artists?.FirstOrDefault() is { ItemId.Length: > 0, Provider.Length: > 0 } ar ? ar : null;
+
+        var items = new List<object>
+        {
+            new MenuItem
+            {
+                Header = "Go to album",
+                IsEnabled = album is not null,
+                Command = album is not null
+                    ? new CommunityToolkit.Mvvm.Input.RelayCommand(() => shell.Navigation.OpenAlbum(album))
+                    : null
+            },
+            new MenuItem
+            {
+                Header = "Go to artist",
+                IsEnabled = artist is not null,
+                Command = artist is not null
+                    ? new CommunityToolkit.Mvvm.Input.RelayCommand(() => shell.Navigation.OpenArtist(artist))
+                    : null
+            }
+        };
+
+        var menu = new ContextMenu { ItemsSource = items };
+        anchor.ContextMenu = menu;
+        menu.Open(anchor);
+    }
 
     private static void OnTrackMenuButtonChanged(Button button, AvaloniaPropertyChangedEventArgs e)
     {

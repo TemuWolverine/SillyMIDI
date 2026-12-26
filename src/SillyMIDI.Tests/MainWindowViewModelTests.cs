@@ -635,4 +635,77 @@ public sealed class MainWindowViewModelTests
             }
         }
     }
+
+    [Fact]
+    public async Task MobileTabs_AndAdaptiveShellModes_SwitchWithoutResettingPlayback()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"sillymidi-test-{Guid.NewGuid()}");
+        var tempPath = Path.Combine(tempDir, "config.json");
+        try
+        {
+            await new AppConfigStore(tempPath).SaveAsync(new AppConfig
+            {
+                ServerUrl = "10.0.1.20:8095",
+                AuthToken = "tok-123",
+                AutoCheckForUpdates = false
+            });
+
+            var (vm, cfg, art, pb) = CreateShell(tempPath, new FakeUpdateService());
+            using (vm)
+            using (cfg)
+            using (art)
+            using (pb)
+            {
+                await vm.InitializeAsync();
+                pb.TrackTitle = "Still Playing";
+
+                // Adaptive breakpoint switching
+                vm.UpdateViewportWidth(1024);
+                Assert.True(vm.ShowDesktopShellInMainView);
+                Assert.False(vm.ShowMobileShellInMainView);
+
+                vm.UpdateViewportWidth(420);
+                Assert.False(vm.ShowDesktopShellInMainView);
+                Assert.True(vm.ShowMobileShellInMainView);
+
+                // Desktop mini-player unmounts both shells from MainView
+                vm.UpdateViewportWidth(1024);
+                vm.IsDesktopMiniPlayerActive = true;
+                Assert.False(vm.ShowDesktopShellInMainView);
+                Assert.False(vm.ShowMobileShellInMainView);
+                Assert.True(vm.ShowExpandFromCompactButton);
+                vm.IsDesktopMiniPlayerActive = false;
+
+                // 5-tab mobile navigation preserves PlaybackBar state
+                vm.SelectMobileTabCommand.Execute(MobileTab.Library);
+                Assert.True(vm.IsMobileLibraryTab);
+                Assert.IsType<LibraryHubViewModel>(vm.CurrentPage);
+
+                vm.SelectMobileTabCommand.Execute(MobileTab.Players);
+                Assert.True(vm.IsMobilePlayersTab);
+                Assert.IsType<PlayersPageViewModel>(vm.CurrentPage);
+
+                vm.SelectMobileTabCommand.Execute(MobileTab.Search);
+                Assert.True(vm.IsMobileSearchTab);
+                Assert.IsType<SearchViewModel>(vm.CurrentPage);
+
+                vm.SelectMobileTabCommand.Execute(MobileTab.Settings);
+                Assert.True(vm.IsMobileSettingsTab);
+                Assert.Same(vm.Settings, vm.CurrentPage);
+
+                vm.SelectMobileTabCommand.Execute(MobileTab.Home);
+                Assert.True(vm.IsMobileHomeTab);
+                Assert.IsType<HomeViewModel>(vm.CurrentPage);
+
+                Assert.Equal("Still Playing", pb.TrackTitle);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
 }

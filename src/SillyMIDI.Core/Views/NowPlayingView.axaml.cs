@@ -8,6 +8,7 @@ namespace SillyMIDI.Views;
 public partial class NowPlayingView : UserControl
 {
     private NowPlayingViewModel? _subscribedViewModel;
+    private bool _isCompactLayout;
 
     public NowPlayingView()
     {
@@ -15,6 +16,51 @@ public partial class NowPlayingView : UserControl
         DataContextChanged += OnDataContextChanged;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        SizeChanged += OnSizeChanged;
+    }
+
+    private void OnSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        var compact = e.NewSize.Width > 0 && e.NewSize.Width < 720;
+        if (compact == _isCompactLayout)
+        {
+            return;
+        }
+
+        _isCompactLayout = compact;
+        ApplyResponsiveLayout(compact);
+    }
+
+    private void ApplyResponsiveLayout(bool compact)
+    {
+        if (compact)
+        {
+            OuterScrollViewer.VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
+            DetailsScrollViewer.VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled;
+            NowPlayingRoot.ColumnDefinitions = new ColumnDefinitions("*");
+            NowPlayingRoot.RowDefinitions = new RowDefinitions("Auto,Auto");
+            NowPlayingRoot.ColumnSpacing = 0;
+            NowPlayingRoot.RowSpacing = 12;
+            NowPlayingRoot.Margin = new Avalonia.Thickness(12, 6, 12, 16);
+            Grid.SetColumn(SidePanel, 0);
+            Grid.SetRow(SidePanel, 1);
+            ArtworkImage.Width = 200;
+            ArtworkImage.Height = 200;
+        }
+        else
+        {
+            OuterScrollViewer.VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled;
+            DetailsScrollViewer.VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
+            NowPlayingRoot.ColumnDefinitions = new ColumnDefinitions("*,1.15*");
+            NowPlayingRoot.RowDefinitions = new RowDefinitions("*");
+            NowPlayingRoot.ColumnSpacing = 28;
+            NowPlayingRoot.RowSpacing = 0;
+            NowPlayingRoot.Margin = new Avalonia.Thickness(24, 8, 24, 20);
+            Grid.SetColumn(SidePanel, 1);
+            Grid.SetRow(SidePanel, 0);
+            ArtworkImage.Width = 300;
+            ArtworkImage.Height = 300;
+        }
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)

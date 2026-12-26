@@ -214,6 +214,7 @@
               <ColumnDefinition Width="Auto" />
               <ColumnDefinition Width="Auto" />
               <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Panel Grid.Column="0" Width="42" Height="42">
               <controls:AsyncArtworkImage Width="42"
@@ -279,7 +280,7 @@
                        VerticalAlignment="Center"
                        Margin="6,0" />
             <Button Grid.Column="3"
-                    Classes="TransportIcon"
+                    Classes="TransportIcon QueueDesktopAction"
                     Width="28" Height="28"
                     Command="{Binding $parent[UserControl].((vm:IQueueItemHost)DataContext).MoveQueueItemUpCommand}"
                     CommandParameter="{Binding}"
@@ -288,7 +289,7 @@
               <PathIcon Data="{DynamicResource IconChevronUp}" Width="16" Height="16" />
             </Button>
             <Button Grid.Column="4"
-                    Classes="TransportIcon"
+                    Classes="TransportIcon QueueDesktopAction"
                     Width="28" Height="28"
                     Command="{Binding $parent[UserControl].((vm:IQueueItemHost)DataContext).MoveQueueItemDownCommand}"
                     CommandParameter="{Binding}"
@@ -297,13 +298,21 @@
               <PathIcon Data="{DynamicResource IconChevronDown}" Width="16" Height="16" />
             </Button>
             <Button Grid.Column="5"
-                    Classes="TransportIcon"
+                    Classes="TransportIcon QueueDesktopAction"
                     Width="28" Height="28"
                     Command="{Binding $parent[UserControl].((vm:IQueueItemHost)DataContext).RemoveQueueItemCommand}"
                     CommandParameter="{Binding}"
                     ToolTip.Tip="Remove from queue"
                     AutomationProperties.Name="Remove queue item">
               <PathIcon Data="{DynamicResource IconClose}" Width="16" Height="16" />
+            </Button>
+            <Button Grid.Column="6"
+                    Classes="TransportIcon QueueMinimalAction"
+                    Width="28" Height="28"
+                    behaviors:MediaContextMenuBehavior.QueueItemMenuButton="True"
+                    ToolTip.Tip="More actions"
+                    AutomationProperties.Name="More queue item actions">
+              <PathIcon Data="{DynamicResource IconMoreVert}" Width="18" Height="18" />
             </Button>
           </Grid>
         </Border>
@@ -331,7 +340,7 @@
         </Panel>
         <TextBlock Grid.Column="3" Classes="BodySmall" Text="{Binding DurationText}" Foreground="{DynamicResource OnSurfaceVariant}" VerticalAlignment="Center" Margin="8,0" />
         <Button Grid.Column="4"
-                Classes="TransportIcon"
+                Classes="TransportIcon TrackRowDesktopAction"
                 Classes.Active="{Binding IsFavorite}"
                 Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).ToggleTrackFavoriteCommand}"
                 CommandParameter="{Binding}"
@@ -343,7 +352,7 @@
           </Panel>
         </Button>
         <Button Grid.Column="5"
-                Classes="TransportIcon"
+                Classes="TransportIcon TrackRowDesktopAction"
                 Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).PlayTrackCommand}"
                 CommandParameter="{Binding}"
                 ToolTip.Tip="Play now"
@@ -351,7 +360,7 @@
           <PathIcon Data="{DynamicResource IconPlay}" Width="18" Height="18" />
         </Button>
         <Button Grid.Column="6"
-                Classes="TransportIcon"
+                Classes="TransportIcon TrackRowDesktopAction"
                 Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).AddToQueueCommand}"
                 CommandParameter="{Binding}"
                 ToolTip.Tip="Add to queue"
@@ -383,7 +392,7 @@
         </StackPanel>
         <TextBlock Grid.Column="2" Classes="BodySmall" Text="{Binding DurationText}" Foreground="{DynamicResource OnSurfaceVariant}" VerticalAlignment="Center" Margin="8,0" />
         <Button Grid.Column="3"
-                Classes="TransportIcon"
+                Classes="TransportIcon TrackRowDesktopAction"
                 Classes.Active="{Binding IsFavorite}"
                 Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).ToggleTrackFavoriteCommand}"
                 CommandParameter="{Binding}"
@@ -395,7 +404,7 @@
           </Panel>
         </Button>
         <Button Grid.Column="4"
-                Classes="TransportIcon"
+                Classes="TransportIcon TrackRowDesktopAction"
                 Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).PlayTrackCommand}"
                 CommandParameter="{Binding}"
                 ToolTip.Tip="Play now"
@@ -403,7 +412,7 @@
           <PathIcon Data="{DynamicResource IconPlay}" Width="18" Height="18" />
         </Button>
         <Button Grid.Column="5"
-                Classes="TransportIcon"
+                Classes="TransportIcon TrackRowDesktopAction"
                 Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).AddToQueueCommand}"
                 CommandParameter="{Binding}"
                 ToolTip.Tip="Add to queue"
@@ -438,7 +447,7 @@
           </StackPanel>
           <TextBlock Grid.Column="2" Classes="BodySmall" Text="{Binding DurationText}" Foreground="{DynamicResource OnSurfaceVariant}" VerticalAlignment="Center" Margin="8,0" />
           <Button Grid.Column="3"
-                  Classes="TransportIcon"
+                  Classes="TransportIcon TrackRowDesktopAction"
                   Classes.Active="{Binding IsFavorite}"
                   Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).ToggleTrackFavoriteCommand}"
                   CommandParameter="{Binding}"
@@ -450,7 +459,7 @@
             </Panel>
           </Button>
           <Button Grid.Column="4"
-                  Classes="TransportIcon"
+                  Classes="TransportIcon TrackRowDesktopAction"
                   Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).PlayTrackCommand}"
                   CommandParameter="{Binding}"
                   ToolTip.Tip="Play now"
@@ -458,7 +467,7 @@
             <PathIcon Data="{DynamicResource IconPlay}" Width="18" Height="18" />
           </Button>
           <Button Grid.Column="5"
-                  Classes="TransportIcon"
+                  Classes="TransportIcon TrackRowDesktopAction"
                   Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).AddToQueueCommand}"
                   CommandParameter="{Binding}"
                   ToolTip.Tip="Add to queue"

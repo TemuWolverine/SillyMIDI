@@ -47,6 +47,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
     private PodcastsViewModel? _podcastsViewModel;
     private RadioViewModel? _radioViewModel;
     private GenresViewModel? _genresViewModel;
+    private LibraryHubViewModel? _libraryHubViewModel;
+    private PlayersPageViewModel? _playersPageViewModel;
 
     public MainWindowViewModel(
         IAppConfigService configService,
@@ -125,6 +127,110 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
     public IMusicAssistantService MusicAssistantService => _service;
 
     public event Action? SearchFocusRequested;
+    public event Action? ExpandFromCompactRequested;
+
+    [ObservableProperty]
+    public partial MobileTab ActiveMobileTab { get; set; } = MobileTab.Home;
+
+    public bool IsMobileHomeTab => ActiveMobileTab == MobileTab.Home;
+    public bool IsMobileLibraryTab => ActiveMobileTab == MobileTab.Library;
+    public bool IsMobileSearchTab => ActiveMobileTab == MobileTab.Search;
+    public bool IsMobilePlayersTab => ActiveMobileTab == MobileTab.Players;
+    public bool IsMobileSettingsTab => ActiveMobileTab == MobileTab.Settings;
+
+    partial void OnActiveMobileTabChanged(MobileTab value)
+    {
+        OnPropertyChanged(nameof(IsMobileHomeTab));
+        OnPropertyChanged(nameof(IsMobileLibraryTab));
+        OnPropertyChanged(nameof(IsMobileSearchTab));
+        OnPropertyChanged(nameof(IsMobilePlayersTab));
+        OnPropertyChanged(nameof(IsMobileSettingsTab));
+    }
+
+    [ObservableProperty]
+    public partial bool IsNarrowViewport { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsUserCompactMode { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsDesktopMiniPlayerActive { get; set; }
+
+    public bool IsCompactShellActive => IsNarrowViewport || IsUserCompactMode;
+    public bool ShowDesktopShellInMainView => IsAuthenticated && !IsDesktopMiniPlayerActive && !IsCompactShellActive;
+    public bool ShowMobileShellInMainView => IsAuthenticated && !IsDesktopMiniPlayerActive && IsCompactShellActive;
+    public bool ShowExpandFromCompactButton => IsDesktopMiniPlayerActive || (!IsNarrowViewport && IsUserCompactMode);
+
+    partial void OnIsNarrowViewportChanged(bool value) => RaiseShellModePropertiesChanged();
+    partial void OnIsUserCompactModeChanged(bool value) => RaiseShellModePropertiesChanged();
+    partial void OnIsDesktopMiniPlayerActiveChanged(bool value) => RaiseShellModePropertiesChanged();
+
+    private void RaiseShellModePropertiesChanged()
+    {
+        OnPropertyChanged(nameof(IsCompactShellActive));
+        OnPropertyChanged(nameof(ShowDesktopShellInMainView));
+        OnPropertyChanged(nameof(ShowMobileShellInMainView));
+        OnPropertyChanged(nameof(ShowExpandFromCompactButton));
+    }
+
+    public void UpdateViewportWidth(double width)
+    {
+        if (double.IsNaN(width) || width <= 0)
+        {
+            return;
+        }
+
+        IsNarrowViewport = width < 600;
+    }
+
+    [RelayCommand]
+    private void ExpandFromCompactMode()
+    {
+        if (IsDesktopMiniPlayerActive)
+        {
+            ExpandFromCompactRequested?.Invoke();
+            return;
+        }
+
+        IsUserCompactMode = false;
+    }
+
+    [RelayCommand]
+    private void SelectMobileTab(MobileTab tab)
+    {
+        if (!IsAuthenticated)
+        {
+            return;
+        }
+
+        ActiveMobileTab = tab;
+        switch (tab)
+        {
+            case MobileTab.Home:
+                NavigateToIndex(0);
+                break;
+            case MobileTab.Library:
+                IsSettingsSelected = false;
+                ActiveDestination = null;
+                _navigation.NavigateTo(_libraryHubViewModel ??= new LibraryHubViewModel(d => NavigateToIndex((int)d)), initialize: false);
+                break;
+            case MobileTab.Search:
+                NavigateToIndex(1);
+                break;
+            case MobileTab.Players:
+                IsSettingsSelected = false;
+                ActiveDestination = null;
+                _navigation.NavigateTo(_playersPageViewModel ??= new PlayersPageViewModel(PlaybackBar), initialize: false);
+                if (PlaybackBar.Players.Count == 0)
+                {
+                    _ = PlaybackBar.RefreshPlayersCommand.ExecuteAsync(null);
+                }
+                break;
+            case MobileTab.Settings:
+                OpenSettings();
+                break;
+        }
+    }
 
     [ObservableProperty]
     public partial bool IsInitializing { get; set; } = true;
@@ -234,7 +340,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
     [ObservableProperty]
     public partial string WindowTitle { get; set; } = DefaultWindowTitle;
 
-    partial void OnIsAuthenticatedChanged(bool value) => UpdateWindowTitle();
+    partial void OnIsAuthenticatedChanged(bool value)
+    {
+        UpdateWindowTitle();
+        RaiseShellModePropertiesChanged();
+    }
 
     partial void OnIsSidebarExpandedChanged(bool value)
     {
@@ -403,6 +513,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
         _podcastsViewModel = null;
         _radioViewModel = null;
         _genresViewModel = null;
+        _libraryHubViewModel = null;
+        _playersPageViewModel = null;
     }
 
     private void NavigateToIndex(int index)
@@ -576,6 +688,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
 
             ActiveDestination = SelectedNavIndex >= 0 ? (SidebarNavDestination)SelectedNavIndex : null;
             IsSettingsSelected = ReferenceEquals(CurrentPage, Settings);
+
+            if (ReferenceEquals(CurrentPage, _homeViewModel))
+                ActiveMobileTab = MobileTab.Home;
+            else if (ReferenceEquals(CurrentPage, _searchViewModel))
+                ActiveMobileTab = MobileTab.Search;
+            else if (ReferenceEquals(CurrentPage, _libraryHubViewModel))
+                ActiveMobileTab = MobileTab.Library;
+            else if (ReferenceEquals(CurrentPage, _playersPageViewModel))
+                ActiveMobileTab = MobileTab.Players;
+            else if (ReferenceEquals(CurrentPage, Settings))
+                ActiveMobileTab = MobileTab.Settings;
             UpdateSendspinPairingBanner();
         }
         finally

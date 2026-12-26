@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using SillyMIDI.ViewModels;
@@ -6,72 +7,116 @@ namespace SillyMIDI.Views;
 
 public partial class MainView : UserControl
 {
+    private MainWindowViewModel? _subscribedViewModel;
+    private bool? _mountedMobileShell;
+
     public MainView()
     {
         InitializeComponent();
+        DataContextChanged += OnDataContextChanged;
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+        SizeChanged += OnSizeChanged;
     }
 
-    private void OnDrawerSaveQueueClick(object? sender, RoutedEventArgs e)
+    private void OnDataContextChanged(object? sender, EventArgs e)
     {
-        if (DataContext is MainWindowViewModel vm && sender is Control anchor)
+        AttachViewModel(DataContext as MainWindowViewModel);
+    }
+
+    private void OnLoaded(object? sender, RoutedEventArgs e)
+    {
+        AttachViewModel(DataContext as MainWindowViewModel);
+        if (_subscribedViewModel is not null && Bounds.Width > 0)
         {
-            SillyMIDI.Behaviors.SaveQueueFlyoutHelper.Open(anchor, vm.NowPlaying);
+            _subscribedViewModel.UpdateViewportWidth(Bounds.Width);
+        }
+
+        SyncShellHost();
+    }
+
+    private void OnUnloaded(object? sender, RoutedEventArgs e)
+    {
+        DetachViewModel();
+    }
+
+    private void OnSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        _subscribedViewModel?.UpdateViewportWidth(e.NewSize.Width);
+    }
+
+    private void AttachViewModel(MainWindowViewModel? vm)
+    {
+        if (ReferenceEquals(_subscribedViewModel, vm))
+        {
+            SyncShellHost();
+            return;
+        }
+
+        DetachViewModel();
+        if (vm is not null)
+        {
+            _subscribedViewModel = vm;
+            vm.PropertyChanged += OnViewModelPropertyChanged;
+            if (Bounds.Width > 0)
+            {
+                vm.UpdateViewportWidth(Bounds.Width);
+            }
+        }
+
+        SyncShellHost();
+    }
+
+    private void DetachViewModel()
+    {
+        if (_subscribedViewModel is not null)
+        {
+            _subscribedViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            _subscribedViewModel = null;
         }
     }
 
-    private async void OnBannerCopyPairingTokenClick(object? sender, RoutedEventArgs e)
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        try
+        if (e.PropertyName is nameof(MainWindowViewModel.ShowDesktopShellInMainView)
+            or nameof(MainWindowViewModel.ShowMobileShellInMainView)
+            or nameof(MainWindowViewModel.IsAuthenticated)
+            or nameof(MainWindowViewModel.IsDesktopMiniPlayerActive)
+            or nameof(MainWindowViewModel.IsCompactShellActive))
         {
-            if (DataContext is not MainWindowViewModel vm)
-            {
-                return;
-            }
-
-            var token = vm.Settings.SendspinPairingToken;
-            if (string.IsNullOrWhiteSpace(token))
-            {
-                return;
-            }
-
-            if (await SillyMIDI.Services.ClipboardHelper.TryCopyTextAsync(this, token))
-            {
-                vm.Settings.MarkPairingTokenCopied();
-            }
-        }
-        catch
-        {
-            // Never allow clipboard errors to escape an async void UI handler.
+            SyncShellHost();
         }
     }
 
-    private async void OnBannerOpenMusicAssistantClick(object? sender, RoutedEventArgs e)
+    private void SyncShellHost()
     {
-        try
+        if (_subscribedViewModel is not { } vm)
         {
-            if (DataContext is not MainWindowViewModel vm)
-            {
-                return;
-            }
+            ShellHost.Content = null;
+            _mountedMobileShell = null;
+            return;
+        }
 
-            var uri = vm.Settings.GetMusicAssistantPlayersSettingsUri();
-            if (uri is null)
+        if (vm.ShowMobileShellInMainView)
+        {
+            if (_mountedMobileShell != true)
             {
-                return;
-            }
-
-            var launcher = TopLevel.GetTopLevel(this)?.Launcher;
-            if (launcher is not null)
-            {
-                await launcher.LaunchUriAsync(uri);
+                ShellHost.Content = new MobileShellView();
+                _mountedMobileShell = true;
             }
         }
-        catch (Exception ex)
+        else if (vm.ShowDesktopShellInMainView)
         {
-            if (DataContext is MainWindowViewModel vm)
+            if (_mountedMobileShell != false)
             {
-                vm.PlaybackBar.StatusError = $"Could not open Music Assistant: {ex.Message}";
+                ShellHost.Content = new DesktopShellView();
+                _mountedMobileShell = false;
             }
+        }
+        else
+        {
+            ShellHost.Content = null;
+            _mountedMobileShell = null;
         }
     }
 }

@@ -1,0 +1,504 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SillyMIDI.ViewModels"
+             xmlns:views="using:SillyMIDI.Views"
+             xmlns:theme="using:CCSWE.Avalonia.Material"
+             x:Class="SillyMIDI.Views.DesktopShellView"
+             x:DataType="vm:MainWindowViewModel"
+             Background="{DynamicResource Surface}">
+      <Grid RowDefinitions="*,Auto"
+            ColumnDefinitions="Auto,*"
+            
+            Background="{DynamicResource Surface}">
+
+        <!-- Row 0, Col 0: Collapsible / Expandable Left Navigation Rail -->
+        <Border Grid.Row="0"
+                Grid.Column="0"
+                Classes="NavigationRailContainer"
+                Classes.Expanded="{Binding IsSidebarExpanded}"
+                Background="{DynamicResource Surface}">
+          <DockPanel LastChildFill="True">
+            <!-- Header: Sidebar toggle + Brand Logo -->
+            <StackPanel DockPanel.Dock="Top"
+                        Spacing="8"
+                        Margin="10,6,10,10">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" IsVisible="{Binding IsSidebarExpanded}">
+                <Button Grid.Column="0"
+                        Classes="RailUtility"
+                        Command="{Binding ToggleSidebarCommand}"
+                        ToolTip.Tip="Collapse sidebar"
+                        AutomationProperties.Name="Collapse sidebar">
+                  <PathIcon Data="{DynamicResource IconMenuOpen}" Width="20" Height="20" />
+                </Button>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <Image Source="avares://SillyMIDI.Core/Assets/logo-128.png"
+                         Width="24"
+                         Height="24"
+                         Stretch="Uniform"
+                         RenderOptions.BitmapInterpolationMode="HighQuality" />
+                  <TextBlock Classes="TitleMedium"
+                             Text="SillyMIDI"
+                             VerticalAlignment="Center"
+                             TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </Grid>
+
+              <StackPanel Spacing="8"
+                          HorizontalAlignment="Center"
+                          IsVisible="{Binding !IsSidebarExpanded}">
+                <Button Classes="RailUtility"
+                        Command="{Binding ToggleSidebarCommand}"
+                        ToolTip.Tip="Expand sidebar"
+                        AutomationProperties.Name="Expand sidebar">
+                  <PathIcon Data="{DynamicResource IconMenu}" Width="20" Height="20" />
+                </Button>
+                <Image Source="avares://SillyMIDI.Core/Assets/logo-128.png"
+                       Width="28"
+                       Height="28"
+                       HorizontalAlignment="Center"
+                       Stretch="Uniform"
+                       RenderOptions.BitmapInterpolationMode="HighQuality"
+                       ToolTip.Tip="SillyMIDI"
+                       AutomationProperties.Name="SillyMIDI" />
+              </StackPanel>
+            </StackPanel>
+
+            <!-- Bottom utility controls: Settings -->
+            <Panel DockPanel.Dock="Bottom"
+                   Margin="10,8,10,14">
+              <Button Classes="RailUtility"
+                      Classes.Active="{Binding IsSettingsSelected}"
+                      Command="{Binding OpenSettingsCommand}"
+                      IsVisible="{Binding !IsSidebarExpanded}"
+                      HorizontalAlignment="Center"
+                      ToolTip.Tip="Settings"
+                      AutomationProperties.Name="Settings">
+                <theme:MaterialBadgedPanel>
+                  <PathIcon Data="{DynamicResource IconSettings}" Width="20" Height="20" />
+                  <theme:MaterialBadge IsVisible="{Binding HasAvailableUpdate}" />
+                </theme:MaterialBadgedPanel>
+              </Button>
+              <Button Classes="RailUtility"
+                      Classes.Active="{Binding IsSettingsSelected}"
+                      Command="{Binding OpenSettingsCommand}"
+                      IsVisible="{Binding IsSidebarExpanded}"
+                      Width="NaN"
+                      Height="44"
+                      Padding="12,0"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left"
+                      ToolTip.Tip="Settings"
+                      AutomationProperties.Name="Settings">
+                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                  <theme:MaterialBadgedPanel Width="28" Height="28">
+                    <PathIcon Data="{DynamicResource IconSettings}" Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <theme:MaterialBadge IsVisible="{Binding HasAvailableUpdate}" />
+                  </theme:MaterialBadgedPanel>
+                  <TextBlock Classes="LabelLarge" Text="Settings" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </Panel>
+
+            <!-- Navigation Rail Destinations -->
+            <ScrollViewer VerticalScrollBarVisibility="Hidden"
+                          HorizontalScrollBarVisibility="Disabled">
+              <StackPanel Spacing="2" AutomationProperties.Name="Library navigation">
+                <Button Classes="RailNavItem"
+                        Classes.Expanded="{Binding IsSidebarExpanded}"
+                        Classes.Active="{Binding IsHomeSelected}"
+                        Command="{Binding NavigateToDestinationCommand}"
+                        CommandParameter="{x:Static vm:SidebarNavDestination.Home}"
+                        ToolTip.Tip="Home"
+                        AutomationProperties.Name="Home">
+                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource IconHome}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Classes="LabelLarge" Text="Home" IsVisible="{Binding IsSidebarExpanded}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="RailNavItem"
+                        Classes.Expanded="{Binding IsSidebarExpanded}"
+                        Classes.Active="{Binding IsSearchSelected}"
+                        Command="{Binding NavigateToDestinationCommand}"
+                        CommandParameter="{x:Static vm:SidebarNavDestination.Search}"
+                        ToolTip.Tip="Search"
+                        AutomationProperties.Name="Search">
+                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource IconSearch}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Classes="LabelLarge" Text="Search" IsVisible="{Binding IsSidebarExpanded}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="RailNavItem"
+                        Classes.Expanded="{Binding IsSidebarExpanded}"
+                        Classes.Active="{Binding IsArtistsSelected}"
+                        IsVisible="{Binding ShowSidebarArtists}"
+                        Command="{Binding NavigateToDestinationCommand}"
+                        CommandParameter="{x:Static vm:SidebarNavDestination.Artists}"
+                        ToolTip.Tip="Artists"
+                        AutomationProperties.Name="Artists">
+                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource IconArtist}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Classes="LabelLarge" Text="Artists" IsVisible="{Binding IsSidebarExpanded}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="RailNavItem"
+                        Classes.Expanded="{Binding IsSidebarExpanded}"
+                        Classes.Active="{Binding IsAlbumsSelected}"
+                        IsVisible="{Binding ShowSidebarAlbums}"
+                        Command="{Binding NavigateToDestinationCommand}"
+                        CommandParameter="{x:Static vm:SidebarNavDestination.Albums}"
+                        ToolTip.Tip="Albums"
+                        AutomationProperties.Name="Albums">
+                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource IconAlbum}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Classes="LabelLarge" Text="Albums" IsVisible="{Binding IsSidebarExpanded}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="RailNavItem"
+                        Classes.Expanded="{Binding IsSidebarExpanded}"
+                        Classes.Active="{Binding IsTracksSelected}"
+                        IsVisible="{Binding ShowSidebarTracks}"
+                        Command="{Binding NavigateToDestinationCommand}"
+                        CommandParameter="{x:Static vm:SidebarNavDestination.Tracks}"
+                        ToolTip.Tip="Tracks"
+                        AutomationProperties.Name="Tracks">
+                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource IconTrack}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Classes="LabelLarge" Text="Tracks" IsVisible="{Binding IsSidebarExpanded}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="RailNavItem"
+                        Classes.Expanded="{Binding IsSidebarExpanded}"
+                        Classes.Active="{Binding IsPlaylistsSelected}"
+                        IsVisible="{Binding ShowSidebarPlaylists}"
+                        Command="{Binding NavigateToDestinationCommand}"
+                        CommandParameter="{x:Static vm:SidebarNavDestination.Playlists}"
+                        ToolTip.Tip="Playlists"
+                        AutomationProperties.Name="Playlists">
+                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource IconPlaylist}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Classes="LabelLarge" Text="Playlists" IsVisible="{Binding IsSidebarExpanded}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="RailNavItem"
+                        Classes.Expanded="{Binding IsSidebarExpanded}"
+                        Classes.Active="{Binding IsAudiobooksSelected}"
+                        IsVisible="{Binding ShowSidebarAudiobooks}"
+                        Command="{Binding NavigateToDestinationCommand}"
+                        CommandParameter="{x:Static vm:SidebarNavDestination.Audiobooks}"
+                        ToolTip.Tip="Audiobooks"
+                        AutomationProperties.Name="Audiobooks">
+                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource IconAudiobook}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Classes="LabelLarge" Text="Audiobooks" IsVisible="{Binding IsSidebarExpanded}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="RailNavItem"
+                        Classes.Expanded="{Binding IsSidebarExpanded}"
+                        Classes.Active="{Binding IsPodcastsSelected}"
+                        IsVisible="{Binding ShowSidebarPodcasts}"
+                        Command="{Binding NavigateToDestinationCommand}"
+                        CommandParameter="{x:Static vm:SidebarNavDestination.Podcasts}"
+                        ToolTip.Tip="Podcasts"
+                        AutomationProperties.Name="Podcasts">
+                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource IconPodcast}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Classes="LabelLarge" Text="Podcasts" IsVisible="{Binding IsSidebarExpanded}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="RailNavItem"
+                        Classes.Expanded="{Binding IsSidebarExpanded}"
+                        Classes.Active="{Binding IsRadioSelected}"
+                        IsVisible="{Binding ShowSidebarRadio}"
+                        Command="{Binding NavigateToDestinationCommand}"
+                        CommandParameter="{x:Static vm:SidebarNavDestination.Radio}"
+                        ToolTip.Tip="Radio"
+                        AutomationProperties.Name="Radio">
+                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource IconRadio}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Classes="LabelLarge" Text="Radio" IsVisible="{Binding IsSidebarExpanded}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="RailNavItem"
+                        Classes.Expanded="{Binding IsSidebarExpanded}"
+                        Classes.Active="{Binding IsGenresSelected}"
+                        IsVisible="{Binding ShowSidebarGenres}"
+                        Command="{Binding NavigateToDestinationCommand}"
+                        CommandParameter="{x:Static vm:SidebarNavDestination.Genres}"
+                        ToolTip.Tip="Genres"
+                        AutomationProperties.Name="Genres">
+                  <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource IconGenre}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Classes="LabelLarge" Text="Genres" IsVisible="{Binding IsSidebarExpanded}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+
+        <!-- Row 0, Col 1: Main Content Surface -->
+        <Border Grid.Row="0"
+                Grid.Column="1"
+                Margin="0,8,10,8"
+                CornerRadius="24"
+                ClipToBounds="True"
+                Background="{DynamicResource SurfaceContainerLow}">
+          <Panel>
+            <Rectangle HorizontalAlignment="Stretch"
+                       VerticalAlignment="Stretch"
+                       IsHitTestVisible="False"
+                       Classes="ArtworkBackdrop"
+                       Classes.SlotB="{Binding ArtworkColors.IsSlotBActive}"
+                       Classes.Active="{Binding ShowArtworkGradient}">
+              <Rectangle.Styles>
+                <Style Selector="Rectangle.ArtworkBackdrop" x:DataType="vm:MainWindowViewModel">
+                  <Setter Property="Opacity" Value="0" />
+                  <Setter Property="Fill">
+                    <RadialGradientBrush Center="50%, 50%" GradientOrigin="100%, -15%" RadiusX="125%" RadiusY="125%">
+                      <RadialGradientBrush.GradientStops>
+                        <GradientStop Offset="0.142" Color="{Binding ArtworkColors.ColorSetA.Primary}" />
+                        <GradientStop Offset="1" Color="{Binding ArtworkColors.ColorSetA.Secondary}" />
+                      </RadialGradientBrush.GradientStops>
+                    </RadialGradientBrush>
+                  </Setter>
+                </Style>
+                <Style Selector="Rectangle.ArtworkBackdrop.SlotB" x:DataType="vm:MainWindowViewModel">
+                  <Setter Property="Fill">
+                    <RadialGradientBrush Center="50%, 50%" GradientOrigin="100%, -15%" RadiusX="125%" RadiusY="125%">
+                      <RadialGradientBrush.GradientStops>
+                        <GradientStop Offset="0.142" Color="{Binding ArtworkColors.ColorSetB.Primary}" />
+                        <GradientStop Offset="1" Color="{Binding ArtworkColors.ColorSetB.Secondary}" />
+                      </RadialGradientBrush.GradientStops>
+                    </RadialGradientBrush>
+                  </Setter>
+                </Style>
+                <Style Selector="Rectangle.ArtworkBackdrop.Active">
+                  <Setter Property="Opacity" Value="{DynamicResource ArtworkBackdropActiveOpacity}" />
+                </Style>
+              </Rectangle.Styles>
+
+              <Rectangle.Transitions>
+                <Transitions>
+                  <BrushTransition Property="Fill" Duration="0:0:1" />
+                  <DoubleTransition Property="Opacity" Duration="0:0:0.6" />
+                </Transitions>
+              </Rectangle.Transitions>
+            </Rectangle>
+
+            <DockPanel LastChildFill="True">
+            <!-- Slim dismissible update banner -->
+            <Border DockPanel.Dock="Top"
+                    IsVisible="{Binding ShowUpdateBanner}"
+                    Margin="16,12,16,0"
+                    Padding="14,10"
+                    CornerRadius="16"
+                    Background="{DynamicResource PrimaryContainer}">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                <PathIcon Grid.Column="0"
+                          Data="{DynamicResource IconUpdate}"
+                          Width="20"
+                          Height="20"
+                          Foreground="{DynamicResource OnPrimaryContainer}"
+                          VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1"
+                           Classes="LabelLarge"
+                           Text="{Binding UpdateBannerText}"
+                           Foreground="{DynamicResource OnPrimaryContainer}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                <StackPanel Grid.Column="2"
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            VerticalAlignment="Center">
+                  <Button Classes="Filled"
+                          Content="View in Settings"
+                          Command="{Binding OpenSettingsCommand}"
+                          IsVisible="{Binding !IsUpdateReadyToRestart}" />
+                  <Button Classes="Filled"
+                          Content="Restart now"
+                          Command="{Binding Settings.RestartToApplyUpdateCommand}"
+                          IsVisible="{Binding IsUpdateReadyToRestart}" />
+                  <Button Classes="Text"
+                          Content="Dismiss"
+                          Command="{Binding DismissUpdateBannerCommand}"
+                          Foreground="{DynamicResource OnPrimaryContainer}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <!-- Slim dismissible Sendspin pairing banner -->
+            <Border DockPanel.Dock="Top"
+                    IsVisible="{Binding ShowSendspinPairingBanner}"
+                    Margin="16,10,16,0"
+                    Padding="14,10"
+                    CornerRadius="16"
+                    Background="{DynamicResource PrimaryContainer}">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                <PathIcon Grid.Column="0"
+                          Data="{DynamicResource IconCopy}"
+                          Width="18"
+                          Height="18"
+                          Foreground="{DynamicResource OnPrimaryContainer}"
+                          VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1"
+                           Classes="BodySmall"
+                           Text="Pair your local player: copy the pairing token into Music Assistant to enable playback on this device."
+                           Foreground="{DynamicResource OnPrimaryContainer}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center" />
+                <StackPanel Grid.Column="2"
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            VerticalAlignment="Center">
+                  <Button Classes="Filled"
+                          Content="Copy token"
+                          Click="OnBannerCopyPairingTokenClick" />
+                  <Button Classes="FilledTonal"
+                          Content="Open Music Assistant"
+                          Click="OnBannerOpenMusicAssistantClick" />
+                  <Button Classes="Text"
+                          Content="Settings"
+                          Command="{Binding OpenSettingsCommand}"
+                          Foreground="{DynamicResource OnPrimaryContainer}" />
+                  <Button Classes="Text"
+                          Content="Dismiss"
+                          Command="{Binding DismissSendspinPairingBannerCommand}"
+                          Foreground="{DynamicResource OnPrimaryContainer}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <!-- Slim dismissible playback error banner -->
+            <Border DockPanel.Dock="Top"
+                    IsVisible="{Binding PlaybackBar.HasStatusError}"
+                    Margin="16,10,16,0"
+                    Padding="14,10"
+                    CornerRadius="16"
+                    Background="{DynamicResource ErrorContainer}">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock Grid.Column="0"
+                           Classes="BodySmall"
+                           Text="{Binding PlaybackBar.StatusError}"
+                           Foreground="{DynamicResource OnErrorContainer}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center" />
+                <Button Grid.Column="1"
+                        Classes="Text"
+                        Content="Dismiss"
+                        Command="{Binding PlaybackBar.DismissStatusErrorCommand}"
+                        Foreground="{DynamicResource OnErrorContainer}"
+                        VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+
+            <!-- Contextual back / forward bar for detail drill-downs -->
+            <Border DockPanel.Dock="Top"
+                    IsVisible="{Binding ShowNavigationBar}"
+                    Padding="16,10,16,4">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <Button Classes="Icon"
+                        Command="{Binding GoBackCommand}"
+                        IsEnabled="{Binding CanGoBack}"
+                        ToolTip.Tip="Back"
+                        AutomationProperties.Name="Back">
+                  <PathIcon Data="{DynamicResource IconBack}" Width="20" Height="20" />
+                </Button>
+                <Button Classes="Icon"
+                        Command="{Binding GoForwardCommand}"
+                        IsEnabled="{Binding CanGoForward}"
+                        ToolTip.Tip="Forward"
+                        AutomationProperties.Name="Forward">
+                  <PathIcon Data="{DynamicResource IconForward}" Width="20" Height="20" />
+                </Button>
+              </StackPanel>
+            </Border>
+
+              <ContentControl Content="{Binding CurrentPage}" />
+            </DockPanel>
+
+            <!-- Slide-over Quick-Access Queue Drawer -->
+            <Border IsVisible="{Binding IsQueueDrawerOpen}"
+                    Width="360"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Stretch"
+                    Margin="0,10,10,10"
+                    CornerRadius="20"
+                    Padding="14"
+                    Background="{DynamicResource SurfaceContainerHigh}"
+                    BoxShadow="0 8 24 0 #40000000">
+              <Grid RowDefinitions="Auto,*" RowSpacing="10" DataContext="{Binding NowPlaying}">
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="4">
+                  <StackPanel Grid.Column="0" Spacing="1" VerticalAlignment="Center">
+                    <TextBlock Classes="TitleMedium" Text="Queue" />
+                    <TextBlock Classes="BodySmall"
+                               Text="{Binding QueueSummaryText}"
+                               Foreground="{DynamicResource OnSurfaceVariant}"
+                               TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <Button Grid.Column="1"
+                          Classes="TransportIcon"
+                          Width="32" Height="32"
+                          IsEnabled="{Binding HasQueueItems}"
+                          Click="OnDrawerSaveQueueClick"
+                          ToolTip.Tip="Save queue as playlist"
+                          AutomationProperties.Name="Save queue as playlist">
+                    <PathIcon Data="{DynamicResource IconSave}" Width="16" Height="16" />
+                  </Button>
+                  <Button Grid.Column="2"
+                          Classes="TransportIcon"
+                          Width="32" Height="32"
+                          Command="{Binding ClearQueueCommand}"
+                          IsEnabled="{Binding HasQueueItems}"
+                          ToolTip.Tip="Clear queue"
+                          AutomationProperties.Name="Clear queue">
+                    <PathIcon Data="{DynamicResource IconDelete}" Width="16" Height="16" />
+                  </Button>
+                  <Button Grid.Column="3"
+                          Classes="TransportIcon"
+                          Width="32" Height="32"
+                          Command="{Binding RefreshQueueCommand}"
+                          ToolTip.Tip="Refresh queue"
+                          AutomationProperties.Name="Refresh queue">
+                    <PathIcon Data="{DynamicResource IconRefresh}" Width="16" Height="16" />
+                  </Button>
+                  <Button Grid.Column="4"
+                          Classes="TransportIcon"
+                          Width="32" Height="32"
+                          Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).CloseQueueDrawerCommand}"
+                          ToolTip.Tip="Close queue"
+                          AutomationProperties.Name="Close queue drawer">
+                    <PathIcon Data="{DynamicResource IconClose}" Width="16" Height="16" />
+                  </Button>
+                </Grid>
+
+                <Panel Grid.Row="1">
+                  <ListBox Classes="VirtualizedList"
+                           ItemsSource="{Binding ActiveQueueItems}"
+                           ItemTemplate="{StaticResource CompactQueueItemTemplate}"
+                           IsVisible="{Binding !IsLoadingQueue}">
+                    <ListBox.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <VirtualizingStackPanel />
+                      </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                  </ListBox>
+
+                  <StackPanel IsVisible="{Binding IsLoadingQueue}"
+                              Spacing="8"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center">
+                    <theme:MaterialCircularProgressIndicator IsIndeterminate="True" Width="28" Height="28" />
+                  </StackPanel>
+                </Panel>
+              </Grid>
+            </Border>
+          </Panel>
+        </Border>
+
+        <!-- Row 1, Spanning Col 0 & 1: Full-width Playback Bar -->
+        <views:PlaybackBarView Grid.Row="1"
+                               Grid.Column="0"
+                               Grid.ColumnSpan="2"
+                               DataContext="{Binding PlaybackBar}" />
+      </Grid>
+</UserControl>

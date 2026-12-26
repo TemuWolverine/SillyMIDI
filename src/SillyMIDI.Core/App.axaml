@@ -1,8 +1,69 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SillyMIDI.ViewModels"
+             xmlns:views="using:SillyMIDI.Views"
              xmlns:theme="using:CCSWE.Avalonia.Material"
              x:Class="SillyMIDI.App"
              RequestedThemeVariant="Default">
+  <Application.DataTemplates>
+    <DataTemplate DataType="vm:HomeViewModel">
+      <views:HomeView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:LibraryHubViewModel">
+      <views:LibraryHubView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:PlayersPageViewModel">
+      <views:PlayersPageView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:SearchViewModel">
+      <views:SearchView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:ArtistsViewModel">
+      <views:ArtistsView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:ArtistDetailViewModel">
+      <views:ArtistDetailView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:AlbumsViewModel">
+      <views:AlbumsView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:AlbumDetailViewModel">
+      <views:AlbumDetailView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:TracksViewModel">
+      <views:TracksView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:PlaylistsViewModel">
+      <views:PlaylistsView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:PlaylistDetailViewModel">
+      <views:PlaylistDetailView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:AudiobooksViewModel">
+      <views:AudiobooksView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:PodcastsViewModel">
+      <views:PodcastsView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:RadioViewModel">
+      <views:RadioView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:GenresViewModel">
+      <views:GenresView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:GenreDetailViewModel">
+      <views:GenreDetailView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:SettingsViewModel">
+      <views:SettingsView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:NowPlayingViewModel">
+      <views:NowPlayingView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:HistoryViewModel">
+      <views:HistoryView />
+    </DataTemplate>
+  </Application.DataTemplates>
   <Application.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>

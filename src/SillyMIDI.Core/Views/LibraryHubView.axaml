@@ -1,0 +1,107 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SillyMIDI.ViewModels"
+             x:Class="SillyMIDI.Views.LibraryHubView"
+             x:DataType="vm:LibraryHubViewModel">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="16,12,16,20" Spacing="10">
+      <TextBlock Classes="HeadlineMedium" Text="Library" Margin="4,0,0,4" />
+
+      <Button Classes="LibraryHubItem"
+              Command="{Binding OpenDestinationCommand}"
+              CommandParameter="{x:Static vm:SidebarNavDestination.Artists}"
+              AutomationProperties.Name="Artists">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+          <Border Grid.Column="0" Width="40" Height="40" CornerRadius="12" Background="{DynamicResource SecondaryContainer}">
+            <PathIcon Data="{DynamicResource IconArtist}" Width="20" Height="20" Foreground="{DynamicResource OnSecondaryContainer}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <TextBlock Grid.Column="1" Classes="TitleMedium" Text="Artists" VerticalAlignment="Center" />
+        </Grid>
+      </Button>
+
+      <Button Classes="LibraryHubItem"
+              Command="{Binding OpenDestinationCommand}"
+              CommandParameter="{x:Static vm:SidebarNavDestination.Albums}"
+              AutomationProperties.Name="Albums">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+          <Border Grid.Column="0" Width="40" Height="40" CornerRadius="12" Background="{DynamicResource SecondaryContainer}">
+            <PathIcon Data="{DynamicResource IconAlbum}" Width="20" Height="20" Foreground="{DynamicResource OnSecondaryContainer}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <TextBlock Grid.Column="1" Classes="TitleMedium" Text="Albums" VerticalAlignment="Center" />
+        </Grid>
+      </Button>
+
+      <Button Classes="LibraryHubItem"
+              Command="{Binding OpenDestinationCommand}"
+              CommandParameter="{x:Static vm:SidebarNavDestination.Tracks}"
+              AutomationProperties.Name="Tracks">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+          <Border Grid.Column="0" Width="40" Height="40" CornerRadius="12" Background="{DynamicResource SecondaryContainer}">
+            <PathIcon Data="{DynamicResource IconTrack}" Width="20" Height="20" Foreground="{DynamicResource OnSecondaryContainer}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <TextBlock Grid.Column="1" Classes="TitleMedium" Text="Tracks" VerticalAlignment="Center" />
+        </Grid>
+      </Button>
+
+      <Button Classes="LibraryHubItem"
+              Command="{Binding OpenDestinationCommand}"
+              CommandParameter="{x:Static vm:SidebarNavDestination.Playlists}"
+              AutomationProperties.Name="Playlists">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+          <Border Grid.Column="0" Width="40" Height="40" CornerRadius="12" Background="{DynamicResource SecondaryContainer}">
+            <PathIcon Data="{DynamicResource IconPlaylist}" Width="20" Height="20" Foreground="{DynamicResource OnSecondaryContainer}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <TextBlock Grid.Column="1" Classes="TitleMedium" Text="Playlists" VerticalAlignment="Center" />
+        </Grid>
+      </Button>
+
+      <Button Classes="LibraryHubItem"
+              Command="{Binding OpenDestinationCommand}"
+              CommandParameter="{x:Static vm:SidebarNavDestination.Audiobooks}"
+              AutomationProperties.Name="Audiobooks">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+          <Border Grid.Column="0" Width="40" Height="40" CornerRadius="12" Background="{DynamicResource SecondaryContainer}">
+            <PathIcon Data="{DynamicResource IconAudiobook}" Width="20" Height="20" Foreground="{DynamicResource OnSecondaryContainer}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <TextBlock Grid.Column="1" Classes="TitleMedium" Text="Audiobooks" VerticalAlignment="Center" />
+        </Grid>
+      </Button>
+
+      <Button Classes="LibraryHubItem"
+              Command="{Binding OpenDestinationCommand}"
+              CommandParameter="{x:Static vm:SidebarNavDestination.Podcasts}"
+              AutomationProperties.Name="Podcasts">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+          <Border Grid.Column="0" Width="40" Height="40" CornerRadius="12" Background="{DynamicResource SecondaryContainer}">
+            <PathIcon Data="{DynamicResource IconPodcast}" Width="20" Height="20" Foreground="{DynamicResource OnSecondaryContainer}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <TextBlock Grid.Column="1" Classes="TitleMedium" Text="Podcasts" VerticalAlignment="Center" />
+        </Grid>
+      </Button>
+
+      <Button Classes="LibraryHubItem"
+              Command="{Binding OpenDestinationCommand}"
+              CommandParameter="{x:Static vm:SidebarNavDestination.Radio}"
+              AutomationProperties.Name="Radio">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+          <Border Grid.Column="0" Width="40" Height="40" CornerRadius="12" Background="{DynamicResource SecondaryContainer}">
+            <PathIcon Data="{DynamicResource IconRadio}" Width="20" Height="20" Foreground="{DynamicResource OnSecondaryContainer}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <TextBlock Grid.Column="1" Classes="TitleMedium" Text="Radio" VerticalAlignment="Center" />
+        </Grid>
+      </Button>
+
+      <Button Classes="LibraryHubItem"
+              Command="{Binding OpenDestinationCommand}"
+              CommandParameter="{x:Static vm:SidebarNavDestination.Genres}"
+              AutomationProperties.Name="Genres">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+          <Border Grid.Column="0" Width="40" Height="40" CornerRadius="12" Background="{DynamicResource SecondaryContainer}">
+            <PathIcon Data="{DynamicResource IconGenre}" Width="20" Height="20" Foreground="{DynamicResource OnSecondaryContainer}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <TextBlock Grid.Column="1" Classes="TitleMedium" Text="Genres" VerticalAlignment="Center" />
+        </Grid>
+      </Button>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -108,6 +108,7 @@ public sealed class App : Application
         }
         else if (ApplicationLifetime is ISingleViewApplicationLifetime singleView)
         {
+            _mainViewModel.PlaybackBar.MiniPlayerRequested += OnSingleViewMiniPlayerRequested;
             singleView.MainView = new MainView
             {
                 DataContext = _mainViewModel
@@ -159,13 +160,15 @@ public sealed class App : Application
         {
             _mainViewModel.PlaybackBar.PropertyChanged -= OnPlaybackBarPropertyChangedForOs;
             _mainViewModel.PlaybackBar.MiniPlayerRequested -= OnMiniPlayerRequested;
+            _mainViewModel.PlaybackBar.MiniPlayerRequested -= OnSingleViewMiniPlayerRequested;
+            _mainViewModel.ExpandFromCompactRequested -= OnMiniPlayerRestoreRequested;
         }
 
         _appConfig?.ConfigChanged -= OnDesktopConfigChanged;
 
         if (_miniPlayerWindow is not null)
         {
-            _miniPlayerWindow.RestoreRequested -= OnMiniPlayerRestoreRequested;
+            _miniPlayerWindow.Closed -= OnMiniPlayerClosed;
             _miniPlayerWindow.Close();
             _miniPlayerWindow = null;
         }
@@ -246,7 +249,20 @@ public sealed class App : Application
             {
                 window.Topmost = config.AlwaysOnTop;
             }
+
+            if (_miniPlayerWindow is not null)
+            {
+                _miniPlayerWindow.Topmost = config.AlwaysOnTop;
+            }
         });
+    }
+
+    private void OnSingleViewMiniPlayerRequested()
+    {
+        if (_mainViewModel is not null)
+        {
+            _mainViewModel.IsUserCompactMode = !_mainViewModel.IsUserCompactMode;
+        }
     }
 
     private void OnMiniPlayerRequested()
@@ -256,13 +272,17 @@ public sealed class App : Application
             return;
         }
 
+        _mainViewModel.IsDesktopMiniPlayerActive = true;
+
         if (_miniPlayerWindow is null)
         {
             _miniPlayerWindow = new MiniPlayerWindow
             {
-                DataContext = _mainViewModel.PlaybackBar
+                DataContext = _mainViewModel,
+                Topmost = _appConfig?.Current.AlwaysOnTop ?? false
             };
-            _miniPlayerWindow.RestoreRequested += OnMiniPlayerRestoreRequested;
+            _mainViewModel.ExpandFromCompactRequested -= OnMiniPlayerRestoreRequested;
+            _mainViewModel.ExpandFromCompactRequested += OnMiniPlayerRestoreRequested;
             _miniPlayerWindow.Closed += OnMiniPlayerClosed;
         }
 
@@ -273,7 +293,18 @@ public sealed class App : Application
 
     private void OnMiniPlayerRestoreRequested()
     {
-        _miniPlayerWindow?.Hide();
+        if (_mainViewModel is not null)
+        {
+            _mainViewModel.IsDesktopMiniPlayerActive = false;
+        }
+
+        if (_miniPlayerWindow is not null)
+        {
+            var win = _miniPlayerWindow;
+            _miniPlayerWindow = null;
+            win.Closed -= OnMiniPlayerClosed;
+            win.Close();
+        }
 
         OnActivationRequested();
     }
@@ -281,6 +312,10 @@ public sealed class App : Application
     private void OnMiniPlayerClosed(object? sender, EventArgs e)
     {
         _miniPlayerWindow = null;
+        if (_mainViewModel is not null)
+        {
+            _mainViewModel.IsDesktopMiniPlayerActive = false;
+        }
         OnActivationRequested();
     }
 
