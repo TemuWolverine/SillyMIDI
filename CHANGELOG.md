@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.1](https://github.com/TemuWolverine/SillyMIDI/compare/v2.0.0...v2.0.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* trigger 2.0.1 release for Windows NativeAOT build fix ([4edc921](https://github.com/TemuWolverine/SillyMIDI/commit/4edc92167dfd2ad692f0948c096754b8383515ca))
+
 ## 2.0.0 (2026-12-27)
 
 
