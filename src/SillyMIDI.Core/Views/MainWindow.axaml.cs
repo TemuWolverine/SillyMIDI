@@ -14,6 +14,7 @@ public partial class MainWindow : Window
     private const double TitleBarHeight = 36;
 
     private readonly IAppConfigService? _configService;
+    private readonly KeyboardShortcutService? _shortcuts;
     private readonly WindowPlacementTracker? _placementTracker;
     public bool AllowClose { get; set; }
 
@@ -33,6 +34,7 @@ public partial class MainWindow : Window
 
         if (_configService is not null)
         {
+            _shortcuts = new KeyboardShortcutService(_configService);
             _placementTracker = new WindowPlacementTracker(
                 this,
                 _configService,
@@ -108,6 +110,18 @@ public partial class MainWindow : Window
         }
 
         var isTextInput = (e.Source as Visual)?.FindAncestorOfType<TextBox>(includeSelf: true) is not null;
+
+        // Check user-customized keyboard shortcuts first.
+        if (_configService?.Current.KeyboardShortcuts is { Count: > 0 } && _shortcuts is not null &&
+            _shortcuts.Match(e, isTextInput) is { } matchedAction)
+        {
+            if (ExecuteShortcutAction(vm, matchedAction))
+            {
+                e.Handled = true;
+                return;
+            }
+        }
+
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         var alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
@@ -199,6 +213,48 @@ public partial class MainWindow : Window
                 _ = vm.PlaybackBar.SkipForward10Async();
                 e.Handled = true;
                 break;
+        }
+    }
+
+    private static bool ExecuteShortcutAction(MainWindowViewModel vm, KeyboardShortcutAction action)
+    {
+        switch (action)
+        {
+            case KeyboardShortcutAction.PlayPause:
+                _ = vm.PlaybackBar.PlayPauseCommand.ExecuteAsync(null);
+                return true;
+            case KeyboardShortcutAction.SeekBack:
+                _ = vm.PlaybackBar.SkipBack10Async();
+                return true;
+            case KeyboardShortcutAction.SeekForward:
+                _ = vm.PlaybackBar.SkipForward10Async();
+                return true;
+            case KeyboardShortcutAction.VolumeUp:
+                vm.AdjustVolume(5);
+                return true;
+            case KeyboardShortcutAction.VolumeDown:
+                vm.AdjustVolume(-5);
+                return true;
+            case KeyboardShortcutAction.ToggleMute:
+                _ = vm.PlaybackBar.ToggleMuteCommand.ExecuteAsync(null);
+                return true;
+            case KeyboardShortcutAction.NextTrack:
+                _ = vm.PlaybackBar.NextCommand.ExecuteAsync(null);
+                return true;
+            case KeyboardShortcutAction.PreviousTrack:
+                _ = vm.PlaybackBar.PreviousCommand.ExecuteAsync(null);
+                return true;
+            case KeyboardShortcutAction.FocusSearch:
+                vm.OpenSearchCommand.Execute(null);
+                return true;
+            case KeyboardShortcutAction.ToggleMiniPlayer:
+                vm.IsDesktopMiniPlayerActive = !vm.IsDesktopMiniPlayerActive;
+                return true;
+            case KeyboardShortcutAction.GoBack when vm.CanGoBack:
+                vm.GoBackCommand.Execute(null);
+                return true;
+            default:
+                return false;
         }
     }
 
