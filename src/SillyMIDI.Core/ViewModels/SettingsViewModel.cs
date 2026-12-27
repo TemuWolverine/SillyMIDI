@@ -63,6 +63,7 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
 
         RefreshSendspinState();
         RefreshOutputDevices();
+        RefreshKeyboardShortcuts();
     }
 
     public event Action? SignOutRequested;
@@ -337,6 +338,148 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
     public sealed record AudioDeviceOption(string? Id, string DisplayName)
     {
         public override string ToString() => DisplayName;
+    }
+
+    public BulkObservableCollection<KeyboardShortcutItemViewModel> KeyboardShortcuts { get; } = [];
+    private KeyboardShortcutService? _shortcutService;
+    private KeyboardShortcutItemViewModel? _recordingShortcut;
+
+    public bool IsRecordingShortcut => _recordingShortcut is not null;
+
+    [ObservableProperty]
+    public partial string? ShortcutErrorMessage { get; set; }
+
+    public bool HasShortcutError => !string.IsNullOrWhiteSpace(ShortcutErrorMessage);
+
+    partial void OnShortcutErrorMessageChanged(string? value)
+        => OnPropertyChanged(nameof(HasShortcutError));
+
+    private void RefreshKeyboardShortcuts()
+    {
+        _shortcutService ??= new KeyboardShortcutService(_configService);
+        var items = new List<KeyboardShortcutItemViewModel>();
+        foreach (var action in Enum.GetValues<KeyboardShortcutAction>())
+        {
+            items.Add(new KeyboardShortcutItemViewModel(
+                action,
+                FormatShortcutActionLabel(action),
+                _shortcutService.GetBindingString(action)));
+        }
+
+        KeyboardShortcuts.ReplaceAll(items);
+    }
+
+    [RelayCommand]
+    private void StartRecordingShortcut(KeyboardShortcutItemViewModel? item)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        ShortcutErrorMessage = null;
+        if (_recordingShortcut is not null && !ReferenceEquals(_recordingShortcut, item))
+        {
+            _recordingShortcut.IsRecording = false;
+        }
+
+        if (item.IsRecording)
+        {
+            item.IsRecording = false;
+            _recordingShortcut = null;
+        }
+        else
+        {
+            item.IsRecording = true;
+            _recordingShortcut = item;
+        }
+
+        OnPropertyChanged(nameof(IsRecordingShortcut));
+    }
+
+    public void CancelRecordingShortcut()
+    {
+        if (_recordingShortcut is not null)
+        {
+            _recordingShortcut.IsRecording = false;
+            _recordingShortcut = null;
+            OnPropertyChanged(nameof(IsRecordingShortcut));
+        }
+
+        ShortcutErrorMessage = null;
+    }
+
+    public async Task CaptureShortcutKeyAsync(string gestureText)
+    {
+        var recording = _recordingShortcut;
+        if (recording is null || string.IsNullOrWhiteSpace(gestureText))
+        {
+            return;
+        }
+
+        _shortcutService ??= new KeyboardShortcutService(_configService);
+        var conflict = _shortcutService.FindConflict(recording.Action, gestureText);
+        if (conflict is { } conflictingAction)
+        {
+            ShortcutErrorMessage = $"'{gestureText}' is already assigned to {FormatShortcutActionLabel(conflictingAction)}.";
+            return;
+        }
+
+        await _shortcutService.SetBindingAsync(recording.Action, gestureText);
+        recording.BindingText = gestureText;
+        recording.IsRecording = false;
+        _recordingShortcut = null;
+        ShortcutErrorMessage = null;
+        OnPropertyChanged(nameof(IsRecordingShortcut));
+    }
+
+    [RelayCommand]
+    private async Task ResetShortcutsAsync()
+    {
+        CancelRecordingShortcut();
+        _shortcutService ??= new KeyboardShortcutService(_configService);
+        await _shortcutService.ResetToDefaultsAsync();
+        RefreshKeyboardShortcuts();
+    }
+
+    private static string FormatShortcutActionLabel(KeyboardShortcutAction action) => action switch
+    {
+        KeyboardShortcutAction.PlayPause => "Play / Pause",
+        KeyboardShortcutAction.SeekBack => "Seek backward 10s",
+        KeyboardShortcutAction.SeekForward => "Seek forward 10s",
+        KeyboardShortcutAction.VolumeUp => "Volume up 5%",
+        KeyboardShortcutAction.VolumeDown => "Volume down 5%",
+        KeyboardShortcutAction.ToggleMute => "Toggle mute",
+        KeyboardShortcutAction.NextTrack => "Next track",
+        KeyboardShortcutAction.PreviousTrack => "Previous track",
+        KeyboardShortcutAction.FocusSearch => "Search",
+        KeyboardShortcutAction.ToggleMiniPlayer => "Toggle mini player",
+        KeyboardShortcutAction.GoBack => "Navigate back",
+        _ => action.ToString()
+    };
+
+    public sealed partial class KeyboardShortcutItemViewModel : ObservableObject
+    {
+        public KeyboardShortcutItemViewModel(KeyboardShortcutAction action, string label, string bindingText)
+        {
+            Action = action;
+            Label = label;
+            BindingText = bindingText;
+        }
+
+        public KeyboardShortcutAction Action { get; }
+        public string Label { get; }
+
+        [ObservableProperty]
+        public partial string BindingText { get; set; } = string.Empty;
+
+        [ObservableProperty]
+        public partial bool IsRecording { get; set; }
+
+        public string ButtonText => IsRecording ? "Press keys… (Esc cancels)" : "Change";
+
+        partial void OnIsRecordingChanged(bool value)
+            => OnPropertyChanged(nameof(ButtonText));
     }
     public string SendspinBackendName => _sendspin?.BackendName ?? "None";
     public string SendspinClientName => _sendspin?.ClientName ?? string.Empty;

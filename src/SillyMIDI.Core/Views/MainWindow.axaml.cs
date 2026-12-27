@@ -216,7 +216,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private static bool ExecuteShortcutAction(MainWindowViewModel vm, KeyboardShortcutAction action)
+    internal static bool ExecuteShortcutAction(MainWindowViewModel vm, KeyboardShortcutAction action)
     {
         switch (action)
         {
@@ -248,7 +248,14 @@ public partial class MainWindow : Window
                 vm.OpenSearchCommand.Execute(null);
                 return true;
             case KeyboardShortcutAction.ToggleMiniPlayer:
-                vm.IsDesktopMiniPlayerActive = !vm.IsDesktopMiniPlayerActive;
+                if (vm.IsDesktopMiniPlayerActive)
+                {
+                    vm.ExpandFromCompactModeCommand.Execute(null);
+                }
+                else
+                {
+                    vm.PlaybackBar.OpenMiniPlayerCommand.Execute(null);
+                }
                 return true;
             case KeyboardShortcutAction.GoBack when vm.CanGoBack:
                 vm.GoBackCommand.Execute(null);

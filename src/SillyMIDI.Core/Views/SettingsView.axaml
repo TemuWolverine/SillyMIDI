@@ -641,45 +641,63 @@
 
       <!-- Keyboard Shortcuts Section -->
       <StackPanel Spacing="10" IsVisible="{Binding IsDesktopPlatform}">
-        <TextBlock Classes="LabelLarge"
-                   Text="Keyboard shortcuts"
-                   Foreground="{DynamicResource Primary}"
-                   Margin="4,0,0,0" />
+        <Grid ColumnDefinitions="*,Auto" Margin="4,0,0,0">
+          <TextBlock Grid.Column="0"
+                     Classes="LabelLarge"
+                     Text="Keyboard shortcuts"
+                     Foreground="{DynamicResource Primary}"
+                     VerticalAlignment="Center" />
+          <Button Grid.Column="1"
+                  Classes="Text"
+                  Content="Reset defaults"
+                  Command="{Binding ResetShortcutsCommand}"
+                  AutomationProperties.Name="Reset keyboard shortcuts to defaults" />
+        </Grid>
 
         <Border CornerRadius="20"
                 Background="{DynamicResource SurfaceContainer}"
                 Padding="20">
-          <Grid ColumnDefinitions="*,Auto"
-                RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
-                RowSpacing="8"
-                ColumnSpacing="16">
-            <TextBlock Grid.Row="0" Grid.Column="0" Classes="BodySmall" Text="Play / Pause" />
-            <TextBlock Grid.Row="0" Grid.Column="1" Classes="LabelMedium" Text="Space" Foreground="{DynamicResource OnSurfaceVariant}" HorizontalAlignment="Right" />
+          <StackPanel Spacing="10">
+            <Border IsVisible="{Binding HasShortcutError}"
+                    CornerRadius="12"
+                    Padding="12,8"
+                    Background="{DynamicResource ErrorContainer}">
+              <TextBlock Classes="BodySmall"
+                         Text="{Binding ShortcutErrorMessage}"
+                         Foreground="{DynamicResource OnErrorContainer}"
+                         TextWrapping="Wrap" />
+            </Border>
 
-            <TextBlock Grid.Row="1" Grid.Column="0" Classes="BodySmall" Text="Toggle mute" />
-            <TextBlock Grid.Row="1" Grid.Column="1" Classes="LabelMedium" Text="M" Foreground="{DynamicResource OnSurfaceVariant}" HorizontalAlignment="Right" />
-
-            <TextBlock Grid.Row="2" Grid.Column="0" Classes="BodySmall" Text="Seek backward / forward 10s" />
-            <TextBlock Grid.Row="2" Grid.Column="1" Classes="LabelMedium" Text="Left / Right" Foreground="{DynamicResource OnSurfaceVariant}" HorizontalAlignment="Right" />
-
-            <TextBlock Grid.Row="3" Grid.Column="0" Classes="BodySmall" Text="Previous / Next track" />
-            <TextBlock Grid.Row="3" Grid.Column="1" Classes="LabelMedium" Text="Ctrl+Left / Ctrl+Right" Foreground="{DynamicResource OnSurfaceVariant}" HorizontalAlignment="Right" />
-
-            <TextBlock Grid.Row="4" Grid.Column="0" Classes="BodySmall" Text="Volume up / down 5%" />
-            <TextBlock Grid.Row="4" Grid.Column="1" Classes="LabelMedium" Text="Up / Down" Foreground="{DynamicResource OnSurfaceVariant}" HorizontalAlignment="Right" />
-
-            <TextBlock Grid.Row="5" Grid.Column="0" Classes="BodySmall" Text="Toggle shuffle" />
-            <TextBlock Grid.Row="5" Grid.Column="1" Classes="LabelMedium" Text="Ctrl+S" Foreground="{DynamicResource OnSurfaceVariant}" HorizontalAlignment="Right" />
-
-            <TextBlock Grid.Row="6" Grid.Column="0" Classes="BodySmall" Text="Cycle repeat mode" />
-            <TextBlock Grid.Row="6" Grid.Column="1" Classes="LabelMedium" Text="Ctrl+R" Foreground="{DynamicResource OnSurfaceVariant}" HorizontalAlignment="Right" />
-
-            <TextBlock Grid.Row="7" Grid.Column="0" Classes="BodySmall" Text="Toggle Now Playing lyrics" />
-            <TextBlock Grid.Row="7" Grid.Column="1" Classes="LabelMedium" Text="Ctrl+L" Foreground="{DynamicResource OnSurfaceVariant}" HorizontalAlignment="Right" />
-
-            <TextBlock Grid.Row="8" Grid.Column="0" Classes="BodySmall" Text="Search / Navigate Back &amp; Forward" />
-            <TextBlock Grid.Row="8" Grid.Column="1" Classes="LabelMedium" Text="Ctrl+F  ·  Alt+Left / Alt+Right" Foreground="{DynamicResource OnSurfaceVariant}" HorizontalAlignment="Right" />
-          </Grid>
+            <ItemsControl ItemsSource="{Binding KeyboardShortcuts}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+KeyboardShortcutItemViewModel">
+                  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="0,4">
+                    <TextBlock Grid.Column="0"
+                               Classes="BodySmall"
+                               Text="{Binding Label}"
+                               VerticalAlignment="Center" />
+                    <Border Grid.Column="1"
+                            CornerRadius="8"
+                            Padding="10,4"
+                            Background="{DynamicResource SurfaceContainerHighest}"
+                            VerticalAlignment="Center">
+                      <TextBlock Classes="LabelMedium"
+                                 Text="{Binding BindingText}"
+                                 Foreground="{DynamicResource OnSurfaceVariant}" />
+                    </Border>
+                    <Button Grid.Column="2"
+                            Classes="Outlined"
+                            Content="{Binding ButtonText}"
+                            Command="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).StartRecordingShortcutCommand}"
+                            CommandParameter="{Binding}"
+                            MinWidth="96"
+                            HorizontalContentAlignment="Center"
+                            VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
         </Border>
       </StackPanel>
 
