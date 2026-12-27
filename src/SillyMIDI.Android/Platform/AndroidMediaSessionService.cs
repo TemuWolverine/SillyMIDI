@@ -166,6 +166,7 @@ public sealed class AndroidMediaSessionService : ISystemMediaIntegration
                     _session.SetPlaybackState(state);
                 }
 
+                AndroidPlaybackForegroundService.Stop(_context);
                 _notificationManager?.Cancel(NotificationId);
             }
         }
@@ -190,6 +191,7 @@ public sealed class AndroidMediaSessionService : ISystemMediaIntegration
 
                 _disposed = true;
                 _lastSnapshot = null;
+                AndroidPlaybackForegroundService.Stop(_context);
                 _notificationManager?.Cancel(NotificationId);
 
                 if (_actionReceiver is not null)
@@ -426,7 +428,15 @@ public sealed class AndroidMediaSessionService : ISystemMediaIntegration
         var notification = builder.Build();
         if (notification is not null)
         {
-            _notificationManager.Notify(NotificationId, notification);
+            if (snapshot.IsPlaying)
+            {
+                AndroidPlaybackForegroundService.StartOrUpdate(_context, NotificationId, notification);
+            }
+            else
+            {
+                AndroidPlaybackForegroundService.DetachAndRelease(_context);
+                _notificationManager.Notify(NotificationId, notification);
+            }
         }
     }
 
