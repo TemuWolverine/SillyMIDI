@@ -18,6 +18,7 @@
     <PackageReference Include="Avalonia.X11" />
     <PackageReference Include="Silk.NET.OpenAL" />
     <PackageReference Include="Silk.NET.OpenAL.Soft.Native" />
+    <PackageReference Include="Tmds.DBus.Protocol" />
     <PackageReference Include="Velopack" />
   </ItemGroup>
 
