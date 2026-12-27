@@ -194,45 +194,6 @@ public sealed partial class NowPlayingViewModel
         }
     }
 
-    public bool CanReorder => !IsLoadingQueue && ActiveQueueItems.Count > 1 && !string.IsNullOrWhiteSpace(_playbackBar.ActiveQueueId);
-
-    public async Task ReorderAsync(int fromIndex, int toIndex)
-    {
-        var queueId = _playbackBar.ActiveQueueId;
-        if (string.IsNullOrWhiteSpace(queueId) ||
-            fromIndex < 0 || fromIndex >= ActiveQueueItems.Count ||
-            toIndex < 0 || toIndex >= ActiveQueueItems.Count ||
-            fromIndex == toIndex)
-        {
-            return;
-        }
-
-        var item = ActiveQueueItems[fromIndex];
-        if (string.IsNullOrWhiteSpace(item.QueueItemId))
-        {
-            return;
-        }
-
-        var targetItem = ActiveQueueItems[toIndex];
-        var fullFrom = QueueItems.IndexOf(item);
-        var fullTo = QueueItems.IndexOf(targetItem);
-        if (fullFrom < 0 || fullTo < 0 || fullFrom == fullTo)
-        {
-            return;
-        }
-
-        try
-        {
-            await _service.MoveQueueItemAsync(queueId, item.QueueItemId, fullTo - fullFrom);
-            await RefreshQueueAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(ex, "Failed to reorder queue item {ItemId} on queue {QueueId}.", item.QueueItemId, queueId);
-            _playbackBar.StatusError = ex.Message;
-        }
-    }
-
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task MoveQueueItemDownAsync(QueueTrackItemViewModel? item)
     {

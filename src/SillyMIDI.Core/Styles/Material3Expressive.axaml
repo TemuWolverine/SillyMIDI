@@ -251,11 +251,6 @@
     <Setter Property="Background" Value="{DynamicResource SurfaceContainerHighest}" />
   </Style>
 
-  <!-- Track selection bar minimal icon visibility (hidden on desktop) -->
-  <Style Selector="PathIcon.SelectionBarMinimalIcon">
-    <Setter Property="IsVisible" Value="False" />
-  </Style>
-
   <!-- Minimal-mode queue & hero overflow buttons (hidden on desktop) -->
   <Style Selector="Button.QueueMinimalAction">
     <Setter Property="IsVisible" Value="False" />

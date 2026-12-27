@@ -27,7 +27,6 @@ public sealed partial class TracksViewModel : LibraryPageViewModelBase, ITrackRo
     }
     private readonly IReadOnlyList<TrackRowViewModel>? _scopedTracks;
 
-    public TrackSelectionState Selection { get; }
 
     public override bool ShowFilters => _scopedTracks is null;
 
@@ -38,7 +37,6 @@ public sealed partial class TracksViewModel : LibraryPageViewModelBase, ITrackRo
     public TracksViewModel(IMusicAssistantService service, INavigationService nav)
                         : base(service, nav, "Tracks")
     {
-        Selection = new TrackSelectionState(nav);
     }
 
     private TracksViewModel(
@@ -49,7 +47,6 @@ public sealed partial class TracksViewModel : LibraryPageViewModelBase, ITrackRo
         : base(service, nav, $"{artist.Name} — Tracks")
     {
         _scopedTracks = tracks;
-        Selection = new TrackSelectionState(nav);
     }
 
     public static TracksViewModel ForArtist(
@@ -67,7 +64,6 @@ public sealed partial class TracksViewModel : LibraryPageViewModelBase, ITrackRo
         : base(service, nav, $"{genre.Name} — Tracks")
     {
         _scopedTracks = tracks;
-        Selection = new TrackSelectionState(nav);
     }
 
     public static TracksViewModel ForGenre(

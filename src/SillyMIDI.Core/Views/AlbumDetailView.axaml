@@ -76,8 +76,6 @@
                Classes="VirtualizedList"
                ItemsSource="{Binding Tracks}"
                IsVisible="{Binding !IsLoading}"
-               SelectionMode="Multiple"
-               SelectionChanged="OnTracksSelectionChanged"
                behaviors:ScrollPositionBehavior.RememberPosition="True">
         <ListBox.ItemsPanel>
           <ItemsPanelTemplate>
@@ -104,7 +102,5 @@
         <TextBlock Classes="TitleMedium" Text="No tracks on this album" HorizontalAlignment="Center" />
       </StackPanel>
     </Panel>
-
-    <controls:TrackSelectionBar Grid.Row="2" DataContext="{Binding Selection}" ClearRequested="OnClearSelectionRequested" />
   </Grid>
 </UserControl>

@@ -37,19 +37,6 @@
       <Setter Property="Width" Value="96" />
       <Setter Property="Height" Value="96" />
     </Style>
-    <Style Selector="TextBlock.SelectionBarDesktopLabel">
-      <Setter Property="IsVisible" Value="False" />
-    </Style>
-    <Style Selector="PathIcon.SelectionBarMinimalIcon">
-      <Setter Property="IsVisible" Value="True" />
-    </Style>
-    <Style Selector="Button.SelectionBarIconCompact">
-      <Setter Property="Width" Value="36" />
-      <Setter Property="Height" Value="36" />
-      <Setter Property="Padding" Value="0" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-      <Setter Property="VerticalContentAlignment" Value="Center" />
-    </Style>
   </UserControl.Styles>
   <Grid RowDefinitions="*,Auto,Auto">
     <!-- Zone 1: Scrollable main content area -->

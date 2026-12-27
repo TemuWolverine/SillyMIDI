@@ -43,8 +43,6 @@ public sealed partial class AlbumDetailViewModel : PageViewModelBase, ITrackRowH
     [ObservableProperty]
     public partial bool IsFavorite { get; set; }
 
-    public TrackSelectionState Selection { get; }
-
     [ObservableProperty]
     public partial string Subtitle { get; set; } = string.Empty;
 
@@ -65,7 +63,6 @@ public sealed partial class AlbumDetailViewModel : PageViewModelBase, ITrackRowH
         Subtitle = string.IsNullOrEmpty(YearText) ? ArtistText : $"{ArtistText} · {YearText}";
         ImageUrl = ImageUrlHelper.ResolveMediaImageUrl(album, service.CurrentServerUrl, 512);
         IsFavorite = album.Favorite ?? false;
-        Selection = new TrackSelectionState(nav);
     }
 
     public override async Task InitializeAsync()

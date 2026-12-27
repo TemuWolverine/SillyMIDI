@@ -10,7 +10,7 @@ using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
 
-public sealed partial class NowPlayingViewModel : PageViewModelBase, IQueueItemHost, IDisposable, SillyMIDI.Behaviors.IDragReorderTarget
+public sealed partial class NowPlayingViewModel : PageViewModelBase, IQueueItemHost, IDisposable
 {
     ICommand IQueueItemHost.PlayQueueItemCommand => PlayQueueItemCommand;
     ICommand IQueueItemHost.RemoveQueueItemCommand => RemoveQueueItemCommand;
