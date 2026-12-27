@@ -33,7 +33,6 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IQueueItemH
     private bool _isActive;
     private bool _trackDirty = true;
     private bool _queueDirty = true;
-    private int _lastHighlightedQueueIndex = -1;
     private bool _isDisposed;
     private int _queueLoadVersion;
     private CancellationTokenSource? _trackFetchCts;
@@ -734,7 +733,6 @@ public sealed partial class NowPlayingViewModel : PageViewModelBase, IQueueItemH
         _currentArtist = null;
         _currentAlbum = null;
         _currentFullTrack = null;
-        _lastHighlightedQueueIndex = -1;
 
         _trackFetchCts?.Cancel();
         _trackFetchCts?.Dispose();

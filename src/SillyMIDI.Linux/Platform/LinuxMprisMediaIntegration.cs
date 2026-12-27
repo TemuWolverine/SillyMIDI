@@ -10,7 +10,6 @@ namespace SillyMIDI.Linux.Platform;
 public sealed class LinuxMprisMediaIntegration : ISystemMediaIntegration
 {
     private readonly ILogger<LinuxMprisMediaIntegration> _logger;
-    private MediaMetadataSnapshot? _lastSnapshot;
 
     public LinuxMprisMediaIntegration(ILogger<LinuxMprisMediaIntegration> logger)
     {
@@ -35,16 +34,13 @@ public sealed class LinuxMprisMediaIntegration : ISystemMediaIntegration
 
     public void UpdateState(MediaMetadataSnapshot snapshot)
     {
-        _lastSnapshot = snapshot;
     }
 
     public void Clear()
     {
-        _lastSnapshot = null;
     }
 
     public void Dispose()
     {
-        _lastSnapshot = null;
     }
 }

@@ -15,7 +15,6 @@ public sealed partial class NowPlayingViewModel
 
         if (string.IsNullOrWhiteSpace(queueId))
         {
-            _lastHighlightedQueueIndex = -1;
             QueueItems.Clear();
             ActiveQueueItems.Clear();
             PlayedQueueItems.Clear();
@@ -69,7 +68,6 @@ public sealed partial class NowPlayingViewModel
                     return;
                 }
 
-                _lastHighlightedQueueIndex = -1;
                 QueueItems.ReplaceAll(vms);
                 HasQueueItems = QueueItems.Count > 0;
                 UpdateQueueHighlight();
@@ -86,7 +84,6 @@ public sealed partial class NowPlayingViewModel
                     return;
                 }
 
-                _lastHighlightedQueueIndex = -1;
                 QueueItems.Clear();
                 ActiveQueueItems.Clear();
                 PlayedQueueItems.Clear();
@@ -236,7 +233,6 @@ public sealed partial class NowPlayingViewModel
         try
         {
             await _service.ClearQueueAsync(queueId);
-            _lastHighlightedQueueIndex = -1;
             QueueItems.Clear();
             ActiveQueueItems.Clear();
             PlayedQueueItems.Clear();
@@ -313,7 +309,6 @@ public sealed partial class NowPlayingViewModel
     {
         if (QueueItems.Count == 0)
         {
-            _lastHighlightedQueueIndex = -1;
             ActiveQueueItems.Clear();
             PlayedQueueItems.Clear();
             HasActiveQueueItems = false;
@@ -434,7 +429,6 @@ public sealed partial class NowPlayingViewModel
         HasActiveQueueItems = active.Count > 0;
         HasPlayedItems = played.Count > 0;
 
-        _lastHighlightedQueueIndex = matchedIndex;
         UpdateQueueSummaryText();
     }
 

@@ -141,8 +141,8 @@ internal sealed class ListScrollAttachment
             return;
         }
 
-        var candidate = _listBox.GetVisualAncestors().OfType<ScrollViewer>().FirstOrDefault()
-                        ?? _listBox.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+        var candidate = _listBox.FindAncestorOfType<ScrollViewer>()
+                        ?? _listBox.FindDescendantOfType<ScrollViewer>();
 
         if (candidate is null)
         {

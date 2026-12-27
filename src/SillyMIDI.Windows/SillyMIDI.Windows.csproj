@@ -17,9 +17,7 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia.HarfBuzz" />
-    <PackageReference Include="Avalonia.Skia" />
     <PackageReference Include="Avalonia.Win32" />
-    <PackageReference Include="AvaloniaUI.DiagnosticsSupport" />
     <PackageReference Include="SoundFlow" />
     <PackageReference Include="Velopack" />
   </ItemGroup>

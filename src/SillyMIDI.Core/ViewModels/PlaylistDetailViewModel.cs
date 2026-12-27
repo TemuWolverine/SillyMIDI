@@ -30,6 +30,7 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase, ITrackR
     private readonly IMusicAssistantService _service;
     private readonly INavigationService _nav;
     private List<TrackRowViewModel> _allTracks = [];
+    private int _loadVersion;
 
     public PlaylistDetailViewModel(Playlist playlist, IMusicAssistantService service, INavigationService nav)
     {
@@ -74,6 +75,7 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase, ITrackR
 
     public override async Task InitializeAsync()
     {
+        var version = Interlocked.Increment(ref _loadVersion);
         IsLoading = true;
         ErrorMessage = null;
         try
@@ -88,6 +90,11 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase, ITrackR
                 return tracks.Select((t, i) => new TrackRowViewModel(t, serverUrl, i + 1)).ToList();
             });
 
+            if (version != Volatile.Read(ref _loadVersion))
+            {
+                return;
+            }
+
             _allTracks = rows;
             var totalSeconds = rows.Sum(r => r.DurationSeconds);
             var countText = rows.Count == 1 ? "1 track" : $"{rows.Count} tracks";
@@ -99,11 +106,17 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase, ITrackR
         }
         catch (Exception ex)
         {
-            ErrorMessage = $"Failed to load playlist tracks: {ex.Message}";
+            if (version == Volatile.Read(ref _loadVersion))
+            {
+                ErrorMessage = $"Failed to load playlist tracks: {ex.Message}";
+            }
         }
         finally
         {
-            IsLoading = false;
+            if (version == Volatile.Read(ref _loadVersion))
+            {
+                IsLoading = false;
+            }
         }
     }
 

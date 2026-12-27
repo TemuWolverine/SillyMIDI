@@ -8,14 +8,12 @@ namespace SillyMIDI.Android.Platform;
 
 public sealed class AndroidAudioPlaybackService : IAudioPlaybackService
 {
-    private readonly global::Android.Content.Context _context;
     private readonly ILoggerFactory _loggerFactory;
 
     public AndroidAudioPlaybackService(global::Android.Content.Context context, ILoggerFactory loggerFactory)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(loggerFactory);
-        _context = context.ApplicationContext ?? context;
         _loggerFactory = loggerFactory;
     }
 
@@ -31,7 +29,6 @@ public sealed class AndroidAudioPlaybackService : IAudioPlaybackService
 
     public IAudioPlayer CreatePlayer()
     {
-        _ = _context;
         return new AndroidAudioTrackPlayer(_loggerFactory.CreateLogger<AndroidAudioTrackPlayer>());
     }
 

@@ -114,9 +114,14 @@ public sealed class AndroidAudioTrackPlayer : IAudioPlayer
                 ReleaseAudioTrack();
             }
 
+            if (format.Channels is not (1 or 2))
+            {
+                throw new NotSupportedException($"Android AudioTrack player only supports mono or stereo audio, got {format.Channels} channels.");
+            }
+
             _format = format;
             var channelMask = format.Channels == 1 ? ChannelOut.Mono : ChannelOut.Stereo;
-            var frameBytes = Math.Max(1, format.Channels) * sizeof(float);
+            var frameBytes = format.Channels * sizeof(float);
             var minBufferBytes = AudioTrack.GetMinBufferSize(format.SampleRate, channelMask, Encoding.PcmFloat);
             if (minBufferBytes <= 0)
             {

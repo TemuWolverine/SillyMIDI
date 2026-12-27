@@ -27,7 +27,7 @@ public sealed class ArtworkBytesService : IDisposable
             return Task.FromResult<byte[]?>(null);
         }
 
-        return Task.Run(() => FetchBytesCoreAsync(url, cancellationToken), cancellationToken);
+        return FetchBytesCoreAsync(url, cancellationToken);
     }
 
     private async Task<byte[]?> FetchBytesCoreAsync(string url, CancellationToken cancellationToken)
