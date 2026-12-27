@@ -35,14 +35,23 @@ public sealed class MassServerDiscovery(ILogger<MassServerDiscovery>? logger = n
 
     public Task StartDiscoveryAsync(CancellationToken cancellationToken = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        CancellationToken token;
+        CancellationTokenSource? oldCts;
+        lock (_lock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
 
-        StopDiscovery();
-        _discoveryCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            oldCts = _discoveryCts;
+            _discoveryCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            _discoveredServers.Clear();
+            token = _discoveryCts.Token;
+        }
+
+        CancelAndDispose(oldCts);
 
         _logger?.LogInformation("Starting Music Assistant server discovery via mDNS");
 
-        _ = ContinuousDiscoveryAsync(_discoveryCts.Token);
+        _ = ContinuousDiscoveryAsync(token);
         return Task.CompletedTask;
     }
 
@@ -76,26 +85,35 @@ public sealed class MassServerDiscovery(ILogger<MassServerDiscovery>? logger = n
 
     public void StopDiscovery()
     {
-        var cts = Interlocked.Exchange(ref _discoveryCts, null);
-        if (cts is not null)
-        {
-            try
-            {
-                cts.Cancel();
-            }
-            catch (ObjectDisposedException)
-            {
-            }
-
-            cts.Dispose();
-        }
-
+        CancellationTokenSource? cts;
         lock (_lock)
         {
+            cts = _discoveryCts;
+            _discoveryCts = null;
             _discoveredServers.Clear();
         }
 
+        CancelAndDispose(cts);
+
         _logger?.LogInformation("Stopped Music Assistant server discovery");
+    }
+
+    private static void CancelAndDispose(CancellationTokenSource? cts)
+    {
+        if (cts is null)
+        {
+            return;
+        }
+
+        try
+        {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+
+        cts.Dispose();
     }
 
     public async Task<IReadOnlyList<DiscoveredServer>> ScanAsync(TimeSpan? scanTime = null, CancellationToken cancellationToken = default)

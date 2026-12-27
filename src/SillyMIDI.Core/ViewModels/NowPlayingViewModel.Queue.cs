@@ -29,8 +29,12 @@ public sealed partial class NowPlayingViewModel
             return;
         }
 
+        var isNewQueue = !string.Equals(_lastQueueId, queueId, StringComparison.Ordinal);
         _lastQueueId = queueId;
-        IsLoadingQueue = true;
+        if (isNewQueue || QueueItems.Count == 0)
+        {
+            IsLoadingQueue = true;
+        }
         try
         {
             var serverUrl = _service.CurrentServerUrl;
@@ -55,6 +59,13 @@ public sealed partial class NowPlayingViewModel
             {
                 if (_isDisposed || version != Volatile.Read(ref _queueLoadVersion))
                 {
+                    return;
+                }
+
+                if (!isNewQueue && QueueListMatches(QueueItems, vms))
+                {
+                    UpdateQueueHighlight();
+                    UpdateQueueSummaryText();
                     return;
                 }
 
@@ -410,12 +421,63 @@ public sealed partial class NowPlayingViewModel
             }
         }
 
-        ActiveQueueItems.ReplaceAll(active);
-        PlayedQueueItems.ReplaceAll(played);
+        if (!ListMatches(ActiveQueueItems, active))
+        {
+            ActiveQueueItems.ReplaceAll(active);
+        }
+
+        if (!ListMatches(PlayedQueueItems, played))
+        {
+            PlayedQueueItems.ReplaceAll(played);
+        }
+
         HasActiveQueueItems = active.Count > 0;
         HasPlayedItems = played.Count > 0;
 
         _lastHighlightedQueueIndex = matchedIndex;
         UpdateQueueSummaryText();
+    }
+
+    private static bool ListMatches(
+        IReadOnlyList<QueueTrackItemViewModel> current,
+        List<QueueTrackItemViewModel> next)
+    {
+        if (current.Count != next.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < current.Count; i++)
+        {
+            if (!ReferenceEquals(current[i], next[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool QueueListMatches(
+        IReadOnlyList<QueueTrackItemViewModel> current,
+        List<QueueTrackItemViewModel> next)
+    {
+        if (current.Count != next.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < current.Count; i++)
+        {
+            if (string.IsNullOrEmpty(current[i].QueueItemId) ||
+                !string.Equals(current[i].QueueItemId, next[i].QueueItemId, StringComparison.Ordinal) ||
+                !string.Equals(current[i].Title, next[i].Title, StringComparison.Ordinal) ||
+                current[i].QueueIndex != next[i].QueueIndex)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

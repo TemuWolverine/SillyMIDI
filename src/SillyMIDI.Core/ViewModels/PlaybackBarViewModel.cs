@@ -1300,8 +1300,16 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
                 ElapsedSeconds = media.ElapsedTime.Value;
             }
 
-            var resolvedArt = ImageUrlHelper.ResolveCurrentMediaImageUrl(media, _service.CurrentServerUrl, 256);
-            UpdateArtworkUrl(resolvedArt);
+            var queueItem = ActiveQueue?.CurrentItem;
+            var queueArt = queueItem is not null
+                ? (ImageUrlHelper.ResolveMediaImageUrl(queueItem.MediaItem, _service.CurrentServerUrl, 256)
+                   ?? ImageUrlHelper.ResolveImage(queueItem.Image, _service.CurrentServerUrl, 256))
+                : null;
+            var resolvedArt = queueArt ?? ImageUrlHelper.ResolveCurrentMediaImageUrl(media, _service.CurrentServerUrl, 256);
+            if (!string.IsNullOrWhiteSpace(resolvedArt) || queueItem is null)
+            {
+                UpdateArtworkUrl(resolvedArt);
+            }
         }
         else if (ActiveQueue?.CurrentItem is null)
         {
@@ -1359,7 +1367,10 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
                 TrackSubtitle = string.Join(" · ", parts);
                 var resolved = ImageUrlHelper.ResolveMediaImageUrl(mi, _service.CurrentServerUrl, 256)
                                ?? ImageUrlHelper.ResolveImage(current.Image, _service.CurrentServerUrl, 256);
-                UpdateArtworkUrl(resolved);
+                if (!string.IsNullOrWhiteSpace(resolved))
+                {
+                    UpdateArtworkUrl(resolved);
+                }
             }
             else if (!string.IsNullOrWhiteSpace(current.Name))
             {

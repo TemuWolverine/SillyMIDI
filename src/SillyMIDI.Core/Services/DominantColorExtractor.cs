@@ -92,6 +92,13 @@ public static class DominantColorExtractor
 
             if (result is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))
             {
+                // Avoid allocating unbounded RGBA buffers on oversized/malformed fallback images.
+                const long maxFallbackPixels = 4096L * 4096L;
+                if ((long)origWidth * origHeight > maxFallbackPixels)
+                {
+                    return null;
+                }
+
                 var fullInfo = new SKImageInfo(origWidth, origHeight, SKColorType.Rgba8888, SKAlphaType.Unpremul);
                 using var fullBitmap = new SKBitmap(fullInfo);
                 var fullResult = codec.GetPixels(fullInfo, fullBitmap.GetPixels());

@@ -131,7 +131,7 @@ internal sealed class ListScrollAttachment
 
     private void OnScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
-        TryCheckScrollProximity();
+        ScheduleProximityCheck();
     }
 
     private void TryFindScrollViewer()

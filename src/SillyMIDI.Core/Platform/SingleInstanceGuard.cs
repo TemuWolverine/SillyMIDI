@@ -96,6 +96,7 @@ public sealed class SingleInstanceGuard : IDisposable
 
     private async Task ListenLoopAsync(CancellationToken cancellationToken)
     {
+        var retryDelayMs = 100;
         while (!cancellationToken.IsCancellationRequested)
         {
             try
@@ -112,6 +113,7 @@ public sealed class SingleInstanceGuard : IDisposable
                     pipeOptions);
 
                 await server.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
+                retryDelayMs = 100;
 
                 using var readCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 readCts.CancelAfter(ReadMessageTimeout);
@@ -139,9 +141,11 @@ public sealed class SingleInstanceGuard : IDisposable
             }
             catch
             {
+                var delay = retryDelayMs;
+                retryDelayMs = Math.Min(retryDelayMs * 2, 5000);
                 try
                 {
-                    await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+                    await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {

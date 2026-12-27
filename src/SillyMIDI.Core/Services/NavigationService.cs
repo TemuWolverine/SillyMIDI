@@ -41,7 +41,7 @@ public sealed class NavigationService : INavigationService
         StateChanged?.Invoke();
         if (initialize)
         {
-            _ = page.InitializeAsync();
+            _ = RunInitializeAsync(page);
         }
     }
 
@@ -58,7 +58,27 @@ public sealed class NavigationService : INavigationService
         StateChanged?.Invoke();
         if (initialize)
         {
-            _ = page.InitializeAsync();
+            _ = RunInitializeAsync(page);
+        }
+    }
+
+    private async Task RunInitializeAsync(PageViewModelBase page)
+    {
+        try
+        {
+            await page.InitializeAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // Navigation was cancelled; ignore.
+        }
+        catch (Exception ex)
+        {
+            if (string.IsNullOrWhiteSpace(page.ErrorMessage))
+            {
+                page.ErrorMessage = $"Failed to load page: {ex.Message}";
+            }
+            _playbackBar.StatusError = ex.Message;
         }
     }
 

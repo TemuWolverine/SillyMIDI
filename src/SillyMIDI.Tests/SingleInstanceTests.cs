@@ -52,8 +52,7 @@ public sealed class SingleInstanceTests
             var signaled = secondary.SignalPrimaryInstance(timeoutMs: 2000);
             Assert.True(signaled);
 
-            var completed = await Task.WhenAny(activated.Task, Task.Delay(2000));
-            Assert.Same(activated.Task, completed);
+            await activated.Task.WaitAsync(TimeSpan.FromSeconds(2));
         }
         finally
         {

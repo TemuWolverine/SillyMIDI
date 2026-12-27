@@ -197,6 +197,8 @@ public static class PlaylistPickerHelper
             }
         };
 
+        var isClosed = false;
+        flyout.Closed += (_, _) => isClosed = true;
         flyout.ShowAt(anchor);
 
         _ = Task.Run(async () =>
@@ -204,6 +206,11 @@ public static class PlaylistPickerHelper
             try
             {
                 var playlists = await service.GetPlaylistsAsync(limit: 200).ConfigureAwait(false);
+                if (isClosed)
+                {
+                    return;
+                }
+
                 var editable = playlists
                     .Where(p => p.IsEditable != false)
                     .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
@@ -211,6 +218,11 @@ public static class PlaylistPickerHelper
 
                 Dispatcher.UIThread.Post(() =>
                 {
+                    if (isClosed)
+                    {
+                        return;
+                    }
+
                     allPlaylists = editable;
                     statusText.IsVisible = false;
                     RenderList();
@@ -220,7 +232,10 @@ public static class PlaylistPickerHelper
             {
                 Dispatcher.UIThread.Post(() =>
                 {
-                    statusText.Text = $"Could not load playlists: {ex.Message}";
+                    if (!isClosed)
+                    {
+                        statusText.Text = $"Could not load playlists: {ex.Message}";
+                    }
                 });
             }
         });
