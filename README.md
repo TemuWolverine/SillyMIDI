@@ -1,5 +1,6 @@
 <p align="center">
-  <img src="Assets/logo-256.png" alt="SillyMIDI Logo" width="128" height="128" />
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/dd9f28d0-27c4-4c74-8a93-ffcedf920656" />
+
 </p>
 
 <h1 align="center">SillyMIDI</h1>
