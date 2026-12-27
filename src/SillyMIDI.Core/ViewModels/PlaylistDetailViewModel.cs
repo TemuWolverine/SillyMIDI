@@ -237,7 +237,7 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase, ITrackR
             return;
         }
 
-        var pos = Tracks.IndexOf(row);
+        var pos = _allTracks.IndexOf(row);
         if (pos < 0)
         {
             return;
@@ -264,7 +264,7 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase, ITrackR
             return;
         }
 
-        var pos = Tracks.IndexOf(row);
+        var pos = _allTracks.IndexOf(row);
         if (pos <= 0)
         {
             return;
@@ -291,8 +291,8 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase, ITrackR
             return;
         }
 
-        var pos = Tracks.IndexOf(row);
-        if (pos < 0 || pos >= Tracks.Count - 1)
+        var pos = _allTracks.IndexOf(row);
+        if (pos < 0 || pos >= _allTracks.Count - 1)
         {
             return;
         }

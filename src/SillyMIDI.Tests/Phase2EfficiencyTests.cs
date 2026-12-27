@@ -125,6 +125,12 @@ public sealed class Phase2EfficiencyTests
             File.SetLastWriteTimeUtc(midFile, now.AddMinutes(-15));
             File.SetLastWriteTimeUtc(newFile, now.AddMinutes(-1));
 
+            var nestedDir = Path.Combine(tempDir, "nested");
+            Directory.CreateDirectory(nestedDir);
+            var nestedOldFile = Path.Combine(nestedDir, "old.bin");
+            File.WriteAllBytes(nestedOldFile, new byte[400]);
+            File.SetLastWriteTimeUtc(nestedOldFile, now.AddMinutes(-45));
+
             var blocking = new BlockingByteCache();
             var cache = new BoundedDiskImageByteCache(
                 blocking,
@@ -144,8 +150,9 @@ public sealed class Phase2EfficiencyTests
             await w1;
             Assert.Equal(1, Volatile.Read(ref blocking.SetCallCount));
 
-            // Quota prune keeps newest file and deletes oldest files until <= 85% of maxBytes (765B).
+            // Quota prune keeps newest file and deletes oldest files (including nested subdirectories) until <= 85% of maxBytes (765B).
             cache.PruneNow();
+            Assert.False(File.Exists(nestedOldFile));
             Assert.False(File.Exists(oldFile));
             Assert.False(File.Exists(midFile));
             Assert.True(File.Exists(newFile));

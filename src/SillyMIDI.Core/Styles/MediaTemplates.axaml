@@ -14,7 +14,6 @@
       <StackPanel Spacing="10" HorizontalAlignment="Center">
         <controls:AsyncArtworkImage Width="144"
                                     Height="144"
-                                    DecodeWidth="240"
                                     ArtworkCornerRadius="999"
                                     ImageUrl="{Binding ImageUrl}" />
         <TextBlock Classes="TitleSmall"
@@ -36,7 +35,6 @@
       <StackPanel Spacing="10">
         <controls:AsyncArtworkImage Width="152"
                                     Height="152"
-                                    DecodeWidth="256"
                                     ArtworkCornerRadius="{Binding CornerRadius}"
                                     ImageUrl="{Binding ImageUrl}" />
         <StackPanel Spacing="2">
@@ -98,7 +96,6 @@
             <Panel Grid.Column="0" Width="38" Height="38">
               <controls:AsyncArtworkImage Width="38"
                                           Height="38"
-                                          DecodeWidth="96"
                                           ArtworkCornerRadius="8"
                                           ImageUrl="{Binding ImageUrl}" />
               <Border IsVisible="{Binding IsCurrent}"
@@ -216,7 +213,6 @@
             <Panel Grid.Column="0" Width="42" Height="42">
               <controls:AsyncArtworkImage Width="42"
                                           Height="42"
-                                          DecodeWidth="96"
                                           ArtworkCornerRadius="10"
                                           ImageUrl="{Binding ImageUrl}" />
               <Border IsVisible="{Binding IsCurrent}"
@@ -319,7 +315,7 @@
   <DataTemplate x:Key="TrackRowWithAlbumTemplate" x:DataType="vm:TrackRowViewModel">
     <Border Classes="TrackRow" behaviors:MediaContextMenuBehavior.TrackMenu="True">
       <Grid ColumnDefinitions="Auto,1.4*,*,Auto" ColumnSpacing="12">
-        <controls:AsyncArtworkImage Grid.Column="0" Width="42" Height="42" DecodeWidth="96" ArtworkCornerRadius="10" ImageUrl="{Binding ImageUrl}" />
+        <controls:AsyncArtworkImage Grid.Column="0" Width="42" Height="42" ArtworkCornerRadius="10" ImageUrl="{Binding ImageUrl}" />
         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
           <TextBlock Classes="BodyLarge" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
           <Button Classes="Text" Padding="0" MinHeight="0" HorizontalAlignment="Left" IsVisible="{Binding CanOpenArtist}" Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).OpenTrackArtistCommand}" CommandParameter="{Binding}">
@@ -375,7 +371,7 @@
   <DataTemplate x:Key="TrackRowCompactTemplate" x:DataType="vm:TrackRowViewModel">
     <Border Classes="TrackRow" behaviors:MediaContextMenuBehavior.TrackMenu="True">
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-        <controls:AsyncArtworkImage Grid.Column="0" Width="40" Height="40" DecodeWidth="96" ArtworkCornerRadius="8" ImageUrl="{Binding ImageUrl}" />
+        <controls:AsyncArtworkImage Grid.Column="0" Width="40" Height="40" ArtworkCornerRadius="8" ImageUrl="{Binding ImageUrl}" />
         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
           <TextBlock Classes="BodyLarge" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
           <Button Classes="Text" Padding="0" MinHeight="0" HorizontalAlignment="Left" IsVisible="{Binding CanOpenArtist}" Command="{Binding $parent[UserControl].((vm:ITrackRowHost)DataContext).OpenTrackArtistCommand}" CommandParameter="{Binding}">

@@ -160,7 +160,7 @@ public sealed class BoundedDiskImageByteCache : IImageByteCache
         var entries = new List<(string Path, long Length, DateTime LastWriteUtc)>();
         long totalBytes = 0;
 
-        foreach (var filePath in Directory.EnumerateFiles(_cacheDirectory, "*", SearchOption.TopDirectoryOnly))
+        foreach (var filePath in Directory.EnumerateFiles(_cacheDirectory, "*", SearchOption.AllDirectories))
         {
             try
             {

@@ -47,7 +47,6 @@
             <controls:AsyncArtworkImage Grid.Column="0"
                                         Width="46"
                                         Height="46"
-                                        DecodeWidth="128"
                                         ArtworkCornerRadius="10"
                                         ImageUrl="{Binding ArtworkUrl}" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1" MinWidth="0" ClipToBounds="True">

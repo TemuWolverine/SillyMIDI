@@ -22,7 +22,6 @@
         <controls:AsyncArtworkImage x:Name="ArtworkImage"
                                     Width="300"
                                     Height="300"
-                                    DecodeWidth="512"
                                     ArtworkCornerRadius="24"
                                     HorizontalAlignment="Center"
                                     ImageUrl="{Binding LargeArtworkUrl}" />

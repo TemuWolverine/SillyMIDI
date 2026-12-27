@@ -34,7 +34,6 @@
                                   Width="56"
                                   Height="56"
                                   ArtworkCornerRadius="12"
-                                  DecodeWidth="128"
                                   ImageUrl="{Binding ArtworkUrl}" />
                         <StackPanel
                                   Grid.Column="1"

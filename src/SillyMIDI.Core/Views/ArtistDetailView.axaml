@@ -20,7 +20,7 @@
         <StackPanel Spacing="24" Margin="0,0,0,24">
           <!-- Hero Banner -->
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24">
-            <controls:AsyncArtworkImage Classes="HeroArtwork" Grid.Column="0" Width="168" Height="168" DecodeWidth="320" ArtworkCornerRadius="999" ImageUrl="{Binding ViewModel.ImageUrl}" />
+            <controls:AsyncArtworkImage Classes="HeroArtwork" Grid.Column="0" Width="168" Height="168" ArtworkCornerRadius="999" ImageUrl="{Binding ViewModel.ImageUrl}" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="10">
               <TextBlock Classes="LabelMedium" Text="ARTIST" Foreground="{DynamicResource Primary}" />
               <TextBlock Classes="HeadlineLarge" Text="{Binding ViewModel.Title}" TextWrapping="Wrap" />

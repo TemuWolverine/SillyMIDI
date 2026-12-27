@@ -23,11 +23,17 @@ public sealed class CoalescingHttpImageTransport : IImageTransport, IDisposable
         public CancellationTokenSource Cts { get; } = new();
         public Task<byte[]?> Task { get; set; } = System.Threading.Tasks.Task.FromResult<byte[]?>(null);
 
-        public void AddWaiter()
+        public bool TryAddWaiter()
         {
             lock (_waiterLock)
             {
+                if (_cancelled != 0)
+                {
+                    return false;
+                }
+
                 _waiters++;
+                return true;
             }
         }
 
@@ -136,7 +142,11 @@ public sealed class CoalescingHttpImageTransport : IImageTransport, IDisposable
                 this);
 
             download = entry.Value;
-            download.AddWaiter();
+            if (!download.TryAddWaiter())
+            {
+                _inFlight.TryRemove(new KeyValuePair<string, Lazy<InFlightDownload>>(url, entry));
+                continue;
+            }
             break;
         }
 

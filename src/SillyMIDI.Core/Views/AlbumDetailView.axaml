@@ -10,7 +10,7 @@
     <!-- Row 0: Hero + Error -->
     <StackPanel Grid.Row="0" Spacing="12">
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24">
-        <controls:AsyncArtworkImage Classes="HeroArtwork" Grid.Column="0" Width="184" Height="184" DecodeWidth="360" ArtworkCornerRadius="20" ImageUrl="{Binding ImageUrl}" />
+        <controls:AsyncArtworkImage Classes="HeroArtwork" Grid.Column="0" Width="184" Height="184" ArtworkCornerRadius="20" ImageUrl="{Binding ImageUrl}" />
         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="10">
           <TextBlock Classes="LabelMedium" Text="ALBUM" Foreground="{DynamicResource Primary}" />
           <TextBlock Classes="HeadlineLarge" Text="{Binding Title}" TextWrapping="Wrap" />
