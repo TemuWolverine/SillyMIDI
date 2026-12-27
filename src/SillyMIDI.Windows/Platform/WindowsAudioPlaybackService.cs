@@ -3,6 +3,7 @@ using Sendspin.SDK.Audio;
 using SillyMIDI.Platform;
 using SillyMIDI.Playback;
 using SillyMIDI.Windows.Playback;
+using SoundFlow.Backends.MiniAudio;
 
 namespace SillyMIDI.Windows.Platform;
 
@@ -17,6 +18,35 @@ public sealed class WindowsAudioPlaybackService : IAudioPlaybackService
 
     public string BackendName => "SoundFlow (MiniAudio)";
     public bool IsSupported => true;
+    public bool SupportsOutputDeviceSelection => true;
+
+    public IReadOnlyList<AudioDeviceInfo> GetOutputDevices()
+    {
+        try
+        {
+            using var engine = new MiniAudioEngine();
+            engine.UpdateAudioDevicesInfo();
+            var list = new List<AudioDeviceInfo>(engine.PlaybackDevices.Length);
+            foreach (var device in engine.PlaybackDevices)
+            {
+                if (!string.IsNullOrWhiteSpace(device.Name))
+                {
+                    list.Add(new AudioDeviceInfo
+                    {
+                        Id = device.Name,
+                        Name = device.Name,
+                        IsDefault = device.IsDefault
+                    });
+                }
+            }
+
+            return list;
+        }
+        catch
+        {
+            return [];
+        }
+    }
 
     public AudioDeviceCapabilities Capabilities { get; } = new()
     {

@@ -429,6 +429,30 @@
               </StackPanel>
             </Grid>
 
+            <!-- Output device selector (desktop backends) -->
+            <Grid ColumnDefinitions="*,Auto,Auto"
+                  ColumnSpacing="12"
+                  IsVisible="{Binding SupportsOutputDeviceSelection}">
+              <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Classes="BodyMedium" Text="Output device" />
+                <TextBlock Classes="BodySmall"
+                           Text="Audio device used for local Sendspin playback"
+                           Foreground="{DynamicResource OnSurfaceVariant}" />
+              </StackPanel>
+              <ComboBox Grid.Column="1"
+                        MinWidth="220"
+                        VerticalAlignment="Center"
+                        ItemsSource="{Binding OutputDevices}"
+                        SelectedItem="{Binding SelectedOutputDevice, Mode=TwoWay}"
+                        AutomationProperties.Name="Local playback output device" />
+              <Button Grid.Column="2"
+                      Classes="Outlined"
+                      Content="Refresh"
+                      VerticalAlignment="Center"
+                      Command="{Binding RefreshOutputDevicesCommand}"
+                      AutomationProperties.Name="Refresh output devices" />
+            </Grid>
+
             <!-- Prominent Pairing Required callout -->
             <Border IsVisible="{Binding NeedsSendspinPairing}"
                     CornerRadius="16"

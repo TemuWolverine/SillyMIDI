@@ -62,6 +62,7 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
         _sendspin?.StateChanged += OnSendspinStateChanged;
 
         RefreshSendspinState();
+        RefreshOutputDevices();
     }
 
     public event Action? SignOutRequested;
@@ -270,6 +271,73 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
     public partial bool PairingTokenCopied { get; set; }
 
     public bool IsSendspinSupported => _sendspin?.IsSupported ?? false;
+    public bool SupportsOutputDeviceSelection => _sendspin?.SupportsOutputDeviceSelection ?? false;
+    public BulkObservableCollection<AudioDeviceOption> OutputDevices { get; } = [];
+
+    [ObservableProperty]
+    public partial AudioDeviceOption? SelectedOutputDevice { get; set; }
+
+    private bool _suppressOutputDeviceSave;
+
+    partial void OnSelectedOutputDeviceChanged(AudioDeviceOption? value)
+    {
+        if (_suppressOutputDeviceSave || _sendspin is null)
+        {
+            return;
+        }
+
+        var deviceId = value?.Id;
+        _ = _configService.UpdateAsync(cfg => cfg.SendspinOutputDeviceId = deviceId);
+        _ = _sendspin.SetOutputDeviceAsync(deviceId);
+    }
+
+    [RelayCommand]
+    private void RefreshOutputDevices()
+    {
+        if (!SupportsOutputDeviceSelection || _sendspin is null)
+        {
+            OutputDevices.Clear();
+            return;
+        }
+
+        var devices = _sendspin.GetOutputDevices();
+        var options = new List<AudioDeviceOption>(devices.Count + 1)
+        {
+            new(null, "System default")
+        };
+
+        foreach (var device in devices)
+        {
+            options.Add(new AudioDeviceOption(device.Id, device.IsDefault ? $"{device.Name} (default)" : device.Name));
+        }
+
+        _suppressOutputDeviceSave = true;
+        try
+        {
+            OutputDevices.ReplaceAll(options);
+            var savedId = _configService.Current.SendspinOutputDeviceId;
+            var match = !string.IsNullOrWhiteSpace(savedId)
+                ? options.FirstOrDefault(o => string.Equals(o.Id, savedId, StringComparison.OrdinalIgnoreCase))
+                : null;
+            SelectedOutputDevice = match ?? options[0];
+
+            // Apply saved device to Sendspin if still present; otherwise fall back to system default.
+            var resolvedId = match?.Id;
+            if (!string.Equals(_sendspin.SelectedOutputDeviceId, resolvedId, StringComparison.Ordinal))
+            {
+                _ = _sendspin.SetOutputDeviceAsync(resolvedId);
+            }
+        }
+        finally
+        {
+            _suppressOutputDeviceSave = false;
+        }
+    }
+
+    public sealed record AudioDeviceOption(string? Id, string DisplayName)
+    {
+        public override string ToString() => DisplayName;
+    }
     public string SendspinBackendName => _sendspin?.BackendName ?? "None";
     public string SendspinClientName => _sendspin?.ClientName ?? string.Empty;
     public bool HasSendspinClientId => !string.IsNullOrWhiteSpace(SendspinClientId);

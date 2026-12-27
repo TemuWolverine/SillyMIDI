@@ -17,6 +17,27 @@ public sealed class LinuxAudioPlaybackService : IAudioPlaybackService
 
     public string BackendName => "OpenAL (Silk.NET)";
     public bool IsSupported => true;
+    public bool SupportsOutputDeviceSelection => true;
+
+    public IReadOnlyList<AudioDeviceInfo> GetOutputDevices()
+    {
+        try
+        {
+            var probe = new OpenALAudioPlayer(_loggerFactory.CreateLogger<OpenALAudioPlayer>());
+            try
+            {
+                return probe.GetDevices();
+            }
+            finally
+            {
+                _ = probe.DisposeAsync();
+            }
+        }
+        catch
+        {
+            return [];
+        }
+    }
 
     public AudioDeviceCapabilities Capabilities { get; } = new()
     {

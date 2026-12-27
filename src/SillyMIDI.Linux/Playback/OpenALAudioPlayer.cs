@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Sendspin.SDK.Audio;
 using Sendspin.SDK.Models;
 using Silk.NET.OpenAL;
+using SillyMIDI.Playback;
 
 namespace SillyMIDI.Linux.Playback;
 

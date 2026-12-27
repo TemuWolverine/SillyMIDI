@@ -1,4 +1,4 @@
-namespace SillyMIDI.Linux.Playback;
+namespace SillyMIDI.Playback;
 
 public interface IAudioDeviceEnumerator
 {

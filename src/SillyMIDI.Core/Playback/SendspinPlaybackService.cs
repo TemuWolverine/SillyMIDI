@@ -25,8 +25,10 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
 
     private SendspinClientService? _sendspinClient;
     private AudioPipeline? _audioPipeline;
+    private IAudioPlayer? _activePlayer;
     private SendspinIdentity? _identity;
     private Uri? _connectedEndpoint;
+    private volatile string? _selectedOutputDeviceId;
     private volatile AudioPlayerState _playerState = AudioPlayerState.Uninitialized;
     private volatile string? _lastError;
     private volatile bool _initialized;
@@ -57,6 +59,30 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
     public SendspinTrustLevel TrustLevel => _sendspinClient?.TrustLevel ?? SendspinTrustLevel.None;
     public AudioPlayerState PlayerState => _playerState;
     public string? LastError => _lastError;
+    public bool SupportsOutputDeviceSelection => _audioPlayback.SupportsOutputDeviceSelection;
+    public string? SelectedOutputDeviceId => _selectedOutputDeviceId;
+
+    public IReadOnlyList<AudioDeviceInfo> GetOutputDevices()
+        => _audioPlayback.SupportsOutputDeviceSelection ? _audioPlayback.GetOutputDevices() : [];
+
+    public async Task SetOutputDeviceAsync(string? deviceId, CancellationToken cancellationToken = default)
+    {
+        var normalized = string.IsNullOrWhiteSpace(deviceId) ? null : deviceId;
+        _selectedOutputDeviceId = normalized;
+
+        IAudioPlayer? player;
+        lock (_initLock)
+        {
+            player = _activePlayer;
+        }
+
+        if (player is not null)
+        {
+            await player.SwitchDeviceAsync(normalized, cancellationToken).ConfigureAwait(false);
+        }
+
+        RaiseStateChanged();
+    }
 
     public event Action? StateChanged;
     public event Action<string>? PairingCompleted;
@@ -156,7 +182,22 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
                     {
                         TargetBufferMilliseconds = 250
                     },
-                    playerFactory: _audioPlayback.CreatePlayer,
+                    playerFactory: () =>
+                    {
+                        var player = _audioPlayback.CreatePlayer();
+                        lock (_initLock)
+                        {
+                            _activePlayer = player;
+                        }
+
+                        var preferredDevice = _selectedOutputDeviceId;
+                        if (!string.IsNullOrWhiteSpace(preferredDevice))
+                        {
+                            _ = player.SwitchDeviceAsync(preferredDevice);
+                        }
+
+                        return player;
+                    },
                     sourceFactory: (buffer, timeFunc) => new SyncCorrectedSampleSource(
                         buffer,
                         timeFunc,
@@ -590,6 +631,7 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
             audioPipeline = _audioPipeline;
             _sendspinClient = null;
             _audioPipeline = null;
+            _activePlayer = null;
             _initialized = false;
         }
 

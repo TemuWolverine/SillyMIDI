@@ -16,10 +16,14 @@ public interface ISendspinPlaybackService : IDisposable, IAsyncDisposable
     SendspinTrustLevel TrustLevel { get; }
     AudioPlayerState PlayerState { get; }
     string? LastError { get; }
+    bool SupportsOutputDeviceSelection => false;
+    string? SelectedOutputDeviceId => null;
 
     event Action? StateChanged;
     event Action<string>? PairingCompleted;
 
+    IReadOnlyList<AudioDeviceInfo> GetOutputDevices() => [];
+    Task SetOutputDeviceAsync(string? deviceId, CancellationToken cancellationToken = default) => Task.CompletedTask;
     string? GetPairingToken();
     string? RotatePairingToken();
     bool IsThisDevice(Player? player);

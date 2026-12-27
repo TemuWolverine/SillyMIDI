@@ -8,6 +8,7 @@ public sealed class AppConfig
     public string? ServerUrl { get; set; }
     public string? AuthToken { get; set; }
     public string? LastSelectedPlayerId { get; set; }
+    public string? SendspinOutputDeviceId { get; set; }
     public AppThemeMode ThemeMode { get; set; } = AppThemeMode.System;
     public bool DynamicColorEnabled { get; set; } = true;
     public bool ShowRemainingTime { get; set; }
@@ -23,6 +24,8 @@ public sealed class AppConfig
     public LogLevel FileLogLevel { get; set; } = LogLevel.Information;
 
     public List<string> RecentSearches { get; set; } = [];
+
+    public Dictionary<KeyboardShortcutAction, string> KeyboardShortcuts { get; set; } = [];
 
     public SidebarVisibilitySettings SidebarVisibility { get; set; } = new();
 

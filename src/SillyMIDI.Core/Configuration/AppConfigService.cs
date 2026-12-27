@@ -175,6 +175,7 @@ public sealed class AppConfigService : IAppConfigService, IDisposable
         ServerUrl = source.ServerUrl,
         AuthToken = source.AuthToken,
         LastSelectedPlayerId = source.LastSelectedPlayerId,
+        SendspinOutputDeviceId = source.SendspinOutputDeviceId,
         ThemeMode = source.ThemeMode,
         DynamicColorEnabled = source.DynamicColorEnabled,
         ShowRemainingTime = source.ShowRemainingTime,
@@ -187,6 +188,7 @@ public sealed class AppConfigService : IAppConfigService, IDisposable
         LoggingEnabled = source.LoggingEnabled,
         FileLogLevel = source.FileLogLevel,
         RecentSearches = source.RecentSearches is { Count: > 0 } ? [.. source.RecentSearches] : [],
+        KeyboardShortcuts = source.KeyboardShortcuts is { Count: > 0 } ? new Dictionary<KeyboardShortcutAction, string>(source.KeyboardShortcuts) : [],
         SidebarVisibility = (source.SidebarVisibility ?? new SidebarVisibilitySettings()).Clone(),
         WindowPlacement = source.WindowPlacement is { } wp
             ? new WindowPlacementSettings
