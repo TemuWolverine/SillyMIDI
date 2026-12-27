@@ -344,6 +344,7 @@
           <Panel IsVisible="{Binding ShowQueue}">
             <ListBox Classes="VirtualizedList"
                      ItemsSource="{Binding ActiveQueueItems}"
+behaviors:DragReorderBehavior.IsEnabled="True"
                      ItemTemplate="{StaticResource QueueItemWithReorderTemplate}"
                      IsVisible="{Binding !IsLoadingQueue}"
                      behaviors:ScrollPositionBehavior.RememberPosition="True"

@@ -8,7 +8,7 @@ using SillyMIDI.Services;
 
 namespace SillyMIDI.ViewModels;
 
-public sealed partial class PlaylistDetailViewModel : PageViewModelBase, ITrackRowHost
+public sealed partial class PlaylistDetailViewModel : PageViewModelBase, ITrackRowHost, SillyMIDI.Behaviors.IDragReorderTarget
 {
     ICommand ITrackRowHost.PlayTrackCommand => PlayTrackCommand;
     ICommand ITrackRowHost.AddToQueueCommand => AddToQueueCommand;
@@ -46,6 +46,10 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase, ITrackR
         EditDescription = playlist.Metadata?.Description ?? string.Empty;
         IsEditable = playlist.IsEditable == true;
         Selection = new TrackSelectionState(nav);
+        if (IsEditable)
+        {
+            Selection.OnRemoveSelected = RemoveTracksBatchAsync;
+        }
     }
 
     public Playlist Playlist { get; }
@@ -268,6 +272,42 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase, ITrackR
         }
     }
 
+    private async Task RemoveTracksBatchAsync(IReadOnlyList<TrackRowViewModel> rows)
+    {
+        var id = Playlist.ItemId;
+        if (!IsEditable || rows.Count == 0 || string.IsNullOrWhiteSpace(id))
+        {
+            return;
+        }
+
+        var positions = new List<int>(rows.Count);
+        foreach (var row in rows)
+        {
+            var pos = _allTracks.IndexOf(row);
+            if (pos >= 0)
+            {
+                positions.Add(pos);
+            }
+        }
+
+        if (positions.Count == 0)
+        {
+            return;
+        }
+
+        positions.Sort((a, b) => b.CompareTo(a));
+        ErrorMessage = null;
+        try
+        {
+            await _service.RemoveTracksFromPlaylistAsync(id, positions);
+            await InitializeAsync();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Failed to remove tracks: {ex.Message}";
+        }
+    }
+
     [RelayCommand]
     private async Task MoveTrackUpAsync(TrackRowViewModel? row)
     {
@@ -287,6 +327,36 @@ public sealed partial class PlaylistDetailViewModel : PageViewModelBase, ITrackR
         try
         {
             await _service.MovePlaylistTrackAsync(id, pos, pos - 1, row.Item.Uri);
+            await InitializeAsync();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Failed to reorder track: {ex.Message}";
+        }
+    }
+
+    public bool CanReorder => IsEditable && string.IsNullOrWhiteSpace(FilterText) && _allTracks.Count > 1;
+
+    public async Task ReorderAsync(int fromIndex, int toIndex)
+    {
+        var id = Playlist.ItemId;
+        if (!CanReorder || string.IsNullOrWhiteSpace(id))
+        {
+            return;
+        }
+
+        if (fromIndex < 0 || fromIndex >= _allTracks.Count ||
+            toIndex < 0 || toIndex >= _allTracks.Count ||
+            fromIndex == toIndex)
+        {
+            return;
+        }
+
+        var row = _allTracks[fromIndex];
+        ErrorMessage = null;
+        try
+        {
+            await _service.MovePlaylistTrackAsync(id, fromIndex, toIndex, row.Item.Uri);
             await InitializeAsync();
         }
         catch (Exception ex)

@@ -110,6 +110,7 @@
     <Panel Grid.Row="1">
       <ListBox x:Name="TracksListBox"
                Classes="VirtualizedList"
+               behaviors:DragReorderBehavior.IsEnabled="True"
                ItemsSource="{Binding Tracks}"
                IsVisible="{Binding !IsLoading}"
                SelectionMode="Multiple"
