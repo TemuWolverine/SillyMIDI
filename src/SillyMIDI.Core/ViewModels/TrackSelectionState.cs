@@ -22,6 +22,10 @@ public sealed partial class TrackSelectionState : ObservableObject
 
     public bool HasSelectedTracks => SelectedTracks.Count > 0;
 
+    public Func<IReadOnlyList<TrackRowViewModel>, Task>? OnRemoveSelected { get; set; }
+
+    public bool CanRemoveSelected => HasSelectedTracks && OnRemoveSelected is not null;
+
     public string SelectedTracksSummary =>
         SelectedTracks.Count == 1 ? "1 track selected" : $"{SelectedTracks.Count} tracks selected";
 
@@ -29,7 +33,26 @@ public sealed partial class TrackSelectionState : ObservableObject
     {
         SelectedTracks.ReplaceAll(selected.ToList());
         OnPropertyChanged(nameof(HasSelectedTracks));
+        OnPropertyChanged(nameof(CanRemoveSelected));
         OnPropertyChanged(nameof(SelectedTracksSummary));
+    }
+
+    public void SelectAll(IEnumerable<TrackRowViewModel> all)
+    {
+        UpdateSelected(all);
+    }
+
+    public IReadOnlyList<string> GetSelectedUris()
+    {
+        var uris = new List<string>(SelectedTracks.Count);
+        foreach (var row in SelectedTracks)
+        {
+            if (!string.IsNullOrWhiteSpace(row.Item.Uri))
+            {
+                uris.Add(row.Item.Uri);
+            }
+        }
+        return uris;
     }
 
     [RelayCommand]
@@ -37,7 +60,39 @@ public sealed partial class TrackSelectionState : ObservableObject
     {
         SelectedTracks.Clear();
         OnPropertyChanged(nameof(HasSelectedTracks));
+        OnPropertyChanged(nameof(CanRemoveSelected));
         OnPropertyChanged(nameof(SelectedTracksSummary));
+    }
+
+    [RelayCommand]
+    private async Task PlayNowAsync()
+    {
+        var items = SelectedTracks.ToList();
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        await _nav.PlayItemAsync(items[0].Item, PlayMode.Replace);
+        for (var i = 1; i < items.Count; i++)
+        {
+            await _nav.PlayItemAsync(items[i].Item, PlayMode.Add);
+        }
+
+        Clear();
+    }
+
+    [RelayCommand]
+    private async Task RemoveSelectedAsync()
+    {
+        if (OnRemoveSelected is not { } handler || SelectedTracks.Count == 0)
+        {
+            return;
+        }
+
+        var items = SelectedTracks.ToList();
+        await handler(items);
+        Clear();
     }
 
     [RelayCommand]
