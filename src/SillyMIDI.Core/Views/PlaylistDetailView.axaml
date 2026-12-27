@@ -6,7 +6,7 @@
              xmlns:theme="using:CCSWE.Avalonia.Material"
              x:Class="SillyMIDI.Views.PlaylistDetailView"
              x:DataType="vm:PlaylistDetailViewModel">
-  <Grid RowDefinitions="Auto,*,Auto" Margin="24,12,24,16" RowSpacing="16">
+  <Grid RowDefinitions="Auto,*" Margin="24,12,24,16" RowSpacing="16">
     <!-- Row 0: Hero + Error -->
     <StackPanel Grid.Row="0" Spacing="12">
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24">
@@ -108,8 +108,7 @@
 
     <!-- Row 1: Virtualized Track List + Loading/Empty Overlays -->
     <Panel Grid.Row="1">
-      <ListBox x:Name="TracksListBox"
-               Classes="VirtualizedList"
+      <ListBox Classes="VirtualizedList"
                ItemsSource="{Binding Tracks}"
                IsVisible="{Binding !IsLoading}"
                behaviors:ScrollPositionBehavior.RememberPosition="True">

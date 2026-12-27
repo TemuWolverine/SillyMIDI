@@ -21,8 +21,7 @@
 
     <!-- Row 1: Virtualized Track List + Loading/Empty Overlays -->
     <Panel Grid.Row="1">
-      <ListBox x:Name="TracksListBox"
-               Classes="VirtualizedList"
+      <ListBox Classes="VirtualizedList"
                ItemsSource="{Binding Tracks}"
                IsVisible="{Binding !IsLoading}"
                behaviors:ListScrollBehavior.HasMoreItems="{Binding CanLoadMore}"
