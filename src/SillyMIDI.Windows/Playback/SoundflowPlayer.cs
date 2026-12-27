@@ -13,6 +13,7 @@ public sealed class SoundflowPlayer : IAudioPlayer
 {
     private readonly ILogger<SoundflowPlayer> _logger;
     private readonly Lock _stateLock = new();
+    private readonly Lock _lifecycleLock = new();
 
     private MiniAudioEngine? _engine;
     private AudioPlaybackDevice? _playbackDevice;
@@ -58,71 +59,95 @@ public sealed class SoundflowPlayer : IAudioPlayer
         ArgumentNullException.ThrowIfNull(format);
         ct.ThrowIfCancellationRequested();
 
-        CleanupResources();
-        _format = format;
-        try
+        Exception? initError = null;
+        lock (_lifecycleLock)
         {
-            _engine = new MiniAudioEngine();
-            _engine.UpdateAudioDevicesInfo();
-
-            foreach (var device in _engine.PlaybackDevices)
+            if (Volatile.Read(ref _disposed) != 0)
             {
-                _logger.LogDebug(
-                    "SoundFlow playback device: Name=\"{Name}\" IsDefault={IsDefault}",
-                    device.Name,
-                    device.IsDefault);
+                return Task.CompletedTask;
             }
 
-            var sfFormat = new SoundFlow.Structs.AudioFormat
+            CleanupResources();
+            _format = format;
+            try
             {
-                Format = SampleFormat.F32,
-                Channels = format.Channels,
-                SampleRate = format.SampleRate,
-                Layout = SoundFlow.Structs.AudioFormat.GetLayoutFromChannels(format.Channels)
-            };
+                _engine = new MiniAudioEngine();
+                _engine.UpdateAudioDevicesInfo();
 
-            var deviceConfig = new MiniAudioDeviceConfig { NoFixedSizedCallback = true };
-            _playbackDevice = _engine.InitializePlaybackDevice(null, sfFormat, deviceConfig);
-            _sfFormat = sfFormat;
-            _deviceStarted = false;
+                foreach (var device in _engine.PlaybackDevices)
+                {
+                    _logger.LogDebug(
+                        "SoundFlow playback device: Name=\"{Name}\" IsDefault={IsDefault}",
+                        device.Name,
+                        device.IsDefault);
+                }
 
-            if (_sampleSource is not null)
-            {
-                AttachSampleSource(_sampleSource);
+                var sfFormat = new SoundFlow.Structs.AudioFormat
+                {
+                    Format = SampleFormat.F32,
+                    Channels = format.Channels,
+                    SampleRate = format.SampleRate,
+                    Layout = SoundFlow.Structs.AudioFormat.GetLayoutFromChannels(format.Channels)
+                };
+
+                var deviceConfig = new MiniAudioDeviceConfig { NoFixedSizedCallback = true };
+                _playbackDevice = _engine.InitializePlaybackDevice(null, sfFormat, deviceConfig);
+                _sfFormat = sfFormat;
+                _deviceStarted = false;
+
+                if (_sampleSource is not null)
+                {
+                    AttachSampleSource(_sampleSource);
+                }
+
+                _logger.LogInformation(
+                    "SoundFlow initialized: {SampleRate}Hz, {Channels}ch",
+                    format.SampleRate,
+                    format.Channels);
             }
-
-            SetState(AudioPlayerState.Stopped);
-            _logger.LogInformation(
-                "SoundFlow initialized: {SampleRate}Hz, {Channels}ch",
-                format.SampleRate,
-                format.Channels);
+            catch (Exception ex)
+            {
+                initError = ex;
+            }
         }
-        catch (Exception ex)
+
+        if (initError is not null)
         {
-            RaiseError("SoundFlow initialization failed", ex, setErrorState: true);
-            throw;
+            RaiseError("SoundFlow initialization failed", initError, setErrorState: true);
+            throw initError;
         }
 
+        SetState(AudioPlayerState.Stopped);
         return Task.CompletedTask;
     }
 
     public void SetSampleSource(IAudioSampleSource source)
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
-        _sampleSource = source ?? throw new ArgumentNullException(nameof(source));
+        ArgumentNullException.ThrowIfNull(source);
 
-        if (_engine is null || _playbackDevice is null || _sfFormat is null)
+        Exception? error = null;
+        lock (_lifecycleLock)
         {
-            return;
+            _sampleSource = source;
+            if (Volatile.Read(ref _disposed) != 0 || _engine is null || _playbackDevice is null || _sfFormat is null)
+            {
+                return;
+            }
+
+            try
+            {
+                AttachSampleSource(_sampleSource);
+            }
+            catch (Exception ex)
+            {
+                error = ex;
+            }
         }
 
-        try
+        if (error is not null)
         {
-            AttachSampleSource(_sampleSource);
-        }
-        catch (Exception ex)
-        {
-            RaiseError("SoundFlow SetSampleSource failed", ex);
+            RaiseError("SoundFlow SetSampleSource failed", error);
         }
     }
 
@@ -142,50 +167,88 @@ public sealed class SoundflowPlayer : IAudioPlayer
 
     public void Play()
     {
-        if (Volatile.Read(ref _disposed) != 0 || _format is null || _soundPlayer is null || _playbackDevice is null)
+        Exception? error = null;
+        var started = false;
+        lock (_lifecycleLock)
         {
-            return;
+            if (Volatile.Read(ref _disposed) != 0 || _format is null || _soundPlayer is null || _playbackDevice is null)
+            {
+                return;
+            }
+
+            try
+            {
+                if (!_deviceStarted)
+                {
+                    _playbackDevice.Start();
+                    _deviceStarted = true;
+                }
+                _soundPlayer.Play();
+                started = true;
+            }
+            catch (Exception ex)
+            {
+                error = ex;
+            }
         }
 
-        try
+        if (error is not null)
         {
-            if (!_deviceStarted)
-            {
-                _playbackDevice.Start();
-                _deviceStarted = true;
-            }
-            _soundPlayer.Play();
-            SetState(AudioPlayerState.Playing);
+            RaiseError("SoundFlow Play failed", error);
         }
-        catch (Exception ex)
+        else if (started)
         {
-            RaiseError("SoundFlow Play failed", ex);
+            SetState(AudioPlayerState.Playing);
         }
     }
 
     public void Pause()
     {
-        try
+        Exception? error = null;
+        lock (_lifecycleLock)
         {
-            _soundPlayer?.Pause();
-            SetState(AudioPlayerState.Paused);
+            try
+            {
+                _soundPlayer?.Pause();
+            }
+            catch (Exception ex)
+            {
+                error = ex;
+            }
         }
-        catch (Exception ex)
+
+        if (error is not null)
         {
-            RaiseError("SoundFlow Pause failed", ex);
+            RaiseError("SoundFlow Pause failed", error);
+        }
+        else
+        {
+            SetState(AudioPlayerState.Paused);
         }
     }
 
     public void Stop()
     {
-        try
+        Exception? error = null;
+        lock (_lifecycleLock)
         {
-            _soundPlayer?.Stop();
-            SetState(AudioPlayerState.Stopped);
+            try
+            {
+                _soundPlayer?.Stop();
+            }
+            catch (Exception ex)
+            {
+                error = ex;
+            }
         }
-        catch (Exception ex)
+
+        if (error is not null)
         {
-            RaiseError("SoundFlow Stop failed", ex);
+            RaiseError("SoundFlow Stop failed", error);
+        }
+        else
+        {
+            SetState(AudioPlayerState.Stopped);
         }
     }
 
@@ -193,61 +256,70 @@ public sealed class SoundflowPlayer : IAudioPlayer
     {
         ct.ThrowIfCancellationRequested();
 
-        if (_engine is null || _playbackDevice is null)
+        Exception? error = null;
+        lock (_lifecycleLock)
         {
-            return Task.CompletedTask;
-        }
-
-        try
-        {
-            _engine.UpdateAudioDevicesInfo();
-            var devices = _engine.PlaybackDevices;
-            if (devices.Length == 0)
+            if (Volatile.Read(ref _disposed) != 0 || _engine is null || _playbackDevice is null)
             {
                 return Task.CompletedTask;
             }
 
-            SoundFlow.Structs.DeviceInfo target = default;
-            var found = false;
-
-            if (!string.IsNullOrWhiteSpace(deviceId))
+            try
             {
-                foreach (var device in devices)
+                _engine.UpdateAudioDevicesInfo();
+                var devices = _engine.PlaybackDevices;
+                if (devices.Length == 0)
                 {
-                    if (string.Equals(device.Name, deviceId, StringComparison.OrdinalIgnoreCase))
+                    return Task.CompletedTask;
+                }
+
+                SoundFlow.Structs.DeviceInfo target = default;
+                var found = false;
+
+                if (!string.IsNullOrWhiteSpace(deviceId))
+                {
+                    foreach (var device in devices)
                     {
-                        target = device;
-                        found = true;
-                        break;
+                        if (string.Equals(device.Name, deviceId, StringComparison.OrdinalIgnoreCase))
+                        {
+                            target = device;
+                            found = true;
+                            break;
+                        }
                     }
                 }
-            }
-            else
-            {
-                foreach (var device in devices)
+                else
                 {
-                    if (device.IsDefault)
+                    foreach (var device in devices)
                     {
-                        target = device;
-                        found = true;
-                        break;
+                        if (device.IsDefault)
+                        {
+                            target = device;
+                            found = true;
+                            break;
+                        }
                     }
                 }
-            }
 
-            if (!found)
+                if (!found)
+                {
+                    _logger.LogWarning("SoundFlow playback device \"{DeviceId}\" not found.", deviceId);
+                    return Task.CompletedTask;
+                }
+
+                var deviceConfig = new MiniAudioDeviceConfig { NoFixedSizedCallback = true };
+                _engine.SwitchDevice(_playbackDevice, target, deviceConfig);
+                _logger.LogInformation("SoundFlow switched playback device to \"{Name}\".", target.Name);
+            }
+            catch (Exception ex)
             {
-                _logger.LogWarning("SoundFlow playback device \"{DeviceId}\" not found.", deviceId);
-                return Task.CompletedTask;
+                error = ex;
             }
-
-            var deviceConfig = new MiniAudioDeviceConfig { NoFixedSizedCallback = true };
-            _engine.SwitchDevice(_playbackDevice, target, deviceConfig);
-            _logger.LogInformation("SoundFlow switched playback device to \"{Name}\".", target.Name);
         }
-        catch (Exception ex)
+
+        if (error is not null)
         {
-            RaiseError($"SoundFlow device switch failed: {deviceId}", ex);
+            RaiseError($"SoundFlow device switch failed: {deviceId}", error);
         }
 
         return Task.CompletedTask;
@@ -353,7 +425,10 @@ public sealed class SoundflowPlayer : IAudioPlayer
             return ValueTask.CompletedTask;
         }
 
-        CleanupResources();
+        lock (_lifecycleLock)
+        {
+            CleanupResources();
+        }
         return ValueTask.CompletedTask;
     }
 }

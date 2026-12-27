@@ -32,10 +32,12 @@ public sealed class AndroidMediaSessionService : ISystemMediaIntegration
     private NotificationManager? _notificationManager;
     private MediaActionReceiver? _actionReceiver;
 
+    private readonly Lock _stateLock = new();
     private MediaMetadataSnapshot? _lastSnapshot;
     private string? _cachedArtworkUrl;
     private Bitmap? _cachedArtworkBitmap;
     private int _artworkLoadVersion;
+    private bool _disposed;
 
     public AndroidMediaSessionService(Context context, ILogger<AndroidMediaSessionService> logger)
     {
@@ -96,34 +98,42 @@ public sealed class AndroidMediaSessionService : ISystemMediaIntegration
 
     public void UpdateState(MediaMetadataSnapshot snapshot)
     {
-        if (_session is null)
-        {
-            return;
-        }
-
-        _lastSnapshot = snapshot;
-
         try
         {
-            var artworkUrl = snapshot.ArtworkUrl;
             Bitmap? artworkBitmap = null;
-            if (!string.IsNullOrWhiteSpace(artworkUrl))
+            string? urlToLoad = null;
+            lock (_stateLock)
             {
-                if (string.Equals(artworkUrl, _cachedArtworkUrl, StringComparison.Ordinal))
+                if (_disposed || _session is null)
                 {
-                    artworkBitmap = _cachedArtworkBitmap;
+                    return;
                 }
-                else
+
+                _lastSnapshot = snapshot;
+                var artworkUrl = snapshot.ArtworkUrl;
+                if (!string.IsNullOrWhiteSpace(artworkUrl))
                 {
-                    _ = LoadArtworkAsync(artworkUrl);
+                    if (string.Equals(artworkUrl, _cachedArtworkUrl, StringComparison.Ordinal))
+                    {
+                        artworkBitmap = _cachedArtworkBitmap;
+                    }
+                    else
+                    {
+                        urlToLoad = artworkUrl;
+                    }
                 }
-            }
-            else if (_cachedArtworkUrl is not null)
-            {
-                ClearCachedArtwork();
+                else if (_cachedArtworkUrl is not null)
+                {
+                    ClearCachedArtworkLocked();
+                }
+
+                ApplySessionAndNotification(snapshot, artworkBitmap);
             }
 
-            ApplySessionAndNotification(snapshot, artworkBitmap);
+            if (urlToLoad is not null)
+            {
+                _ = LoadArtworkAsync(urlToLoad);
+            }
         }
         catch (Exception ex)
         {
@@ -133,22 +143,31 @@ public sealed class AndroidMediaSessionService : ISystemMediaIntegration
 
     public void Clear()
     {
-        _lastSnapshot = null;
         Interlocked.Increment(ref _artworkLoadVersion);
-        ClearCachedArtwork();
 
         try
         {
-            if (_session is not null)
+            lock (_stateLock)
             {
-                _session.SetMetadata(null);
-                var state = new PlaybackState.Builder()
-                    .SetState(PlaybackStateCode.None, 0, 0.0f)
-                    ?.Build();
-                _session.SetPlaybackState(state);
-            }
+                _lastSnapshot = null;
+                ClearCachedArtworkLocked();
 
-            _notificationManager?.Cancel(NotificationId);
+                if (_disposed)
+                {
+                    return;
+                }
+
+                if (_session is not null)
+                {
+                    _session.SetMetadata(null);
+                    var state = new PlaybackState.Builder()
+                        .SetState(PlaybackStateCode.None, 0, 0.0f)
+                        ?.Build();
+                    _session.SetPlaybackState(state);
+                }
+
+                _notificationManager?.Cancel(NotificationId);
+            }
         }
         catch (Exception ex)
         {
@@ -161,35 +180,47 @@ public sealed class AndroidMediaSessionService : ISystemMediaIntegration
         try
         {
             Interlocked.Increment(ref _artworkLoadVersion);
-            _notificationManager?.Cancel(NotificationId);
 
-            if (_actionReceiver is not null)
+            lock (_stateLock)
             {
-                try
+                if (_disposed)
                 {
-                    _context.UnregisterReceiver(_actionReceiver);
-                }
-                catch
-                {
-                    // Receiver may already be unregistered.
+                    return;
                 }
 
-                _actionReceiver.Dispose();
-                _actionReceiver = null;
+                _disposed = true;
+                _lastSnapshot = null;
+                _notificationManager?.Cancel(NotificationId);
+
+                if (_actionReceiver is not null)
+                {
+                    try
+                    {
+                        _context.UnregisterReceiver(_actionReceiver);
+                    }
+                    catch
+                    {
+                        // Receiver may already be unregistered.
+                    }
+
+                    _actionReceiver.Dispose();
+                    _actionReceiver = null;
+                }
+
+                if (_session is not null)
+                {
+                    _session.Active = false;
+                    _session.Release();
+                    _session.Dispose();
+                    _session = null;
+                }
+
+                _callback?.Dispose();
+                _callback = null;
+
+                ClearCachedArtworkLocked();
             }
 
-            if (_session is not null)
-            {
-                _session.Active = false;
-                _session.Release();
-                _session.Dispose();
-                _session = null;
-            }
-
-            _callback?.Dispose();
-            _callback = null;
-
-            ClearCachedArtwork();
             _artworkClient.Dispose();
         }
         catch
@@ -239,15 +270,24 @@ public sealed class AndroidMediaSessionService : ISystemMediaIntegration
                 return;
             }
 
-            var previous = _cachedArtworkBitmap;
-            _cachedArtworkUrl = artworkUrl;
-            _cachedArtworkBitmap = bitmap;
-            previous?.Dispose();
-
-            if (_lastSnapshot is { } current &&
-                string.Equals(current.ArtworkUrl, artworkUrl, StringComparison.Ordinal))
+            lock (_stateLock)
             {
-                ApplySessionAndNotification(current, bitmap);
+                if (_disposed || version != Volatile.Read(ref _artworkLoadVersion))
+                {
+                    bitmap.Dispose();
+                    return;
+                }
+
+                var previous = _cachedArtworkBitmap;
+                _cachedArtworkUrl = artworkUrl;
+                _cachedArtworkBitmap = bitmap;
+                previous?.Dispose();
+
+                if (_lastSnapshot is { } current &&
+                    string.Equals(current.ArtworkUrl, artworkUrl, StringComparison.Ordinal))
+                {
+                    ApplySessionAndNotification(current, bitmap);
+                }
             }
         }
         catch (Exception ex)
@@ -256,7 +296,7 @@ public sealed class AndroidMediaSessionService : ISystemMediaIntegration
         }
     }
 
-    private void ClearCachedArtwork()
+    private void ClearCachedArtworkLocked()
     {
         _cachedArtworkUrl = null;
         var previous = _cachedArtworkBitmap;

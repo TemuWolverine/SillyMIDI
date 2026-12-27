@@ -162,23 +162,24 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
     public void Play()
     {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
-        if (_format is null || _al is null)
-        {
-            return;
-        }
 
         lock (_lock)
         {
-            if (_state == AudioPlayerState.Playing)
+            if (_format is null || _al is null || _state == AudioPlayerState.Playing)
             {
                 return;
             }
+
+            var al = _al;
+            var format = _format;
+            var source = _source;
+            var buffers = _buffers;
 
             _playCts?.Cancel();
             _playCts?.Dispose();
             _playCts = new CancellationTokenSource();
             var token = _playCts.Token;
-            _playbackThread = new Thread(() => PlaybackLoop(token))
+            _playbackThread = new Thread(() => PlaybackLoop(al, format, source, buffers, token))
             {
                 Name = "OpenAL-Playback",
                 IsBackground = true,
@@ -210,12 +211,16 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
         }
 
         cts?.Cancel();
-        thread?.Join(1000);
+        var joined = thread is null || thread.Join(1000);
+        if (!joined)
+        {
+            _logger?.LogWarning("OpenAL playback thread did not exit within 1000ms during Pause.");
+        }
         cts?.Dispose();
 
         lock (_lock)
         {
-            if (_al is not null)
+            if (joined && _al is not null)
             {
                 // Stop and unqueue so resuming via Play() cleanly refills fresh synced audio
                 // instead of re-queuing still-queued OpenAL buffers (AL_INVALID_OPERATION).
@@ -231,15 +236,15 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
     public void Stop()
     {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
-        if (_al is null)
-        {
-            return;
-        }
-
         Thread? thread;
         CancellationTokenSource? cts;
         lock (_lock)
         {
+            if (_al is null)
+            {
+                return;
+            }
+
             cts = _playCts;
             thread = _playbackThread;
             _playCts = null;
@@ -247,12 +252,16 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
         }
 
         cts?.Cancel();
-        thread?.Join(1000);
+        var joined = thread is null || thread.Join(1000);
+        if (!joined)
+        {
+            _logger?.LogWarning("OpenAL playback thread did not exit within 1000ms during Stop.");
+        }
         cts?.Dispose();
 
         lock (_lock)
         {
-            if (_al is not null)
+            if (joined && _al is not null)
             {
                 _al.SourceStop(_source);
                 UnqueueAllBuffers();
@@ -347,16 +356,33 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
                 : null;
 
             // ALC_ALL_DEVICES_SPECIFIER (0x1013) returns a double-null-terminated UTF-8 string list.
-            const GetContextString AllDevicesSpecifier = (GetContextString)0x1013;
-            var ptr = _alc.GetContextProperty((Device*)null, AllDevicesSpecifier);
-            if (!string.IsNullOrEmpty(ptr))
+            // Query raw alcGetString via delegate pointer so Silk.NET doesn't truncate at the first null byte.
+            const int AllDevicesSpecifier = 0x1013;
+            var procAddr = _alc.GetProcAddress((Device*)null, "alcGetString");
+            if (procAddr is not null)
             {
-                devices.Add(new AudioDeviceInfo
+                var alcGetString = (delegate* unmanaged[Cdecl]<Device*, int, byte*>)procAddr;
+                var p = alcGetString((Device*)null, AllDevicesSpecifier);
+                if (p is not null)
                 {
-                    Id = ptr,
-                    Name = ptr,
-                    IsDefault = string.IsNullOrEmpty(defaultName) || string.Equals(ptr, defaultName, StringComparison.Ordinal)
-                });
+                    while (*p != 0)
+                    {
+                        var len = 0;
+                        while (p[len] != 0)
+                        {
+                            len++;
+                        }
+
+                        var name = System.Text.Encoding.UTF8.GetString(p, len);
+                        devices.Add(new AudioDeviceInfo
+                        {
+                            Id = name,
+                            Name = name,
+                            IsDefault = string.Equals(name, defaultName, StringComparison.Ordinal)
+                        });
+                        p += len + 1;
+                    }
+                }
             }
 
             if (devices.Count == 0 && !string.IsNullOrEmpty(defaultName))
@@ -378,14 +404,9 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
         return devices.FirstOrDefault(d => d.IsDefault) ?? devices.FirstOrDefault();
     }
 
-    private void PlaybackLoop(CancellationToken ct)
+    private void PlaybackLoop(AL al, AudioFormat format, uint source, uint[] buffers, CancellationToken ct)
     {
-        if (_al is null || _format is null)
-        {
-            return;
-        }
-
-        var samplesPerBuffer = _format.SampleRate * BufferSizeMs / 1000 * _format.Channels;
+        var samplesPerBuffer = format.SampleRate * BufferSizeMs / 1000 * format.Channels;
         var bytesPerBuffer = samplesPerBuffer * 2;
 
         if (_floatBuffer.Length != samplesPerBuffer)
@@ -400,7 +421,7 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
 
         try
         {
-            foreach (var buf in _buffers)
+            foreach (var buf in buffers)
             {
                 if (ct.IsCancellationRequested)
                 {
@@ -410,26 +431,26 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
                 FillAndQueueBuffer(buf, _floatBuffer, _byteBuffer);
             }
 
-            _al.SourcePlay(_source);
+            al.SourcePlay(source);
 
             while (!ct.IsCancellationRequested)
             {
-                _al.GetSourceProperty(_source, GetSourceInteger.BuffersProcessed, out var processed);
+                al.GetSourceProperty(source, GetSourceInteger.BuffersProcessed, out var processed);
                 var hadProcessed = processed > 0;
 
                 while (processed-- > 0 && !ct.IsCancellationRequested)
                 {
-                    _al.SourceUnqueueBuffers(_source, _singleBuffer);
+                    al.SourceUnqueueBuffers(source, _singleBuffer);
                     FillAndQueueBuffer(_singleBuffer[0], _floatBuffer, _byteBuffer);
                 }
 
-                _al.GetSourceProperty(_source, GetSourceInteger.SourceState, out var state);
+                al.GetSourceProperty(source, GetSourceInteger.SourceState, out var state);
                 if ((SourceState)state == SourceState.Stopped && !ct.IsCancellationRequested)
                 {
-                    _al.GetSourceProperty(_source, GetSourceInteger.BuffersQueued, out var queued);
+                    al.GetSourceProperty(source, GetSourceInteger.BuffersQueued, out var queued);
                     if (queued > 0)
                     {
-                        _al.SourcePlay(_source);
+                        al.SourcePlay(source);
                     }
                 }
 

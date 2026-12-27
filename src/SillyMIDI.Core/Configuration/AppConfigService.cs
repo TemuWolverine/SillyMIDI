@@ -5,6 +5,7 @@ public sealed class AppConfigService : IAppConfigService, IDisposable
     private readonly AppConfigStore _store;
     private readonly Lock _stateLock = new();
     private readonly SemaphoreSlim _writeLock = new(1, 1);
+    private int _savePending;
     private int _disposed;
 
     public AppConfigService(AppConfigStore store)
@@ -51,13 +52,17 @@ public sealed class AppConfigService : IAppConfigService, IDisposable
 
         try
         {
-            if (!_writeLock.Wait(TimeSpan.FromSeconds(1)))
+            if (!_writeLock.Wait(0))
             {
+                // An async save is already in flight; flag a follow-up flush so this update is not dropped.
+                Interlocked.Exchange(ref _savePending, 1);
+                _ = Task.Run(FlushPendingSavesAsync);
                 return;
             }
 
             try
             {
+                Interlocked.Exchange(ref _savePending, 0);
                 AppConfig snapshot;
                 lock (_stateLock)
                 {
@@ -68,6 +73,26 @@ public sealed class AppConfigService : IAppConfigService, IDisposable
             finally
             {
                 _writeLock.Release();
+            }
+
+            if (Volatile.Read(ref _savePending) != 0)
+            {
+                _ = Task.Run(FlushPendingSavesAsync);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
+        {
+            // Non-fatal; app remains usable with the updated in-memory config.
+        }
+    }
+
+    private async Task FlushPendingSavesAsync()
+    {
+        try
+        {
+            while (Interlocked.Exchange(ref _savePending, 0) != 0 && Volatile.Read(ref _disposed) == 0)
+            {
+                await SaveLatestAsync(CancellationToken.None).ConfigureAwait(false);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)

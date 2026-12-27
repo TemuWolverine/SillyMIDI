@@ -97,7 +97,7 @@ public sealed class SoundFlowSampleSourceProvider : ISoundDataProvider, IDisposa
                 _scratchBuffer.AsSpan(0, read).CopyTo(buffer);
             }
 
-            _totalSamples += read;
+            Interlocked.Add(ref _totalSamples, read);
             if (PositionChanged is { } handler)
             {
                 handler(this, new PositionChangedEventArgs(Position));

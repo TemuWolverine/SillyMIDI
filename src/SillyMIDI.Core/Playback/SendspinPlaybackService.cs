@@ -558,22 +558,6 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
 
     private void RaiseStateChanged() => StateChanged?.Invoke();
 
-    private void UnsubscribeEvents()
-    {
-        if (_sendspinClient is not null)
-        {
-            _sendspinClient.ConnectionStateChanged -= HandleConnectionStateChanged;
-            _sendspinClient.PairingCompleted -= HandlePairingCompleted;
-            _sendspinClient.PlayerStateChanged -= HandlePlayerStateChanged;
-        }
-
-        if (_audioPipeline is not null)
-        {
-            _audioPipeline.StateChanged -= HandlePipelineStateChanged;
-            _audioPipeline.ErrorOccurred -= HandlePipelineError;
-        }
-    }
-
     public void Dispose()
     {
         if (Volatile.Read(ref _disposed) != 0)
@@ -598,13 +582,35 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
             return;
         }
 
-        UnsubscribeEvents();
+        SendspinClientService? sendspinClient;
+        AudioPipeline? audioPipeline;
+        lock (_initLock)
+        {
+            sendspinClient = _sendspinClient;
+            audioPipeline = _audioPipeline;
+            _sendspinClient = null;
+            _audioPipeline = null;
+            _initialized = false;
+        }
+
+        if (sendspinClient is not null)
+        {
+            sendspinClient.ConnectionStateChanged -= HandleConnectionStateChanged;
+            sendspinClient.PairingCompleted -= HandlePairingCompleted;
+            sendspinClient.PlayerStateChanged -= HandlePlayerStateChanged;
+        }
+
+        if (audioPipeline is not null)
+        {
+            audioPipeline.StateChanged -= HandlePipelineStateChanged;
+            audioPipeline.ErrorOccurred -= HandlePipelineError;
+        }
 
         try
         {
-            if (_sendspinClient is not null)
+            if (sendspinClient is not null)
             {
-                await _sendspinClient.DisposeAsync().AsTask().WaitAsync(DisposeTimeout).ConfigureAwait(false);
+                await sendspinClient.DisposeAsync().AsTask().WaitAsync(DisposeTimeout).ConfigureAwait(false);
             }
         }
         catch (Exception ex)
@@ -614,9 +620,9 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
 
         try
         {
-            if (_audioPipeline is not null)
+            if (audioPipeline is not null)
             {
-                await _audioPipeline.DisposeAsync().AsTask().WaitAsync(DisposeTimeout).ConfigureAwait(false);
+                await audioPipeline.DisposeAsync().AsTask().WaitAsync(DisposeTimeout).ConfigureAwait(false);
             }
         }
         catch (Exception ex)

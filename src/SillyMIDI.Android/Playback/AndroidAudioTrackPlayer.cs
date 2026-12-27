@@ -61,21 +61,39 @@ public sealed class AndroidAudioTrackPlayer : IAudioPlayer
 
     public float Volume
     {
-        get => _volume;
+        get
+        {
+            lock (_lock)
+            {
+                return _volume;
+            }
+        }
         set
         {
-            _volume = Math.Clamp(value, 0f, 1f);
-            ApplyVolume();
+            lock (_lock)
+            {
+                _volume = Math.Clamp(value, 0f, 1f);
+                ApplyVolumeLocked();
+            }
         }
     }
 
     public bool IsMuted
     {
-        get => _isMuted;
+        get
+        {
+            lock (_lock)
+            {
+                return _isMuted;
+            }
+        }
         set
         {
-            _isMuted = value;
-            ApplyVolume();
+            lock (_lock)
+            {
+                _isMuted = value;
+                ApplyVolumeLocked();
+            }
         }
     }
 
@@ -141,7 +159,7 @@ public sealed class AndroidAudioTrackPlayer : IAudioPlayer
 
             _audioTrack = builder.Build();
             OutputLatencyMs = Math.Max(20, (int)Math.Round(bufferBytes / (double)(format.SampleRate * frameBytes) * 1000.0));
-            ApplyVolume();
+            ApplyVolumeLocked();
 
             State = AudioPlayerState.Stopped;
             _logger?.LogInformation(
@@ -327,6 +345,7 @@ public sealed class AndroidAudioTrackPlayer : IAudioPlayer
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             _logger?.LogError(ex, "Android AudioTrack playback error.");
+            State = AudioPlayerState.Error;
             ErrorOccurred?.Invoke(this, new AudioPlayerError($"AudioTrack playback error: {ex.Message}", ex));
         }
     }
@@ -346,7 +365,10 @@ public sealed class AndroidAudioTrackPlayer : IAudioPlayer
         cts?.Cancel();
         try
         {
-            thread?.Join(1000);
+            if (thread is not null && !thread.Join(1000))
+            {
+                _logger?.LogWarning("Android AudioTrack playback thread did not exit within 1000ms.");
+            }
         }
         catch
         {
@@ -356,7 +378,7 @@ public sealed class AndroidAudioTrackPlayer : IAudioPlayer
         cts?.Dispose();
     }
 
-    private void ApplyVolume()
+    private void ApplyVolumeLocked()
     {
         var track = _audioTrack;
         if (track is null)

@@ -29,7 +29,7 @@ public sealed partial class WindowsSystemMediaIntegration : ISystemMediaIntegrat
     private readonly ILogger<WindowsSystemMediaIntegration> _logger;
     private Thread? _messageThread;
     private uint _messageThreadId;
-    private volatile bool _disposed;
+    private int _disposed;
     private readonly ManualResetEventSlim _started = new(false);
 
     public WindowsSystemMediaIntegration(ILogger<WindowsSystemMediaIntegration> logger)
@@ -50,7 +50,7 @@ public sealed partial class WindowsSystemMediaIntegration : ISystemMediaIntegrat
 
     public void Initialize()
     {
-        if (!OperatingSystem.IsWindows() || _messageThread is not null || _disposed)
+        if (!OperatingSystem.IsWindows() || _messageThread is not null || Volatile.Read(ref _disposed) != 0)
         {
             return;
         }
@@ -84,7 +84,7 @@ public sealed partial class WindowsSystemMediaIntegration : ISystemMediaIntegrat
 
         _started.Set();
 
-        while (!_disposed && GetMessageW(out var msg, nint.Zero, 0, 0) > 0)
+        while (Volatile.Read(ref _disposed) == 0 && GetMessageW(out var msg, nint.Zero, 0, 0) > 0)
         {
             if (msg.Message == WmHotkey)
             {
@@ -122,20 +122,32 @@ public sealed partial class WindowsSystemMediaIntegration : ISystemMediaIntegrat
 
     public void Dispose()
     {
-        if (_disposed)
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
         {
             return;
         }
 
-        _disposed = true;
-        if (_messageThreadId != 0)
-        {
-            PostThreadMessageW(_messageThreadId, WmQuit, nint.Zero, nint.Zero);
-        }
-
-        _messageThread?.Join(TimeSpan.FromMilliseconds(500));
+        var thread = _messageThread;
         _messageThread = null;
-        _started.Dispose();
+        if (thread is not null)
+        {
+            // Ensure the message thread has captured its thread ID and registered its queue before posting WM_QUIT.
+            _started.Wait(TimeSpan.FromSeconds(1));
+            var threadId = Volatile.Read(ref _messageThreadId);
+            if (threadId != 0)
+            {
+                PostThreadMessageW(threadId, WmQuit, nint.Zero, nint.Zero);
+            }
+
+            if (thread.Join(TimeSpan.FromMilliseconds(500)))
+            {
+                _started.Dispose();
+            }
+        }
+        else
+        {
+            _started.Dispose();
+        }
     }
 
     [StructLayout(LayoutKind.Sequential)]

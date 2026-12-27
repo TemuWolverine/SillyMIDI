@@ -11,7 +11,7 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
     private readonly ILogger<VelopackUpdateService> _logger;
     private readonly UpdateManager? _updateManager;
     private UpdateInfo? _pendingUpdate;
-    private VelopackAsset? _downloadedAsset;
+    private volatile VelopackAsset? _downloadedAsset;
     private int _disposed;
 
     public VelopackUpdateService(
@@ -41,7 +41,7 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
 
     public async Task<UpdateCheckResult> CheckForUpdatesAsync(CancellationToken cancellationToken = default)
     {
-        if (!IsInstalled || _updateManager is null)
+        if (Volatile.Read(ref _disposed) != 0 || !IsInstalled || _updateManager is null)
         {
             return new UpdateCheckResult(UpdateCheckStatus.NotInstalled);
         }
@@ -49,6 +49,10 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
         await _operationLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (Volatile.Read(ref _disposed) != 0)
+            {
+                return new UpdateCheckResult(UpdateCheckStatus.NotInstalled);
+            }
             if (_updateManager.UpdatePendingRestart is { } pending)
             {
                 _downloadedAsset = pending;
@@ -87,7 +91,7 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
 
     public async Task<UpdateCheckResult> DownloadUpdateAsync(Action<int>? progress = null, CancellationToken cancellationToken = default)
     {
-        if (!IsInstalled || _updateManager is null)
+        if (Volatile.Read(ref _disposed) != 0 || !IsInstalled || _updateManager is null)
         {
             return new UpdateCheckResult(UpdateCheckStatus.NotInstalled);
         }
@@ -95,6 +99,10 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
         await _operationLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (Volatile.Read(ref _disposed) != 0)
+            {
+                return new UpdateCheckResult(UpdateCheckStatus.NotInstalled);
+            }
             if (_updateManager.UpdatePendingRestart is { } pending)
             {
                 _downloadedAsset = pending;
@@ -149,11 +157,8 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
 
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0)
-        {
-            return;
-        }
-
-        _operationLock.Dispose();
+        Interlocked.Exchange(ref _disposed, 1);
+        // _operationLock never accesses AvailableWaitHandle; leaving it undisposed avoids
+        // ObjectDisposedException if an in-flight CheckForUpdatesAsync/DownloadUpdateAsync unwinds.
     }
 }
