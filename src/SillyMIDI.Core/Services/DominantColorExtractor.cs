@@ -9,9 +9,12 @@ namespace SillyMIDI.Services;
 public static class DominantColorExtractor
 {
     public const int DefaultSampleSize = 256;
+    public const int DefaultTargetMaxDimension = 256;
     public const double DefaultMinContrastRatio = 4.5;
-    public const int DefaultColorSimilarityThreshold = 1;
+    public const int DefaultColorSimilarityThreshold = 80;
     public const double DefaultDarkenFactor = 0.6;
+    public const double DefaultMinDistinctRgbDistance = 60.0;
+    public const double DefaultMinDistinctHueDistance = 30.0;
 
     public static ArtworkColorSet? ExtractFromImageBytes(
         byte[]? imageBytes,
@@ -56,7 +59,7 @@ public static class DominantColorExtractor
 
             var origWidth = codec.Info.Width;
             var origHeight = codec.Info.Height;
-            var targetMaxDim = Math.Max(64, (int)Math.Ceiling(Math.Sqrt(sampleSize)) * 2);
+            var targetMaxDim = Math.Max(DefaultTargetMaxDimension, (int)Math.Ceiling(Math.Sqrt(sampleSize)) * 2);
             var maxDim = Math.Max(origWidth, origHeight);
             var decodeDims = maxDim > targetMaxDim
                 ? codec.GetScaledDimensions((float)targetMaxDim / maxDim)
@@ -381,25 +384,32 @@ public static class DominantColorExtractor
 
         var requiredCount = Math.Min(maxColors, sortedColors.Count);
 
-        // Prefer colors with sufficient contrast for white text.
-        var topColors = new List<Color>(requiredCount);
-        for (var i = 0; i < sortedColors.Count && topColors.Count < maxColors; i++)
+        // Prefer contrast-safe colors that are distinct in RGB and hue for gradients.
+        var contrastSafeColors = new List<Color>();
+        for (var i = 0; i < sortedColors.Count; i++)
         {
             var color = sortedColors[i];
             if (HasSufficientContrastWithWhite(color, minContrastRatio))
             {
-                topColors.Add(color);
+                contrastSafeColors.Add(color);
             }
         }
 
-        // If we don't have enough colors with good contrast, darken the original colors.
-        if (topColors.Count < requiredCount)
+        List<Color> topColors;
+        if (contrastSafeColors.Count >= requiredCount)
         {
-            topColors.Clear();
-            for (var i = 0; i < requiredCount; i++)
+            topColors = SelectDistinctColors(contrastSafeColors, requiredCount);
+        }
+        else
+        {
+            // If we don't have enough colors with good contrast, darken the original colors.
+            var darkenedColors = new List<Color>(sortedColors.Count);
+            for (var i = 0; i < sortedColors.Count; i++)
             {
-                topColors.Add(DarkenColor(sortedColors[i], DefaultDarkenFactor));
+                darkenedColors.Add(DarkenColor(sortedColors[i], DefaultDarkenFactor));
             }
+
+            topColors = SelectDistinctColors(darkenedColors, requiredCount);
         }
 
         var primary = topColors[0];
@@ -484,6 +494,71 @@ public static class DominantColorExtractor
         (byte)(color.R * factor),
         (byte)(color.G * factor),
         (byte)(color.B * factor));
+
+    public static bool AreColorsDistinct(
+        Color a,
+        Color b,
+        double minRgbDistance = DefaultMinDistinctRgbDistance,
+        double minHueDistance = DefaultMinDistinctHueDistance)
+    {
+        var rDiff = a.R - b.R;
+        var gDiff = a.G - b.G;
+        var bDiff = a.B - b.B;
+        var rgbDistSq = rDiff * rDiff + gDiff * gDiff + bDiff * bDiff;
+        if (rgbDistSq < minRgbDistance * minRgbDistance)
+        {
+            return false;
+        }
+
+        RgbToHsv(a, out var ha, out var sa, out _);
+        RgbToHsv(b, out var hb, out var sb, out _);
+        if (sa >= 0.2 && sb >= 0.2)
+        {
+            var hueDiff = Math.Abs(ha - hb);
+            hueDiff = Math.Min(hueDiff, 360.0 - hueDiff);
+            return hueDiff >= minHueDistance;
+        }
+
+        return true;
+    }
+
+    private static List<Color> SelectDistinctColors(List<Color> candidates, int maxCount)
+    {
+        var selected = new List<Color>(maxCount);
+        var used = new bool[candidates.Count];
+
+        // First pass: pick the most dominant colors that are mutually distinct.
+        for (var i = 0; i < candidates.Count && selected.Count < maxCount; i++)
+        {
+            var candidate = candidates[i];
+            var isDistinct = true;
+            for (var j = 0; j < selected.Count; j++)
+            {
+                if (!AreColorsDistinct(candidate, selected[j]))
+                {
+                    isDistinct = false;
+                    break;
+                }
+            }
+
+            if (isDistinct)
+            {
+                selected.Add(candidate);
+                used[i] = true;
+            }
+        }
+
+        // Second pass: backfill with remaining candidates if fewer than maxCount distinct colors exist.
+        for (var i = 0; i < candidates.Count && selected.Count < maxCount; i++)
+        {
+            if (!used[i])
+            {
+                selected.Add(candidates[i]);
+            }
+        }
+
+        return selected;
+    }
 
     private static List<(int Key, int Count)> MergeSimilarColors(List<(int Key, int Count)> sortedBuckets, int threshold)
     {
