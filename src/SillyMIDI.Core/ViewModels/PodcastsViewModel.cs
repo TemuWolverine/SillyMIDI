@@ -110,12 +110,12 @@ public sealed partial class PodcastsViewModel : LibraryPageViewModelBase, IMedia
         }
     }
 
-    [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task OpenPodcastAsync(MediaCardViewModel? card)
+    [RelayCommand]
+    private void OpenPodcast(MediaCardViewModel? card)
     {
         if (card?.Item is Podcast podcast)
         {
-            await Navigation.PlayItemAsync(podcast, PlayMode.Replace);
+            Navigation.OpenPodcast(podcast);
         }
     }
 }

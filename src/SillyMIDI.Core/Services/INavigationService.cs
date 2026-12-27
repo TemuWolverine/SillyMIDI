@@ -22,6 +22,8 @@ public interface INavigationService
     void OpenAlbum(Album album);
     void OpenPlaylist(Playlist playlist);
     void OpenGenre(Genre genre);
+    void OpenAudiobook(Audiobook audiobook) { }
+    void OpenPodcast(Podcast podcast) { }
     Task PlayItemAsync(MediaItemBase item, PlayMode mode, bool radioMode = false);
     Task ShufflePlayItemAsync(MediaItemBase item);
     Task ToggleFavoriteAsync(MediaItemBase item);

@@ -67,7 +67,12 @@ public interface IMusicAssistantService
     Task<IReadOnlyList<Playlist>> GetPlaylistsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null);
     Task<IReadOnlyList<Item>> GetPlaylistTracksAsync(string playlistId, string provider);
     Task<IReadOnlyList<Audiobook>> GetAudiobooksAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null) => Task.FromResult<IReadOnlyList<Audiobook>>([]);
+    Task<Audiobook?> GetAudiobookAsync(string itemId, string providerInstanceIdOrDomain, CancellationToken cancellationToken = default) => Task.FromResult<Audiobook?>(null);
     Task<IReadOnlyList<Podcast>> GetPodcastsAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null) => Task.FromResult<IReadOnlyList<Podcast>>([]);
+    Task<Podcast?> GetPodcastAsync(string itemId, string providerInstanceIdOrDomain, CancellationToken cancellationToken = default) => Task.FromResult<Podcast?>(null);
+    Task<IReadOnlyList<PodcastEpisode>> GetPodcastEpisodesAsync(string itemId, string providerInstanceIdOrDomain, bool? fullyPlayed = null, int limit = 100, int offset = 0, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<PodcastEpisode>>([]);
+    Task MarkPlayedAsync(MediaItemBase item, bool fullyPlayed = true, int? secondsPlayed = null, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    Task MarkUnplayedAsync(MediaItemBase item, CancellationToken cancellationToken = default) => Task.CompletedTask;
     Task<IReadOnlyList<Radio>> GetRadiosAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<int>? genreIds = null, IReadOnlyList<string>? providers = null) => Task.FromResult<IReadOnlyList<Radio>>([]);
     Task<IReadOnlyList<Genre>> GetGenresPageAsync(int limit = 50, int offset = 0, bool favoriteOnly = false, OrderBy order = OrderBy.name, IReadOnlyList<string>? providers = null) => Task.FromResult<IReadOnlyList<Genre>>([]);
     Task<IReadOnlyList<Artist>> GetGenreArtistsAsync(string genreId, int limit = 50, int offset = 0, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<Artist>>([]);

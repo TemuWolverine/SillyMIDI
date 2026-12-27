@@ -130,6 +130,10 @@ public sealed class NavigationService : INavigationService
 
     public void OpenGenre(Genre genre) => Push(_detailFactory.CreateGenreDetail(genre, this));
 
+    public void OpenAudiobook(Audiobook audiobook) => Push(_detailFactory.CreateAudiobookDetail(audiobook, this));
+
+    public void OpenPodcast(Podcast podcast) => Push(_detailFactory.CreatePodcastDetail(podcast, this));
+
     public Task PlayItemAsync(MediaItemBase item, PlayMode mode, bool radioMode = false)
         => _playbackBar.PlayItemAsync(item, mode, radioMode);
 

@@ -110,12 +110,12 @@ public sealed partial class AudiobooksViewModel : LibraryPageViewModelBase, IMed
         }
     }
 
-    [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task OpenAudiobookAsync(MediaCardViewModel? card)
+    [RelayCommand]
+    private void OpenAudiobook(MediaCardViewModel? card)
     {
         if (card?.Item is Audiobook audiobook)
         {
-            await Navigation.PlayItemAsync(audiobook, PlayMode.Replace);
+            Navigation.OpenAudiobook(audiobook);
         }
     }
 }

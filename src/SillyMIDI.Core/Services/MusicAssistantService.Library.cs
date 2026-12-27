@@ -830,4 +830,71 @@ public sealed partial class MusicAssistantService
 
         await RequireWs().MusicLibraryRemoveItemAsync(item.MediaType, item.ItemId, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
+
+    public async Task<Audiobook?> GetAudiobookAsync(string itemId, string providerInstanceIdOrDomain, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(itemId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(providerInstanceIdOrDomain);
+        var response = await RequireWs().MusicAudiobooksGetAsync(itemId, providerInstanceIdOrDomain, cancellationToken: cancellationToken).ConfigureAwait(false);
+        return response.Result;
+    }
+
+    public async Task<Podcast?> GetPodcastAsync(string itemId, string providerInstanceIdOrDomain, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(itemId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(providerInstanceIdOrDomain);
+        var response = await RequireWs().MusicPodcastsGetAsync(itemId, providerInstanceIdOrDomain, cancellationToken: cancellationToken).ConfigureAwait(false);
+        return response.Result;
+    }
+
+    public async Task<IReadOnlyList<PodcastEpisode>> GetPodcastEpisodesAsync(
+        string itemId,
+        string providerInstanceIdOrDomain,
+        bool? fullyPlayed = null,
+        int limit = 100,
+        int offset = 0,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(itemId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(providerInstanceIdOrDomain);
+        var response = await RequireWs().MusicPodcastsPodcastEpisodesAsync(
+            itemId,
+            providerInstanceIdOrDomain,
+            fullyPlayed: fullyPlayed,
+            limit: limit,
+            offset: offset,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return response.Result ?? [];
+    }
+
+    public async Task MarkPlayedAsync(MediaItemBase item, bool fullyPlayed = true, int? secondsPlayed = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (string.IsNullOrWhiteSpace(item.Uri))
+        {
+            throw new InvalidOperationException("Media item does not have a URI to mark as played.");
+        }
+
+        var escaped = System.Text.Json.JsonEncodedText.Encode(item.Uri).ToString();
+        using var doc = System.Text.Json.JsonDocument.Parse($"\"{escaped}\"");
+        await RequireWs().MusicMarkPlayedAsync(
+            doc.RootElement.Clone(),
+            fullyPlayed: fullyPlayed,
+            secondsPlayed: secondsPlayed,
+            userInitiated: true,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task MarkUnplayedAsync(MediaItemBase item, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (string.IsNullOrWhiteSpace(item.Uri))
+        {
+            throw new InvalidOperationException("Media item does not have a URI to mark as unplayed.");
+        }
+
+        var escaped = System.Text.Json.JsonEncodedText.Encode(item.Uri).ToString();
+        using var doc = System.Text.Json.JsonDocument.Parse($"\"{escaped}\"");
+        await RequireWs().MusicMarkUnplayedAsync(doc.RootElement.Clone(), cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
 }

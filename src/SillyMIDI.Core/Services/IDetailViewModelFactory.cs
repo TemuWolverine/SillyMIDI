@@ -9,4 +9,6 @@ public interface IDetailViewModelFactory
     AlbumDetailViewModel CreateAlbumDetail(Album album, INavigationService navigation);
     PlaylistDetailViewModel CreatePlaylistDetail(Playlist playlist, INavigationService navigation);
     GenreDetailViewModel CreateGenreDetail(Genre genre, INavigationService navigation);
+    AudiobookDetailViewModel CreateAudiobookDetail(Audiobook audiobook, INavigationService navigation);
+    PodcastDetailViewModel CreatePodcastDetail(Podcast podcast, INavigationService navigation);
 }

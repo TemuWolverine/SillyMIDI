@@ -1,0 +1,86 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SillyMIDI.ViewModels"
+             xmlns:controls="using:SillyMIDI.Controls"
+             x:Class="SillyMIDI.Views.PodcastDetailView"
+             x:DataType="vm:PodcastDetailViewModel">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Spacing="20" Margin="24,16,24,28">
+      <!-- Hero -->
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24">
+        <controls:AsyncArtworkImage Classes="HeroArtwork"
+                                    Grid.Column="0"
+                                    Width="168"
+                                    Height="168"
+                                    ArtworkCornerRadius="20"
+                                    ImageUrl="{Binding ImageUrl}" />
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="10">
+          <TextBlock Classes="LabelMedium" Text="PODCAST" Foreground="{DynamicResource Primary}" />
+          <TextBlock Classes="HeadlineMedium" Text="{Binding Title}" TextWrapping="Wrap" MaxLines="2" />
+          <TextBlock Classes="BodyMedium" Text="{Binding PublisherText}" Foreground="{DynamicResource OnSurfaceVariant}" />
+          <WrapPanel Orientation="Horizontal">
+            <Button Classes="Filled" Content="Play latest" Command="{Binding PlayPodcastCommand}" Margin="0,0,8,8" />
+            <Button Classes="Outlined" Content="Favorite" Command="{Binding ToggleFavoriteCommand}" Margin="0,0,8,8" />
+          </WrapPanel>
+        </StackPanel>
+      </Grid>
+
+      <TextBlock Classes="BodyMedium"
+                 Text="{Binding Description}"
+                 Foreground="{DynamicResource OnSurfaceVariant}"
+                 TextWrapping="Wrap"
+                 IsVisible="{Binding HasDescription}" />
+
+      <Border IsVisible="{Binding HasError}"
+              CornerRadius="12"
+              Padding="14,10"
+              Background="{DynamicResource ErrorContainer}">
+        <TextBlock Classes="BodyMedium" Text="{Binding ErrorMessage}" Foreground="{DynamicResource OnErrorContainer}" TextWrapping="Wrap" />
+      </Border>
+
+      <!-- Episode Filters -->
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Classes="Outlined" Content="All" Command="{Binding SelectAllFilterCommand}" />
+        <Button Classes="Outlined" Content="Unplayed" Command="{Binding SelectUnplayedFilterCommand}" />
+        <Button Classes="Outlined" Content="In progress" Command="{Binding SelectInProgressFilterCommand}" />
+      </StackPanel>
+
+      <!-- Episodes -->
+      <ItemsControl ItemsSource="{Binding Episodes}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:PodcastEpisodeRowViewModel">
+            <Border Padding="14,12" CornerRadius="12" Margin="0,0,0,6" Background="{DynamicResource SurfaceContainer}">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel Grid.Column="0" Spacing="6">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Classes="LabelSmall" Text="{Binding PositionLabel}" Foreground="{DynamicResource Primary}" VerticalAlignment="Center" />
+                    <TextBlock Classes="TitleSmall" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <ProgressBar Minimum="0" Maximum="1" Value="{Binding ProgressRatio}" Width="140" Height="4" CornerRadius="2" VerticalAlignment="Center" />
+                    <TextBlock Classes="LabelSmall" Text="{Binding ProgressText}" Foreground="{DynamicResource OnSurfaceVariant}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Button Classes="FilledTonal"
+                          Content="Play"
+                          Command="{Binding $parent[UserControl].((vm:PodcastDetailViewModel)DataContext).PlayEpisodeCommand}"
+                          CommandParameter="{Binding}" />
+                  <Button Classes="Outlined"
+                          Content="Queue"
+                          Command="{Binding $parent[UserControl].((vm:PodcastDetailViewModel)DataContext).QueueEpisodeCommand}"
+                          CommandParameter="{Binding}" />
+                  <Button Classes="Outlined"
+                          Content="Toggle played"
+                          Command="{Binding $parent[UserControl].((vm:PodcastDetailViewModel)DataContext).ToggleEpisodePlayedCommand}"
+                          CommandParameter="{Binding}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

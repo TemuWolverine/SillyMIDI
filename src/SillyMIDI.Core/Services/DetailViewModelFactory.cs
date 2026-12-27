@@ -24,4 +24,10 @@ public sealed class DetailViewModelFactory : IDetailViewModelFactory
 
     public GenreDetailViewModel CreateGenreDetail(Genre genre, INavigationService navigation)
         => new(genre, _service, navigation);
+
+    public AudiobookDetailViewModel CreateAudiobookDetail(Audiobook audiobook, INavigationService navigation)
+        => new(audiobook, _service, navigation);
+
+    public PodcastDetailViewModel CreatePodcastDetail(Podcast podcast, INavigationService navigation)
+        => new(podcast, _service, navigation);
 }
