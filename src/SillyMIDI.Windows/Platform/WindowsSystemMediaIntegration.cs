@@ -1,14 +1,15 @@
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using SillyMIDI.Platform;
+using Windows.Media;
+using Windows.Media.Playback;
+using Windows.Storage.Streams;
 
 namespace SillyMIDI.Windows.Platform;
 
 /// <summary>
-/// Windows hardware media key integration using NativeAOT-safe Win32 RegisterHotKey
-/// on a dedicated background message loop.
-/// Full WinRT SystemMediaTransportControls (SMTC) flyout requires a Windows SDK TFM
-/// (e.g., net11.0-windows10.0.19041.0) with CsWinRT projections.
+/// Windows System Media Transport Controls (SMTC) integration for the volume/media flyout,
+/// lock screen, and hardware media keys. Falls back to Win32 RegisterHotKey if SMTC is unavailable.
 /// </summary>
 public sealed partial class WindowsSystemMediaIntegration : ISystemMediaIntegration
 {
@@ -27,6 +28,12 @@ public sealed partial class WindowsSystemMediaIntegration : ISystemMediaIntegrat
     private const uint ModNoRepeat = 0x4000;
 
     private readonly ILogger<WindowsSystemMediaIntegration> _logger;
+    private readonly Lock _stateLock = new();
+    private MediaPlayer? _mediaPlayer;
+    private SystemMediaTransportControls? _smtc;
+    private string? _lastArtworkUrl;
+    private DateTimeOffset _lastTimelineUpdateUtc;
+
     private Thread? _messageThread;
     private uint _messageThreadId;
     private int _disposed;
@@ -41,16 +48,202 @@ public sealed partial class WindowsSystemMediaIntegration : ISystemMediaIntegrat
     public bool IsSupported => OperatingSystem.IsWindows();
 
     public event Action? PlayPauseRequested;
-    public event Action? PlayRequested { add { } remove { } }
-    public event Action? PauseRequested { add { } remove { } }
+    public event Action? PlayRequested;
+    public event Action? PauseRequested;
     public event Action? StopRequested;
     public event Action? NextRequested;
     public event Action? PreviousRequested;
-    public event Action<TimeSpan>? SeekRequested { add { } remove { } }
+    public event Action<TimeSpan>? SeekRequested;
 
     public void Initialize()
     {
-        if (!OperatingSystem.IsWindows() || _messageThread is not null || Volatile.Read(ref _disposed) != 0)
+        if (!OperatingSystem.IsWindows() || Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
+        lock (_stateLock)
+        {
+            if (_smtc is not null || _messageThread is not null)
+            {
+                return;
+            }
+
+            try
+            {
+                var player = new MediaPlayer();
+                player.CommandManager.IsEnabled = false;
+                var smtc = player.SystemMediaTransportControls;
+                smtc.IsEnabled = true;
+                smtc.IsPlayEnabled = true;
+                smtc.IsPauseEnabled = true;
+                smtc.IsStopEnabled = true;
+                smtc.IsNextEnabled = true;
+                smtc.IsPreviousEnabled = true;
+                smtc.PlaybackStatus = MediaPlaybackStatus.Closed;
+
+                smtc.ButtonPressed += OnSmtcButtonPressed;
+                smtc.PlaybackPositionChangeRequested += OnSmtcPositionChangeRequested;
+
+                _mediaPlayer = player;
+                _smtc = smtc;
+                _logger.LogInformation("Windows SystemMediaTransportControls initialized.");
+                return;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "SMTC unavailable; falling back to Win32 RegisterHotKey media keys.");
+            }
+        }
+
+        InitializeHotkeyFallback();
+    }
+
+    public void UpdateState(MediaMetadataSnapshot snapshot)
+    {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
+        lock (_stateLock)
+        {
+            var smtc = _smtc;
+            if (smtc is null)
+            {
+                return;
+            }
+
+            try
+            {
+                if (string.IsNullOrWhiteSpace(snapshot.Title))
+                {
+                    ClearLocked(smtc);
+                    return;
+                }
+
+                smtc.IsEnabled = true;
+                smtc.PlaybackStatus = !snapshot.CanControlPlayback
+                    ? MediaPlaybackStatus.Stopped
+                    : snapshot.IsPlaying
+                        ? MediaPlaybackStatus.Playing
+                        : MediaPlaybackStatus.Paused;
+
+                var updater = smtc.DisplayUpdater;
+                updater.Type = MediaPlaybackType.Music;
+                var music = updater.MusicProperties;
+                music.Title = snapshot.Title ?? string.Empty;
+                music.Artist = snapshot.Artist ?? string.Empty;
+                music.AlbumTitle = snapshot.Album ?? string.Empty;
+
+                if (!string.Equals(_lastArtworkUrl, snapshot.ArtworkUrl, StringComparison.Ordinal))
+                {
+                    _lastArtworkUrl = snapshot.ArtworkUrl;
+                    if (!string.IsNullOrWhiteSpace(snapshot.ArtworkUrl) &&
+                        Uri.TryCreate(snapshot.ArtworkUrl, UriKind.Absolute, out var artUri))
+                    {
+                        updater.Thumbnail = RandomAccessStreamReference.CreateFromUri(artUri);
+                    }
+                    else
+                    {
+                        updater.Thumbnail = null;
+                    }
+                }
+
+                updater.Update();
+
+                var now = DateTimeOffset.UtcNow;
+                if (snapshot.Duration > TimeSpan.Zero &&
+                    (now - _lastTimelineUpdateUtc) >= TimeSpan.FromMilliseconds(500))
+                {
+                    _lastTimelineUpdateUtc = now;
+                    var pos = snapshot.Position < TimeSpan.Zero
+                        ? TimeSpan.Zero
+                        : snapshot.Position > snapshot.Duration
+                            ? snapshot.Duration
+                            : snapshot.Position;
+
+                    smtc.UpdateTimelineProperties(new SystemMediaTransportControlsTimelineProperties
+                    {
+                        StartTime = TimeSpan.Zero,
+                        MinSeekTime = TimeSpan.Zero,
+                        EndTime = snapshot.Duration,
+                        MaxSeekTime = snapshot.Duration,
+                        Position = pos
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "Failed to update Windows SMTC state.");
+            }
+        }
+    }
+
+    public void Clear()
+    {
+        lock (_stateLock)
+        {
+            if (_smtc is { } smtc)
+            {
+                ClearLocked(smtc);
+            }
+        }
+    }
+
+    private void ClearLocked(SystemMediaTransportControls smtc)
+    {
+        try
+        {
+            _lastArtworkUrl = null;
+            smtc.PlaybackStatus = MediaPlaybackStatus.Closed;
+            smtc.DisplayUpdater.ClearAll();
+            smtc.DisplayUpdater.Update();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Failed to clear Windows SMTC state.");
+        }
+    }
+
+    private void OnSmtcButtonPressed(SystemMediaTransportControls sender, SystemMediaTransportControlsButtonPressedEventArgs args)
+    {
+        switch (args.Button)
+        {
+            case SystemMediaTransportControlsButton.Play:
+                if (PlayRequested is { } play) play();
+                else PlayPauseRequested?.Invoke();
+                break;
+            case SystemMediaTransportControlsButton.Pause:
+                if (PauseRequested is { } pause) pause();
+                else PlayPauseRequested?.Invoke();
+                break;
+            case SystemMediaTransportControlsButton.Stop:
+                StopRequested?.Invoke();
+                break;
+            case SystemMediaTransportControlsButton.Next:
+                NextRequested?.Invoke();
+                break;
+            case SystemMediaTransportControlsButton.Previous:
+                PreviousRequested?.Invoke();
+                break;
+        }
+    }
+
+    private void OnSmtcPositionChangeRequested(SystemMediaTransportControls sender, PlaybackPositionChangeRequestedEventArgs args)
+    {
+        var pos = args.RequestedPlaybackPosition;
+        if (pos < TimeSpan.Zero)
+        {
+            pos = TimeSpan.Zero;
+        }
+
+        SeekRequested?.Invoke(pos);
+    }
+
+    private void InitializeHotkeyFallback()
+    {
+        if (_messageThread is not null || Volatile.Read(ref _disposed) != 0)
         {
             return;
         }
@@ -62,15 +255,6 @@ public sealed partial class WindowsSystemMediaIntegration : ISystemMediaIntegrat
         };
         _messageThread.Start();
         _started.Wait(TimeSpan.FromSeconds(1));
-    }
-
-    public void UpdateState(MediaMetadataSnapshot snapshot)
-    {
-        // Hardware media keys are stateless. Metadata push will feed SMTC once a Windows SDK TFM is enabled.
-    }
-
-    public void Clear()
-    {
     }
 
     private void MessageLoop()
@@ -127,11 +311,43 @@ public sealed partial class WindowsSystemMediaIntegration : ISystemMediaIntegrat
             return;
         }
 
+        MediaPlayer? player;
+        SystemMediaTransportControls? smtc;
+        lock (_stateLock)
+        {
+            smtc = _smtc;
+            player = _mediaPlayer;
+            _smtc = null;
+            _mediaPlayer = null;
+        }
+
+        if (smtc is not null)
+        {
+            try
+            {
+                smtc.ButtonPressed -= OnSmtcButtonPressed;
+                smtc.PlaybackPositionChangeRequested -= OnSmtcPositionChangeRequested;
+                smtc.IsEnabled = false;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "Ignored error while disposing Windows SMTC.");
+            }
+        }
+
+        try
+        {
+            player?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Ignored error while disposing SMTC MediaPlayer.");
+        }
+
         var thread = _messageThread;
         _messageThread = null;
         if (thread is not null)
         {
-            // Ensure the message thread has captured its thread ID and registered its queue before posting WM_QUIT.
             _started.Wait(TimeSpan.FromSeconds(1));
             var threadId = Volatile.Read(ref _messageThreadId);
             if (threadId != 0)
