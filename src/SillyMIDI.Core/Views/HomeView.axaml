@@ -23,16 +23,23 @@
       </views:HomeSectionTemplateSelector.WrapTemplate>
       <views:HomeSectionTemplateSelector.HorizontalTemplate>
         <DataTemplate x:DataType="vm:RecommendationSectionViewModel">
-          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-            <ItemsControl ItemsSource="{Binding Items}"
-                          ItemTemplate="{StaticResource SquareMediaCardTemplate}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <StackPanel Orientation="Horizontal" Spacing="10" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-            </ItemsControl>
-          </ScrollViewer>
+          <ListBox Classes="VirtualizedList"
+                   ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                   ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                   ItemsSource="{Binding Items}"
+                   ItemTemplate="{StaticResource SquareMediaCardTemplate}">
+            <ListBox.Styles>
+              <Style Selector="ListBoxItem">
+                <Setter Property="Margin" Value="0,0,10,0" />
+                <Setter Property="HorizontalContentAlignment" Value="Left" />
+              </Style>
+            </ListBox.Styles>
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate>
+                <VirtualizingStackPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+          </ListBox>
         </DataTemplate>
       </views:HomeSectionTemplateSelector.HorizontalTemplate>
     </views:HomeSectionTemplateSelector>
@@ -83,35 +90,33 @@
 
     <!-- Row 1: Recommendation sections + loading/empty states -->
     <Panel Grid.Row="1">
-      <ScrollViewer IsVisible="{Binding !IsLoading}"
-                    HorizontalScrollBarVisibility="Disabled"
-                    VerticalScrollBarVisibility="Auto"
-                    behaviors:ScrollPositionBehavior.RememberPosition="True">
-        <ItemsControl ItemsSource="{Binding Recommendations}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <StackPanel />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:RecommendationSectionViewModel">
-              <StackPanel Spacing="12" Margin="0,0,0,28">
-                <StackPanel Spacing="2">
-                  <TextBlock Classes="TitleLarge" Text="{Binding Title}" />
-                  <TextBlock Classes="BodySmall"
-                             Text="{Binding Subtitle}"
-                             IsVisible="{Binding HasSubtitle}"
-                             Foreground="{DynamicResource OnSurfaceVariant}" />
-                </StackPanel>
-                <ContentControl Content="{Binding}"
-                                ContentTemplate="{StaticResource HomeSectionItemsTemplateSelector}"
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Stretch" />
+      <ListBox Classes="VirtualizedList"
+               IsVisible="{Binding !IsLoading}"
+               ItemsSource="{Binding Recommendations}"
+               behaviors:ScrollPositionBehavior.RememberPosition="True">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:RecommendationSectionViewModel">
+            <StackPanel Spacing="12" Margin="0,0,0,28">
+              <StackPanel Spacing="2">
+                <TextBlock Classes="TitleLarge" Text="{Binding Title}" />
+                <TextBlock Classes="BodySmall"
+                           Text="{Binding Subtitle}"
+                           IsVisible="{Binding HasSubtitle}"
+                           Foreground="{DynamicResource OnSurfaceVariant}" />
               </StackPanel>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </ScrollViewer>
+              <ContentControl Content="{Binding}"
+                              ContentTemplate="{StaticResource HomeSectionItemsTemplateSelector}"
+                              HorizontalAlignment="Stretch"
+                              HorizontalContentAlignment="Stretch" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
 
       <StackPanel IsVisible="{Binding IsLoading}"
                   Spacing="12"

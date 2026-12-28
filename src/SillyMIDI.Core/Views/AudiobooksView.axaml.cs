@@ -7,7 +7,7 @@ namespace SillyMIDI.Views;
 
 public partial class AudiobooksView : UserControl
 {
-    private readonly CardRowAdapter _rowAdapter = new(itemWidth: 178, scrollbarReserve: 16);
+    private readonly CardRowAdapter _rowAdapter = new(itemWidth: 172, scrollbarReserve: 16);
 
     public AudiobooksView()
     {
