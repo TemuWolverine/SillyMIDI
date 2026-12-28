@@ -47,7 +47,7 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
         _platformPaths = platformPaths;
         _loggerFactory = loggerFactory;
         _logger = loggerFactory.CreateLogger<SendspinPlaybackService>();
-        ClientName = BuildClientName();
+        ClientName = BuildClientName(_audioPlayback.DeviceName);
     }
 
     public bool IsSupported => _audioPlayback.IsSupported;
@@ -87,8 +87,13 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
     public event Action? StateChanged;
     public event Action<string>? PairingCompleted;
 
-    private static string BuildClientName()
+    private static string BuildClientName(string? platformDeviceName)
     {
+        if (!string.IsNullOrWhiteSpace(platformDeviceName))
+        {
+            return $"{platformDeviceName.Trim()} (SillyMIDI)";
+        }
+
         string? machineName = null;
         try
         {
@@ -99,9 +104,13 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
             // Some sandboxed/mobile runtimes may not expose MachineName.
         }
 
-        return string.IsNullOrWhiteSpace(machineName)
-            ? "SillyMIDI"
-            : $"{machineName.Trim()} (SillyMIDI)";
+        if (string.IsNullOrWhiteSpace(machineName) ||
+            string.Equals(machineName.Trim(), "localhost", StringComparison.OrdinalIgnoreCase))
+        {
+            return "SillyMIDI";
+        }
+
+        return $"{machineName.Trim()} (SillyMIDI)";
     }
 
     internal static Uri? BuildSendspinEndpointUri(string? serverUrl)

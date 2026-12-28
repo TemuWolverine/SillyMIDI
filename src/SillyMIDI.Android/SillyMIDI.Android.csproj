@@ -11,6 +11,10 @@
     <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+    <PublishAot Condition="'$(Configuration)' == 'Release'">true</PublishAot>
+    <RuntimeIdentifier Condition="'$(Configuration)' == 'Release'">android-arm64</RuntimeIdentifier>
+    <!-- Workaround for .NET 11.0.1 ILC DgmlWriter.Close() InvalidOperationException during scan DGML generation -->
+    <_AndroidTrimmableTypemapTrimJavaCode Condition="'$(Configuration)' == 'Release'">false</_AndroidTrimmableTypemapTrimJavaCode>
   </PropertyGroup>
 
   <ItemGroup>

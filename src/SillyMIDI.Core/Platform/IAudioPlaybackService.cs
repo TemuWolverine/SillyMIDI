@@ -11,6 +11,7 @@ public interface IAudioPlaybackService : IAsyncDisposable
 {
     string BackendName { get; }
     bool IsSupported { get; }
+    string? DeviceName => null;
     AudioDeviceCapabilities Capabilities { get; }
     bool SupportsOutputDeviceSelection => false;
     IReadOnlyList<AudioDeviceInfo> GetOutputDevices() => [];
