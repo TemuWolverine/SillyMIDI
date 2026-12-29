@@ -1,5 +1,6 @@
 using global::Android.App;
 using global::Android.Content.PM;
+using global::Android.Content.Res;
 using global::Android.OS;
 using Avalonia.Android;
 using AndroidManifest = global::Android.Manifest;
@@ -18,14 +19,35 @@ public sealed class MainActivity : AvaloniaMainActivity
 {
     private const int LocalNetworkPermissionRequestCode = 1001;
     private const int NotificationPermissionRequestCode = 1002;
+    private const int TabletSmallestWidthDp = 600;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
+        ApplyOrientationPolicy(Resources?.Configuration);
         base.OnCreate(savedInstanceState);
 
         VolumeControlStream = global::Android.Media.Stream.Music;
         EnsureNotificationPermission();
         EnsureLocalNetworkPermission();
+    }
+
+    public override void OnConfigurationChanged(Configuration newConfig)
+    {
+        base.OnConfigurationChanged(newConfig);
+        ApplyOrientationPolicy(newConfig);
+    }
+
+    private void ApplyOrientationPolicy(Configuration? config)
+    {
+        var smallestWidthDp = config?.SmallestScreenWidthDp ?? 0;
+        var desired = smallestWidthDp >= TabletSmallestWidthDp
+            ? ScreenOrientation.Unspecified
+            : ScreenOrientation.Portrait;
+
+        if (RequestedOrientation != desired)
+        {
+            RequestedOrientation = desired;
+        }
     }
 
     private void EnsureNotificationPermission()
