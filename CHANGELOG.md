@@ -1,5 +1,28 @@
 # Changelog
 
+## [2.1.0](https://github.com/TemuWolverine/SillyMIDI/compare/v2.0.1...v2.1.0) (2026-12-31)
+
+
+### Features
+
+* added Queue transfer/join dialog/action ([7c5b746](https://github.com/TemuWolverine/SillyMIDI/commit/7c5b746e67f178b51945e79003e501b98f9a3acc))
+* **android:** Lots of Android improvements - switched to NativeAOT (big perf boost), identifying the device properly (no more localhost) ([1de8ef9](https://github.com/TemuWolverine/SillyMIDI/commit/1de8ef90606e70b1f4a6b9b6259d1e075705320b))
+
+
+### Bug Fixes
+
+* **android:** better scaling for lower res devices (phones) ([fd9eaaa](https://github.com/TemuWolverine/SillyMIDI/commit/fd9eaaa075054f5f5e90c90c814b527a4c7cb010))
+* **android:** fixed orientations ([0585319](https://github.com/TemuWolverine/SillyMIDI/commit/0585319b475a52ecf4fa6eaba81a40d9fb617f23))
+* **android:** harden AudioTrack teardown, foreground service starts, and MediaSession updates ([a835b7d](https://github.com/TemuWolverine/SillyMIDI/commit/a835b7da5cff9e7b9f8584762506201af818c2e0))
+* **core:** guard PlaybackBarViewModel.LoadPlayersAsync against stale overwrites ([5d561e7](https://github.com/TemuWolverine/SillyMIDI/commit/5d561e73048f4f4d1034ad41971199345563f688))
+* **linux:** enumerate OpenAL output devices without requiring an initialized player ([0ff220a](https://github.com/TemuWolverine/SillyMIDI/commit/0ff220ab5869fde5dce3269347564def76baf6ae))
+* virtualize podcast episodes and harden platform teardown, locking, and discovery ([d0feadf](https://github.com/TemuWolverine/SillyMIDI/commit/d0feadfaa3444bd40a83ed61f4b577e79a621a21))
+
+
+### Performance Improvements
+
+* **core:** move Sendspin initialization and pairing token I/O off the UI thread ([f35552a](https://github.com/TemuWolverine/SillyMIDI/commit/f35552ae7075ade86c692f25b912d4de1f1f84cd))
+
 ## [2.0.1](https://github.com/TemuWolverine/SillyMIDI/compare/v2.0.0...v2.0.1) (2026-12-27)
 
 
