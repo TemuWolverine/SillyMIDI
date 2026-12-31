@@ -38,17 +38,29 @@ public sealed class AndroidPlaybackForegroundService : Service
             alreadyRunning = _isRunning;
         }
 
-        var intent = new Intent(context, typeof(AndroidPlaybackForegroundService));
+        using var intent = new Intent(context, typeof(AndroidPlaybackForegroundService));
         intent.SetAction(ActionStartOrUpdate);
         intent.PutExtra(ExtraNotificationId, notificationId);
 
-        if (!alreadyRunning && OperatingSystem.IsAndroidVersionAtLeast(26))
+        try
         {
-            context.StartForegroundService(intent);
+            if (!alreadyRunning && OperatingSystem.IsAndroidVersionAtLeast(26))
+            {
+                context.StartForegroundService(intent);
+            }
+            else
+            {
+                context.StartService(intent);
+            }
         }
-        else
+        catch (Java.Lang.IllegalStateException)
         {
-            context.StartService(intent);
+            // Android 12+ throws ForegroundServiceStartNotAllowedException / BackgroundServiceStartNotAllowedException
+            // when starting a service from the background.
+            lock (StateLock)
+            {
+                _isRunning = false;
+            }
         }
     }
 
@@ -64,9 +76,19 @@ public sealed class AndroidPlaybackForegroundService : Service
             }
         }
 
-        var intent = new Intent(context, typeof(AndroidPlaybackForegroundService));
+        using var intent = new Intent(context, typeof(AndroidPlaybackForegroundService));
         intent.SetAction(ActionDetach);
-        context.StartService(intent);
+        try
+        {
+            context.StartService(intent);
+        }
+        catch (Java.Lang.IllegalStateException)
+        {
+            lock (StateLock)
+            {
+                _isRunning = false;
+            }
+        }
     }
 
     public static void Stop(Context context)
@@ -82,9 +104,28 @@ public sealed class AndroidPlaybackForegroundService : Service
             }
         }
 
-        var intent = new Intent(context, typeof(AndroidPlaybackForegroundService));
+        using var intent = new Intent(context, typeof(AndroidPlaybackForegroundService));
         intent.SetAction(ActionStop);
-        context.StartService(intent);
+        try
+        {
+            context.StartService(intent);
+        }
+        catch (Java.Lang.IllegalStateException)
+        {
+            try
+            {
+                context.StopService(intent);
+            }
+            catch (Java.Lang.IllegalStateException)
+            {
+                // Ignore background stop restriction.
+            }
+
+            lock (StateLock)
+            {
+                _isRunning = false;
+            }
+        }
     }
 
     public override IBinder? OnBind(Intent? intent) => null;

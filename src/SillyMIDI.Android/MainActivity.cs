@@ -1,8 +1,8 @@
 using global::Android.App;
 using global::Android.Content.PM;
-using global::Android.Content.Res;
 using global::Android.OS;
 using Avalonia.Android;
+using AndroidConfiguration = global::Android.Content.Res.Configuration;
 using AndroidManifest = global::Android.Manifest;
 
 namespace SillyMIDI.Android;
@@ -31,13 +31,13 @@ public sealed class MainActivity : AvaloniaMainActivity
         EnsureLocalNetworkPermission();
     }
 
-    public override void OnConfigurationChanged(Configuration newConfig)
+    public override void OnConfigurationChanged(AndroidConfiguration newConfig)
     {
         base.OnConfigurationChanged(newConfig);
         ApplyOrientationPolicy(newConfig);
     }
 
-    private void ApplyOrientationPolicy(Configuration? config)
+    private void ApplyOrientationPolicy(AndroidConfiguration? config)
     {
         var smallestWidthDp = config?.SmallestScreenWidthDp ?? 0;
         var desired = smallestWidthDp >= TabletSmallestWidthDp

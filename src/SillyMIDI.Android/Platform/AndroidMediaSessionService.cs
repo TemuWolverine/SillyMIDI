@@ -100,7 +100,8 @@ public sealed class AndroidMediaSessionService : ISystemMediaIntegration
     {
         try
         {
-            Bitmap? artworkBitmap = null;
+            MediaSession? session = null;
+            PreparedSessionUpdate? prepared = null;
             string? urlToLoad = null;
             lock (_stateLock)
             {
@@ -109,7 +110,9 @@ public sealed class AndroidMediaSessionService : ISystemMediaIntegration
                     return;
                 }
 
+                session = _session;
                 _lastSnapshot = snapshot;
+                Bitmap? artworkBitmap = null;
                 var artworkUrl = snapshot.ArtworkUrl;
                 if (!string.IsNullOrWhiteSpace(artworkUrl))
                 {
@@ -127,7 +130,12 @@ public sealed class AndroidMediaSessionService : ISystemMediaIntegration
                     ClearCachedArtworkLocked();
                 }
 
-                ApplySessionAndNotification(snapshot, artworkBitmap);
+                prepared = PrepareSessionUpdate(session, snapshot, artworkBitmap);
+            }
+
+            if (prepared is not null && session is not null)
+            {
+                ApplyPreparedSessionUpdate(session, prepared);
             }
 
             if (urlToLoad is not null)
@@ -272,6 +280,9 @@ public sealed class AndroidMediaSessionService : ISystemMediaIntegration
                 return;
             }
 
+            MediaSession? session = null;
+            PreparedSessionUpdate? prepared = null;
+            Bitmap? previous = null;
             lock (_stateLock)
             {
                 if (_disposed || version != Volatile.Read(ref _artworkLoadVersion))
@@ -280,16 +291,24 @@ public sealed class AndroidMediaSessionService : ISystemMediaIntegration
                     return;
                 }
 
-                var previous = _cachedArtworkBitmap;
+                previous = _cachedArtworkBitmap;
                 _cachedArtworkUrl = artworkUrl;
                 _cachedArtworkBitmap = bitmap;
-                previous?.Dispose();
 
-                if (_lastSnapshot is { } current &&
+                if (_session is not null &&
+                    _lastSnapshot is { } current &&
                     string.Equals(current.ArtworkUrl, artworkUrl, StringComparison.Ordinal))
                 {
-                    ApplySessionAndNotification(current, bitmap);
+                    session = _session;
+                    prepared = PrepareSessionUpdate(session, current, bitmap);
                 }
+            }
+
+            previous?.Dispose();
+
+            if (prepared is not null && session is not null)
+            {
+                ApplyPreparedSessionUpdate(session, prepared);
             }
         }
         catch (Exception ex)
@@ -306,28 +325,39 @@ public sealed class AndroidMediaSessionService : ISystemMediaIntegration
         previous?.Dispose();
     }
 
-    private void ApplySessionAndNotification(MediaMetadataSnapshot snapshot, Bitmap? artworkBitmap)
+    private sealed class PreparedSessionUpdate : IDisposable
     {
-        var session = _session;
-        if (session is null)
-        {
-            return;
-        }
+        public MediaMetadata? Metadata { get; init; }
+        public PlaybackState? PlaybackState { get; init; }
+        public Notification? Notification { get; set; }
+        public bool IsPlaying { get; init; }
 
-        var metaBuilder = new MediaMetadata.Builder()
+        public void Dispose()
+        {
+            Notification?.Dispose();
+            PlaybackState?.Dispose();
+            Metadata?.Dispose();
+        }
+    }
+
+    private PreparedSessionUpdate PrepareSessionUpdate(MediaSession session, MediaMetadataSnapshot snapshot, Bitmap? artworkBitmap)
+    {
+        MediaMetadata? metadata = null;
+        using (var metaBuilder = new MediaMetadata.Builder()
             .PutString(MediaMetadata.MetadataKeyTitle, snapshot.Title)
             ?.PutString(MediaMetadata.MetadataKeyArtist, snapshot.Artist)
             ?.PutString(MediaMetadata.MetadataKeyAlbum, snapshot.Album)
-            ?.PutLong(MediaMetadata.MetadataKeyDuration, (long)Math.Max(0, snapshot.Duration.TotalMilliseconds));
-
-        if (metaBuilder is not null)
+            ?.PutLong(MediaMetadata.MetadataKeyDuration, (long)Math.Max(0, snapshot.Duration.TotalMilliseconds)))
         {
-            if (artworkBitmap is not null && !artworkBitmap.IsRecycled)
+            if (metaBuilder is not null)
             {
-                metaBuilder.PutBitmap(MediaMetadata.MetadataKeyAlbumArt, artworkBitmap);
-            }
+                if (artworkBitmap is not null && !artworkBitmap.IsRecycled)
+                {
+                    metaBuilder.PutBitmap(MediaMetadata.MetadataKeyAlbumArt, artworkBitmap);
+                }
 
-            session.SetMetadata(metaBuilder.Build());
+                metadata = metaBuilder.Build();
+            }
         }
 
         var state = snapshot.IsPlaying ? PlaybackStateCode.Playing : PlaybackStateCode.Paused;
@@ -344,43 +374,79 @@ public sealed class AndroidMediaSessionService : ISystemMediaIntegration
                       | PlaybackState.ActionSkipToPrevious
                       | PlaybackState.ActionSeekTo;
 
-        var playbackState = new PlaybackState.Builder()
-            .SetActions(actions)
-            ?.SetState(state, (long)Math.Max(0, snapshot.Position.TotalMilliseconds), snapshot.IsPlaying ? 1.0f : 0.0f)
-            ?.Build();
-        session.SetPlaybackState(playbackState);
+        PlaybackState? playbackState;
+        using (var stateBuilder = new PlaybackState.Builder())
+        {
+            playbackState = stateBuilder
+                .SetActions(actions)
+                ?.SetState(state, (long)Math.Max(0, snapshot.Position.TotalMilliseconds), snapshot.IsPlaying ? 1.0f : 0.0f)
+                ?.Build();
+        }
 
-        PostMediaNotification(session, snapshot, artworkBitmap);
+        var notification = BuildMediaNotification(session, snapshot, artworkBitmap);
+        return new PreparedSessionUpdate
+        {
+            Metadata = metadata,
+            PlaybackState = playbackState,
+            Notification = notification,
+            IsPlaying = snapshot.IsPlaying
+        };
     }
 
-    private void PostMediaNotification(MediaSession session, MediaMetadataSnapshot snapshot, Bitmap? artworkBitmap)
+    private void ApplyPreparedSessionUpdate(MediaSession session, PreparedSessionUpdate prepared)
+    {
+        using (prepared)
+        {
+            session.SetMetadata(prepared.Metadata);
+            session.SetPlaybackState(prepared.PlaybackState);
+
+            if (prepared.Notification is not null && _notificationManager is not null)
+            {
+                if (OperatingSystem.IsAndroidVersionAtLeast(33) &&
+                    _context.CheckSelfPermission(global::Android.Manifest.Permission.PostNotifications) != global::Android.Content.PM.Permission.Granted)
+                {
+                    return;
+                }
+
+                if (prepared.IsPlaying)
+                {
+                    // Hand ownership of the Notification to AndroidPlaybackForegroundService,
+                    // which reads it later inside OnStartCommand.
+                    var notification = prepared.Notification;
+                    prepared.Notification = null;
+                    AndroidPlaybackForegroundService.StartOrUpdate(_context, NotificationId, notification);
+                }
+                else
+                {
+                    AndroidPlaybackForegroundService.DetachAndRelease(_context);
+                    _notificationManager.Notify(NotificationId, prepared.Notification);
+                }
+            }
+        }
+    }
+
+    private Notification? BuildMediaNotification(MediaSession session, MediaMetadataSnapshot snapshot, Bitmap? artworkBitmap)
     {
         if (_notificationManager is null || string.IsNullOrWhiteSpace(snapshot.Title))
         {
-            return;
+            return null;
         }
 
-        if (OperatingSystem.IsAndroidVersionAtLeast(33) &&
-            _context.CheckSelfPermission(global::Android.Manifest.Permission.PostNotifications) != global::Android.Content.PM.Permission.Granted)
-        {
-            return;
-        }
-
-        var contentIntent = CreateLaunchPendingIntent();
-        var prevAction = BuildAction(global::Android.Resource.Drawable.IcMediaPrevious, "Previous", ActionPrevious, 1);
+        using var contentIntent = CreateLaunchPendingIntent();
+        using var prevAction = BuildAction(global::Android.Resource.Drawable.IcMediaPrevious, "Previous", ActionPrevious, 1);
         var playPauseIcon = snapshot.IsPlaying
             ? global::Android.Resource.Drawable.IcMediaPause
             : global::Android.Resource.Drawable.IcMediaPlay;
         var playPauseLabel = snapshot.IsPlaying ? "Pause" : "Play";
-        var playPauseAction = BuildAction(playPauseIcon, playPauseLabel, ActionPlayPause, 2);
-        var nextAction = BuildAction(global::Android.Resource.Drawable.IcMediaNext, "Next", ActionNext, 3);
+        using var playPauseAction = BuildAction(playPauseIcon, playPauseLabel, ActionPlayPause, 2);
+        using var nextAction = BuildAction(global::Android.Resource.Drawable.IcMediaNext, "Next", ActionNext, 3);
 
-        var style = new Notification.MediaStyle()
+        using var style = new Notification.MediaStyle()
             .SetMediaSession(session.SessionToken)
             ?.SetShowActionsInCompactView(0, 1, 2);
 
 #pragma warning disable CA1416, CA1422
-        var builder = OperatingSystem.IsAndroidVersionAtLeast(26)
+        using var builder = OperatingSystem.IsAndroidVersionAtLeast(26)
             ? new Notification.Builder(_context, ChannelId)
             : new Notification.Builder(_context);
 #pragma warning restore CA1416, CA1422
@@ -425,24 +491,12 @@ public sealed class AndroidMediaSessionService : ISystemMediaIntegration
             builder.SetLargeIcon(artworkBitmap);
         }
 
-        var notification = builder.Build();
-        if (notification is not null)
-        {
-            if (snapshot.IsPlaying)
-            {
-                AndroidPlaybackForegroundService.StartOrUpdate(_context, NotificationId, notification);
-            }
-            else
-            {
-                AndroidPlaybackForegroundService.DetachAndRelease(_context);
-                _notificationManager.Notify(NotificationId, notification);
-            }
-        }
+        return builder.Build();
     }
 
     private PendingIntent? CreateLaunchPendingIntent()
     {
-        var launchIntent = _context.PackageManager?.GetLaunchIntentForPackage(_context.PackageName ?? string.Empty);
+        using var launchIntent = _context.PackageManager?.GetLaunchIntentForPackage(_context.PackageName ?? string.Empty);
         if (launchIntent is null)
         {
             return null;
@@ -455,11 +509,12 @@ public sealed class AndroidMediaSessionService : ISystemMediaIntegration
 
     private Notification.Action? BuildAction(int iconResId, string title, string action, int requestCode)
     {
-        var intent = new Intent(action);
+        using var intent = new Intent(action);
         intent.SetPackage(_context.PackageName);
         var flags = PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable;
-        var pendingIntent = PendingIntent.GetBroadcast(_context, requestCode, intent, flags);
-        return new Notification.Action.Builder(iconResId, title, pendingIntent).Build();
+        using var pendingIntent = PendingIntent.GetBroadcast(_context, requestCode, intent, flags);
+        using var actionBuilder = new Notification.Action.Builder(iconResId, title, pendingIntent);
+        return actionBuilder.Build();
     }
 
     private sealed class SessionCallback : MediaSession.Callback

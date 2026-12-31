@@ -355,7 +355,7 @@ public sealed class AndroidAudioTrackPlayer : IAudioPlayer
         }
     }
 
-    private void StopPlaybackThread()
+    private bool StopPlaybackThread()
     {
         Thread? thread;
         CancellationTokenSource? cts;
@@ -368,10 +368,12 @@ public sealed class AndroidAudioTrackPlayer : IAudioPlayer
         }
 
         cts?.Cancel();
+        var joined = true;
         try
         {
             if (thread is not null && !thread.Join(1000))
             {
+                joined = false;
                 _logger?.LogWarning("Android AudioTrack playback thread did not exit within 1000ms.");
             }
         }
@@ -381,6 +383,7 @@ public sealed class AndroidAudioTrackPlayer : IAudioPlayer
         }
 
         cts?.Dispose();
+        return joined;
     }
 
     private void ApplyVolumeLocked()
@@ -435,9 +438,28 @@ public sealed class AndroidAudioTrackPlayer : IAudioPlayer
             }
 
             _isDisposed = true;
+
+            // Stop native AudioTrack first so any blocking Write() unblocks immediately.
+            if (_audioTrack is not null)
+            {
+                try
+                {
+                    _audioTrack.Stop();
+                    _audioTrack.Flush();
+                }
+                catch (Exception ex)
+                {
+                    _logger?.LogDebug(ex, "Ignored error stopping Android AudioTrack during dispose.");
+                }
+            }
         }
 
-        StopPlaybackThread();
+        var joined = StopPlaybackThread();
+        if (!joined)
+        {
+            _logger?.LogWarning("Skipping AudioTrack release because playback thread is still running.");
+            return ValueTask.CompletedTask;
+        }
 
         lock (_lock)
         {
