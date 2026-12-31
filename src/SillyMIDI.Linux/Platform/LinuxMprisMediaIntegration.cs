@@ -291,15 +291,10 @@ public sealed class LinuxMprisMediaIntegration : ISystemMediaIntegration
                 {
                     connection.RemoveMethodHandler(handler.Path);
                 }
-
-                if (!string.IsNullOrEmpty(busName))
-                {
-                    _ = connection.ReleaseNameAsync(busName);
-                }
             }
             catch
             {
-                // Best-effort cleanup on shutdown.
+                // Best-effort cleanup on shutdown; disposing the connection releases owned bus names.
             }
             finally
             {

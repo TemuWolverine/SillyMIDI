@@ -17,7 +17,8 @@ public sealed class MassServerDiscovery(ILogger<MassServerDiscovery>? logger = n
     private readonly List<DiscoveredServer> _discoveredServers = [];
     private readonly Lock _lock = new();
     private CancellationTokenSource? _discoveryCts;
-    private bool _disposed;
+    private Task? _discoveryTask;
+    private int _disposed;
 
     public event EventHandler<DiscoveredServer>? ServerDiscovered;
     public event EventHandler<DiscoveredServer>? ServerLost;
@@ -39,7 +40,7 @@ public sealed class MassServerDiscovery(ILogger<MassServerDiscovery>? logger = n
         CancellationTokenSource? oldCts;
         lock (_lock)
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
 
             oldCts = _discoveryCts;
             _discoveryCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -51,7 +52,11 @@ public sealed class MassServerDiscovery(ILogger<MassServerDiscovery>? logger = n
 
         _logger?.LogInformation("Starting Music Assistant server discovery via mDNS");
 
-        _ = ContinuousDiscoveryAsync(token);
+        var task = ContinuousDiscoveryAsync(token);
+        lock (_lock)
+        {
+            _discoveryTask = task;
+        }
         return Task.CompletedTask;
     }
 
@@ -118,7 +123,7 @@ public sealed class MassServerDiscovery(ILogger<MassServerDiscovery>? logger = n
 
     public async Task<IReadOnlyList<DiscoveredServer>> ScanAsync(TimeSpan? scanTime = null, CancellationToken cancellationToken = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
 
         var effectiveScanTime = scanTime ?? DefaultScanTime;
         _logger?.LogDebug("Scanning for Music Assistant servers for {ScanTime}", effectiveScanTime);
@@ -295,12 +300,15 @@ public sealed class MassServerDiscovery(ILogger<MassServerDiscovery>? logger = n
 
     public void Dispose()
     {
-        if (_disposed)
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
         {
             return;
         }
 
-        _disposed = true;
         StopDiscovery();
+        lock (_lock)
+        {
+            _discoveryTask = null;
+        }
     }
 }

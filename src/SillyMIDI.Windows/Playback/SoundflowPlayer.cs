@@ -342,9 +342,9 @@ public sealed class SoundflowPlayer : IAudioPlayer
             {
                 _soundPlayer.Dispose();
             }
-            catch
+            catch (Exception ex)
             {
-                // Best-effort dispose.
+                _logger.LogDebug(ex, "Ignored error disposing SoundFlow sample provider.");
             }
 
             _soundPlayer = null;
@@ -356,9 +356,9 @@ public sealed class SoundflowPlayer : IAudioPlayer
             {
                 _provider.Dispose();
             }
-            catch
+            catch (Exception ex)
             {
-                // Best-effort dispose.
+                _logger.LogDebug(ex, "Ignored error disposing SoundFlow sample provider.");
             }
 
             _provider = null;
@@ -399,18 +399,18 @@ public sealed class SoundflowPlayer : IAudioPlayer
         {
             _playbackDevice?.Dispose();
         }
-        catch
+        catch (Exception ex)
         {
-            // Best-effort dispose.
+            _logger.LogDebug(ex, "Ignored error disposing SoundFlow playback device.");
         }
 
         try
         {
             _engine?.Dispose();
         }
-        catch
+        catch (Exception ex)
         {
-            // Best-effort dispose.
+            _logger.LogDebug(ex, "Ignored error disposing SoundFlow engine.");
         }
 
         _playbackDevice = null;

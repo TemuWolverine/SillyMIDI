@@ -237,7 +237,7 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
                     var preferredDevice = _selectedOutputDeviceId;
                     if (!string.IsNullOrWhiteSpace(preferredDevice))
                     {
-                        _ = player.SwitchDeviceAsync(preferredDevice);
+                        _ = ApplyPreferredDeviceAsync(player, preferredDevice);
                     }
 
                     return player;
@@ -311,6 +311,24 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
             _playerState = AudioPlayerState.Error;
             _lastError = $"Sendspin initialization failed: {ex.Message}";
             _logger.LogError(ex, "Failed to initialize Sendspin playback service.");
+        }
+    }
+
+    private async Task ApplyPreferredDeviceAsync(IAudioPlayer player, string deviceId)
+    {
+        try
+        {
+            if (Volatile.Read(ref _disposed) != 0 ||
+                !string.Equals(_selectedOutputDeviceId, deviceId, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            await player.SwitchDeviceAsync(deviceId).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to apply preferred audio output device {DeviceId}.", deviceId);
         }
     }
 

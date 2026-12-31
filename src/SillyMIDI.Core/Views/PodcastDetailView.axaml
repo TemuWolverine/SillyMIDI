@@ -46,8 +46,14 @@
       </StackPanel>
 
       <!-- Episodes -->
-      <ItemsControl ItemsSource="{Binding Episodes}">
-        <ItemsControl.ItemTemplate>
+      <ListBox Classes="VirtualizedList"
+               ItemsSource="{Binding Episodes}">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:PodcastEpisodeRowViewModel">
             <Border Padding="14,12" CornerRadius="12" Margin="0,0,0,6" Background="{DynamicResource SurfaceContainer}">
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -79,8 +85,8 @@
               </Grid>
             </Border>
           </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+        </ListBox.ItemTemplate>
+      </ListBox>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

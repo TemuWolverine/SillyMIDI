@@ -106,77 +106,92 @@ public sealed partial class WindowsSystemMediaIntegration : ISystemMediaIntegrat
             return;
         }
 
+        SystemMediaTransportControls? smtc;
+        bool clearOnly;
+        bool updateArtwork;
+        bool updateTimeline;
         lock (_stateLock)
         {
-            var smtc = _smtc;
+            smtc = _smtc;
             if (smtc is null)
             {
                 return;
             }
 
-            try
+            clearOnly = string.IsNullOrWhiteSpace(snapshot.Title);
+            if (clearOnly)
             {
-                if (string.IsNullOrWhiteSpace(snapshot.Title))
+                ClearLocked(smtc);
+                return;
+            }
+
+            updateArtwork = !string.Equals(_lastArtworkUrl, snapshot.ArtworkUrl, StringComparison.Ordinal);
+            if (updateArtwork)
+            {
+                _lastArtworkUrl = snapshot.ArtworkUrl;
+            }
+
+            var now = DateTimeOffset.UtcNow;
+            updateTimeline = snapshot.Duration > TimeSpan.Zero &&
+                             (now - _lastTimelineUpdateUtc) >= TimeSpan.FromMilliseconds(500);
+            if (updateTimeline)
+            {
+                _lastTimelineUpdateUtc = now;
+            }
+        }
+
+        try
+        {
+            smtc.IsEnabled = true;
+            smtc.PlaybackStatus = !snapshot.CanControlPlayback
+                ? MediaPlaybackStatus.Stopped
+                : snapshot.IsPlaying
+                    ? MediaPlaybackStatus.Playing
+                    : MediaPlaybackStatus.Paused;
+
+            var updater = smtc.DisplayUpdater;
+            updater.Type = MediaPlaybackType.Music;
+            var music = updater.MusicProperties;
+            music.Title = snapshot.Title ?? string.Empty;
+            music.Artist = snapshot.Artist ?? string.Empty;
+            music.AlbumTitle = snapshot.Album ?? string.Empty;
+
+            if (updateArtwork)
+            {
+                if (!string.IsNullOrWhiteSpace(snapshot.ArtworkUrl) &&
+                    Uri.TryCreate(snapshot.ArtworkUrl, UriKind.Absolute, out var artUri))
                 {
-                    ClearLocked(smtc);
-                    return;
+                    updater.Thumbnail = RandomAccessStreamReference.CreateFromUri(artUri);
                 }
-
-                smtc.IsEnabled = true;
-                smtc.PlaybackStatus = !snapshot.CanControlPlayback
-                    ? MediaPlaybackStatus.Stopped
-                    : snapshot.IsPlaying
-                        ? MediaPlaybackStatus.Playing
-                        : MediaPlaybackStatus.Paused;
-
-                var updater = smtc.DisplayUpdater;
-                updater.Type = MediaPlaybackType.Music;
-                var music = updater.MusicProperties;
-                music.Title = snapshot.Title ?? string.Empty;
-                music.Artist = snapshot.Artist ?? string.Empty;
-                music.AlbumTitle = snapshot.Album ?? string.Empty;
-
-                if (!string.Equals(_lastArtworkUrl, snapshot.ArtworkUrl, StringComparison.Ordinal))
+                else
                 {
-                    _lastArtworkUrl = snapshot.ArtworkUrl;
-                    if (!string.IsNullOrWhiteSpace(snapshot.ArtworkUrl) &&
-                        Uri.TryCreate(snapshot.ArtworkUrl, UriKind.Absolute, out var artUri))
-                    {
-                        updater.Thumbnail = RandomAccessStreamReference.CreateFromUri(artUri);
-                    }
-                    else
-                    {
-                        updater.Thumbnail = null;
-                    }
-                }
-
-                updater.Update();
-
-                var now = DateTimeOffset.UtcNow;
-                if (snapshot.Duration > TimeSpan.Zero &&
-                    (now - _lastTimelineUpdateUtc) >= TimeSpan.FromMilliseconds(500))
-                {
-                    _lastTimelineUpdateUtc = now;
-                    var pos = snapshot.Position < TimeSpan.Zero
-                        ? TimeSpan.Zero
-                        : snapshot.Position > snapshot.Duration
-                            ? snapshot.Duration
-                            : snapshot.Position;
-
-                    smtc.UpdateTimelineProperties(new SystemMediaTransportControlsTimelineProperties
-                    {
-                        StartTime = TimeSpan.Zero,
-                        MinSeekTime = TimeSpan.Zero,
-                        EndTime = snapshot.Duration,
-                        MaxSeekTime = snapshot.Duration,
-                        Position = pos
-                    });
+                    updater.Thumbnail = null;
                 }
             }
-            catch (Exception ex)
+
+            updater.Update();
+
+            if (updateTimeline)
             {
-                _logger.LogDebug(ex, "Failed to update Windows SMTC state.");
+                var pos = snapshot.Position < TimeSpan.Zero
+                    ? TimeSpan.Zero
+                    : snapshot.Position > snapshot.Duration
+                        ? snapshot.Duration
+                        : snapshot.Position;
+
+                smtc.UpdateTimelineProperties(new SystemMediaTransportControlsTimelineProperties
+                {
+                    StartTime = TimeSpan.Zero,
+                    MinSeekTime = TimeSpan.Zero,
+                    EndTime = snapshot.Duration,
+                    MaxSeekTime = snapshot.Duration,
+                    Position = pos
+                });
             }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Failed to update Windows SMTC state.");
         }
     }
 

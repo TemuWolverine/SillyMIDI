@@ -10,10 +10,12 @@ namespace SillyMIDI.Windows.Platform;
 public sealed class WindowsAudioPlaybackService : IAudioPlaybackService
 {
     private readonly ILoggerFactory _loggerFactory;
+    private readonly ILogger<WindowsAudioPlaybackService> _logger;
 
     public WindowsAudioPlaybackService(ILoggerFactory loggerFactory)
     {
         _loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
+        _logger = loggerFactory.CreateLogger<WindowsAudioPlaybackService>();
     }
 
     public string BackendName => "SoundFlow (MiniAudio)";
@@ -42,8 +44,9 @@ public sealed class WindowsAudioPlaybackService : IAudioPlaybackService
 
             return list;
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogWarning(ex, "Failed to enumerate Windows audio output devices.");
             return [];
         }
     }

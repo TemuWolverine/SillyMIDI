@@ -675,9 +675,14 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
         }
 
         cts?.Cancel();
+        var joined = true;
         try
         {
-            thread?.Join(1000);
+            if (thread is not null && !thread.Join(1000))
+            {
+                joined = false;
+                _logger?.LogWarning("OpenAL playback thread did not exit within 1000ms.");
+            }
         }
         catch
         {
@@ -685,6 +690,12 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
         }
 
         cts?.Dispose();
+
+        if (!joined)
+        {
+            _logger?.LogWarning("Skipping OpenAL cleanup because playback thread is still running.");
+            return ValueTask.CompletedTask;
+        }
 
         lock (_lock)
         {
