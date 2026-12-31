@@ -38,6 +38,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     private bool _suppressProgressSync;
     private bool _isUserSeeking;
     private int _playerSelectionVersion;
+    private int _loadPlayersVersion;
     private double _elapsedAtLastSync;
     private DateTimeOffset _lastSyncUtc;
 
@@ -423,6 +424,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
     public async Task LoadPlayersAsync(string? preferredPlayerId = null)
     {
+        var loadVersion = Interlocked.Increment(ref _loadPlayersVersion);
         if (!string.IsNullOrWhiteSpace(preferredPlayerId))
         {
             _preferredPlayerId = preferredPlayerId;
@@ -439,6 +441,11 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
                     .Select(p => new PlayerItemViewModel(p))
                     .ToList();
             });
+
+            if (loadVersion != Volatile.Read(ref _loadPlayersVersion))
+            {
+                return;
+            }
 
             CancelAllVolumeThrottles();
             DetachAllPlayerHandlers();
@@ -478,6 +485,11 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
+            if (loadVersion != Volatile.Read(ref _loadPlayersVersion))
+            {
+                return;
+            }
+
             _logger.LogWarning(ex, "Could not load players from Music Assistant.");
             StatusError = $"Could not load players: {ex.Message}";
         }
@@ -1252,6 +1264,7 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
     public void ResetForSignOut()
     {
+        Interlocked.Increment(ref _loadPlayersVersion);
         Interlocked.Increment(ref _playerSelectionVersion);
         _progressTimer?.Stop();
         ClearLocalSleepTimerState();
