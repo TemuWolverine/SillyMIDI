@@ -352,7 +352,8 @@ public sealed class NowPlayingViewModelTests
             new QueuedItem { QueueItemId = "q-4", Name = "Up Next 2", Index = 0 }
         ];
 
-        using var configService = new AppConfigService(new AppConfigStore(Path.Combine(Path.GetTempPath(), $"sillymidi-test-{Guid.NewGuid():N}.json")));
+        using var tempDir = new TempDirectory();
+        using var configService = new AppConfigService(new AppConfigStore(tempDir.FilePath("config.json")));
         using var artwork = new ArtworkBytesService();
         using var playbackBar = new PlaybackBarViewModel(service, artwork, new DynamicColorService(), configService);
         await playbackBar.LoadPlayersAsync();

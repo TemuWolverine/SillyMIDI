@@ -6,6 +6,7 @@ public sealed class AppConfigService : IAppConfigService, IDisposable
     private readonly Lock _stateLock = new();
     private readonly SemaphoreSlim _writeLock = new(1, 1);
     private int _savePending;
+    private int _flushScheduled;
     private int _disposed;
 
     public AppConfigService(AppConfigStore store)
@@ -56,7 +57,7 @@ public sealed class AppConfigService : IAppConfigService, IDisposable
             {
                 // An async save is already in flight; flag a follow-up flush so this update is not dropped.
                 Interlocked.Exchange(ref _savePending, 1);
-                _ = Task.Run(FlushPendingSavesAsync);
+                ScheduleFlushPendingSaves();
                 return;
             }
 
@@ -77,12 +78,20 @@ public sealed class AppConfigService : IAppConfigService, IDisposable
 
             if (Volatile.Read(ref _savePending) != 0)
             {
-                _ = Task.Run(FlushPendingSavesAsync);
+                ScheduleFlushPendingSaves();
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
         {
             // Non-fatal; app remains usable with the updated in-memory config.
+        }
+    }
+
+    private void ScheduleFlushPendingSaves()
+    {
+        if (Interlocked.CompareExchange(ref _flushScheduled, 1, 0) == 0)
+        {
+            _ = Task.Run(FlushPendingSavesAsync);
         }
     }
 
@@ -98,6 +107,14 @@ public sealed class AppConfigService : IAppConfigService, IDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
         {
             // Non-fatal; app remains usable with the updated in-memory config.
+        }
+        finally
+        {
+            Volatile.Write(ref _flushScheduled, 0);
+            if (Volatile.Read(ref _savePending) != 0 && Volatile.Read(ref _disposed) == 0)
+            {
+                ScheduleFlushPendingSaves();
+            }
         }
     }
 

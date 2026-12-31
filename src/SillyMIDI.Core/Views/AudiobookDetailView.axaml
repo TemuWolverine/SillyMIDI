@@ -53,8 +53,14 @@
       <!-- Chapters -->
       <StackPanel Spacing="8" IsVisible="{Binding HasChapters}">
         <TextBlock Classes="TitleSmall" Text="Chapters" />
-        <ItemsControl ItemsSource="{Binding Chapters}">
-          <ItemsControl.ItemTemplate>
+        <ListBox Classes="VirtualizedList"
+                 ItemsSource="{Binding Chapters}">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate>
+              <VirtualizingStackPanel />
+            </ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:AudiobookChapterItem">
               <Border Padding="12,10" CornerRadius="10" Margin="0,0,0,4" Background="{DynamicResource SurfaceContainer}">
                 <Grid ColumnDefinitions="36,*,Auto" ColumnSpacing="12">
@@ -64,8 +70,8 @@
                 </Grid>
               </Border>
             </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+          </ListBox.ItemTemplate>
+        </ListBox>
       </StackPanel>
     </StackPanel>
   </ScrollViewer>

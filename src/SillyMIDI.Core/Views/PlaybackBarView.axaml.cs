@@ -25,7 +25,6 @@ public partial class PlaybackBarView : UserControl
         {
             Interval = TimeSpan.FromMilliseconds(180)
         };
-        _volumePopupCloseTimer.Tick += OnVolumePopupCloseTimerTick;
 
         VolumeVerticalSlider.AddHandler(PointerPressedEvent, OnVolumeSliderPointerPressed, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
         VolumeVerticalSlider.AddHandler(PointerReleasedEvent, OnVolumeSliderPointerReleased, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
@@ -38,6 +37,8 @@ public partial class PlaybackBarView : UserControl
 
     private void OnLoaded(object? sender, RoutedEventArgs e)
     {
+        _volumePopupCloseTimer.Tick -= OnVolumePopupCloseTimerTick;
+        _volumePopupCloseTimer.Tick += OnVolumePopupCloseTimerTick;
         ApplyWidthBrackets(Bounds.Width);
     }
 
@@ -79,6 +80,7 @@ public partial class PlaybackBarView : UserControl
     private void OnUnloaded(object? sender, RoutedEventArgs e)
     {
         _volumePopupCloseTimer.Stop();
+        _volumePopupCloseTimer.Tick -= OnVolumePopupCloseTimerTick;
         _isPointerOverVolumeButton = false;
         _isPointerOverVolumePopup = false;
         _isDraggingVolumeSlider = false;

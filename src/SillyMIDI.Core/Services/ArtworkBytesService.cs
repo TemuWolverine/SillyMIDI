@@ -114,9 +114,10 @@ public sealed class ArtworkBytesService : IDisposable
 
     private HttpClient? GetOrCreateFallbackHttpClient()
     {
-        if (_fallbackHttpClient is not null)
+        var existing = Volatile.Read(ref _fallbackHttpClient);
+        if (existing is not null)
         {
-            return _fallbackHttpClient;
+            return existing;
         }
 
         lock (_fallbackLock)

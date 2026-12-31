@@ -78,7 +78,10 @@ public sealed class NavigationService : INavigationService
             {
                 page.ErrorMessage = $"Failed to load page: {ex.Message}";
             }
-            _playbackBar.StatusError = ex.Message;
+            if (ReferenceEquals(CurrentPage, page))
+            {
+                _playbackBar.StatusError = ex.Message;
+            }
         }
     }
 

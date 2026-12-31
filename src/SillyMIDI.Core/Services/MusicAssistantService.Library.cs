@@ -815,9 +815,7 @@ public sealed partial class MusicAssistantService
             throw new InvalidOperationException("Media item does not have a URI to add to the library.");
         }
 
-        var escaped = System.Text.Json.JsonEncodedText.Encode(item.Uri).ToString();
-        using var doc = System.Text.Json.JsonDocument.Parse($"\"{escaped}\"");
-        await RequireWs().MusicLibraryAddItemAsync(doc.RootElement.Clone(), cancellationToken: cancellationToken).ConfigureAwait(false);
+        await RequireWs().MusicLibraryAddItemAsync(ToJsonStringElement(item.Uri), cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
     public async Task RemoveFromLibraryAsync(MediaItemBase item, CancellationToken cancellationToken = default)
@@ -875,10 +873,8 @@ public sealed partial class MusicAssistantService
             throw new InvalidOperationException("Media item does not have a URI to mark as played.");
         }
 
-        var escaped = System.Text.Json.JsonEncodedText.Encode(item.Uri).ToString();
-        using var doc = System.Text.Json.JsonDocument.Parse($"\"{escaped}\"");
         await RequireWs().MusicMarkPlayedAsync(
-            doc.RootElement.Clone(),
+            ToJsonStringElement(item.Uri),
             fullyPlayed: fullyPlayed,
             secondsPlayed: secondsPlayed,
             userInitiated: true,
@@ -893,8 +889,18 @@ public sealed partial class MusicAssistantService
             throw new InvalidOperationException("Media item does not have a URI to mark as unplayed.");
         }
 
-        var escaped = System.Text.Json.JsonEncodedText.Encode(item.Uri).ToString();
-        using var doc = System.Text.Json.JsonDocument.Parse($"\"{escaped}\"");
-        await RequireWs().MusicMarkUnplayedAsync(doc.RootElement.Clone(), cancellationToken: cancellationToken).ConfigureAwait(false);
+        await RequireWs().MusicMarkUnplayedAsync(ToJsonStringElement(item.Uri), cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    private static System.Text.Json.JsonElement ToJsonStringElement(string value)
+    {
+        var buffer = new System.Buffers.ArrayBufferWriter<byte>();
+        using (var writer = new System.Text.Json.Utf8JsonWriter(buffer))
+        {
+            writer.WriteStringValue(value);
+        }
+
+        using var doc = System.Text.Json.JsonDocument.Parse(buffer.WrittenMemory);
+        return doc.RootElement.Clone();
     }
 }

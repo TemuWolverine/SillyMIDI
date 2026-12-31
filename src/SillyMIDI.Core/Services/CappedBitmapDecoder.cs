@@ -46,6 +46,7 @@ public sealed class CappedBitmapDecoder : IBitmapDecoder
         var bounds = PeekBounds(seekable);
         if (bounds.Width <= 0 || bounds.Height <= 0)
         {
+            // IBitmapDecoder declares non-nullable Task<Bitmap>, but AsyncImageLoader expects null for undecodable streams.
             return IsSvgStream(seekable) ? TryDecodeSvg(seekable, _maxDecodeWidth, _maxDecodeHeight)! : null!;
         }
 

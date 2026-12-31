@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Net;
 using AsyncImageLoader.Core.Pipeline;
@@ -196,24 +197,31 @@ public sealed class CoalescingHttpImageTransport : IImageTransport, IDisposable
                 ? (int)len
                 : 0;
             using var ms = new MemoryStream(initialCapacity);
-            var buffer = new byte[16 * 1024];
+            var buffer = ArrayPool<byte>.Shared.Rent(16 * 1024);
             long totalRead = 0;
 
-            while (true)
+            try
             {
-                var read = await stream.ReadAsync(buffer, state.Cts.Token).ConfigureAwait(false);
-                if (read == 0)
+                while (true)
                 {
-                    break;
-                }
+                    var read = await stream.ReadAsync(buffer.AsMemory(0, 16 * 1024), state.Cts.Token).ConfigureAwait(false);
+                    if (read == 0)
+                    {
+                        break;
+                    }
 
-                totalRead += read;
-                if (totalRead > _maxResponseBytes)
-                {
-                    return null;
-                }
+                    totalRead += read;
+                    if (totalRead > _maxResponseBytes)
+                    {
+                        return null;
+                    }
 
-                ms.Write(buffer, 0, read);
+                    ms.Write(buffer, 0, read);
+                }
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
             }
 
             return ms.Length > 0 ? ms.ToArray() : null;
