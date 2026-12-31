@@ -342,27 +342,54 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
         return Task.CompletedTask;
     }
 
-    public unsafe IReadOnlyList<AudioDeviceInfo> GetDevices()
+    public static IReadOnlyList<AudioDeviceInfo> EnumerateOutputDevices(ILogger? logger = null)
     {
-        var devices = new List<AudioDeviceInfo>();
-        if (_alc is null)
-        {
-            return devices;
-        }
-
         try
         {
-            var defaultName = _device != 0
-                ? _alc.GetContextProperty((Device*)_device, GetContextString.DeviceSpecifier)
+            using var alc = ALContext.GetApi();
+            return EnumerateWithContext(alc, activeDevice: 0, logger);
+        }
+        catch (Exception ex)
+        {
+            logger?.LogWarning(ex, "Failed to initialize OpenAL context for device enumeration.");
+            return [];
+        }
+    }
+
+    public IReadOnlyList<AudioDeviceInfo> GetDevices() =>
+        _alc is null ? [] : EnumerateWithContext(_alc, _device, _logger);
+
+    private static unsafe IReadOnlyList<AudioDeviceInfo> EnumerateWithContext(ALContext alc, nint activeDevice, ILogger? logger)
+    {
+        var devices = new List<AudioDeviceInfo>();
+        try
+        {
+            var defaultName = activeDevice != 0
+                ? alc.GetContextProperty((Device*)activeDevice, GetContextString.DeviceSpecifier)
                 : null;
 
-            // ALC_ALL_DEVICES_SPECIFIER (0x1013) returns a double-null-terminated UTF-8 string list.
             // Query raw alcGetString via delegate pointer so Silk.NET doesn't truncate at the first null byte.
+            const int DefaultAllDevicesSpecifier = 0x1012;
             const int AllDevicesSpecifier = 0x1013;
-            var procAddr = _alc.GetProcAddress((Device*)null, "alcGetString");
+            var procAddr = alc.GetProcAddress((Device*)null, "alcGetString");
             if (procAddr is not null)
             {
                 var alcGetString = (delegate* unmanaged[Cdecl]<Device*, int, byte*>)procAddr;
+
+                if (string.IsNullOrEmpty(defaultName))
+                {
+                    var defPtr = alcGetString((Device*)null, DefaultAllDevicesSpecifier);
+                    if (defPtr is not null && *defPtr != 0)
+                    {
+                        var defLen = 0;
+                        while (defPtr[defLen] != 0)
+                        {
+                            defLen++;
+                        }
+                        defaultName = System.Text.Encoding.UTF8.GetString(defPtr, defLen);
+                    }
+                }
+
                 var p = alcGetString((Device*)null, AllDevicesSpecifier);
                 if (p is not null)
                 {
@@ -393,7 +420,7 @@ public sealed class OpenALAudioPlayer : IAudioPlayer, IAudioDeviceEnumerator
         }
         catch (Exception ex)
         {
-            _logger?.LogWarning(ex, "Failed to enumerate OpenAL devices.");
+            logger?.LogWarning(ex, "Failed to enumerate OpenAL devices.");
         }
 
         return devices;

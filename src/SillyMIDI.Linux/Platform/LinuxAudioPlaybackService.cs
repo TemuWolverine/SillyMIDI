@@ -9,35 +9,20 @@ namespace SillyMIDI.Linux.Platform;
 public sealed class LinuxAudioPlaybackService : IAudioPlaybackService
 {
     private readonly ILoggerFactory _loggerFactory;
+    private readonly ILogger<LinuxAudioPlaybackService> _logger;
 
     public LinuxAudioPlaybackService(ILoggerFactory loggerFactory)
     {
         _loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
+        _logger = loggerFactory.CreateLogger<LinuxAudioPlaybackService>();
     }
 
     public string BackendName => "OpenAL (Silk.NET)";
     public bool IsSupported => true;
     public bool SupportsOutputDeviceSelection => true;
 
-    public IReadOnlyList<AudioDeviceInfo> GetOutputDevices()
-    {
-        try
-        {
-            var probe = new OpenALAudioPlayer(_loggerFactory.CreateLogger<OpenALAudioPlayer>());
-            try
-            {
-                return probe.GetDevices();
-            }
-            finally
-            {
-                _ = probe.DisposeAsync();
-            }
-        }
-        catch
-        {
-            return [];
-        }
-    }
+    public IReadOnlyList<AudioDeviceInfo> GetOutputDevices() =>
+        OpenALAudioPlayer.EnumerateOutputDevices(_logger);
 
     public AudioDeviceCapabilities Capabilities { get; } = new()
     {
