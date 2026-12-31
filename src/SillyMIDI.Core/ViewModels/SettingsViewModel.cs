@@ -774,20 +774,44 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
         SendspinStatusText = $"{_sendspin.ConnectionState} ({_sendspin.TrustLevel})";
         SendspinErrorMessage = _sendspin.LastError;
 
-        var token = _sendspin.GetPairingToken();
-        if (!string.IsNullOrEmpty(token))
-        {
-            SendspinPairingToken = token;
-        }
-
-        if (string.IsNullOrEmpty(SendspinClientId) && !string.IsNullOrEmpty(_sendspin.ClientId))
-        {
-            SendspinClientId = _sendspin.ClientId;
-        }
-
         OnPropertyChanged(nameof(IsSendspinPaired));
         OnPropertyChanged(nameof(NeedsSendspinPairing));
         SendspinStateChanged?.Invoke();
+
+        _ = RefreshSendspinPairingTokenAsync();
+    }
+
+    private async Task RefreshSendspinPairingTokenAsync()
+    {
+        if (_sendspin is null || !_sendspin.IsSupported)
+        {
+            return;
+        }
+
+        try
+        {
+            var token = await _sendspin.GetPairingTokenAsync();
+            DispatchToUi(() =>
+            {
+                if (!string.IsNullOrEmpty(token))
+                {
+                    SendspinPairingToken = token;
+                }
+
+                if (string.IsNullOrEmpty(SendspinClientId) && !string.IsNullOrEmpty(_sendspin.ClientId))
+                {
+                    SendspinClientId = _sendspin.ClientId;
+                }
+
+                OnPropertyChanged(nameof(IsSendspinPaired));
+                OnPropertyChanged(nameof(NeedsSendspinPairing));
+                SendspinStateChanged?.Invoke();
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Failed to refresh Sendspin pairing token.");
+        }
     }
 
     [RelayCommand]
@@ -837,14 +861,14 @@ public sealed partial class SettingsViewModel : PageViewModelBase, IDisposable
     }
 
     [RelayCommand]
-    private void RotateSendspinToken()
+    private async Task RotateSendspinTokenAsync()
     {
         if (_sendspin is null || !_sendspin.IsSupported)
         {
             return;
         }
 
-        var token = _sendspin.RotatePairingToken();
+        var token = await _sendspin.RotatePairingTokenAsync();
         if (!string.IsNullOrEmpty(token))
         {
             SendspinPairingToken = token;

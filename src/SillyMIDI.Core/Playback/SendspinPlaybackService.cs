@@ -21,6 +21,7 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<SendspinPlaybackService> _logger;
     private readonly Lock _initLock = new();
+    private readonly SemaphoreSlim _initGate = new(1, 1);
     private readonly SemaphoreSlim _connectionGate = new(1, 1);
 
     private SendspinClientService? _sendspinClient;
@@ -141,6 +142,29 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
         return builder.Uri;
     }
 
+    private async Task EnsureInitializedAsync(CancellationToken cancellationToken = default)
+    {
+        if (Volatile.Read(ref _disposed) != 0 || !IsSupported || _initialized)
+        {
+            return;
+        }
+
+        await _initGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (Volatile.Read(ref _disposed) != 0 || !IsSupported || _initialized)
+            {
+                return;
+            }
+
+            await Task.Run(InitializeCore, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _initGate.Release();
+        }
+    }
+
     private void EnsureInitialized()
     {
         if (Volatile.Read(ref _disposed) != 0 || !IsSupported || _initialized)
@@ -148,136 +172,157 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
             return;
         }
 
-        lock (_initLock)
+        _initGate.Wait();
+        try
         {
-            if (Volatile.Read(ref _disposed) != 0 || _initialized)
+            if (Volatile.Read(ref _disposed) != 0 || !IsSupported || _initialized)
             {
                 return;
             }
 
-            AudioPipeline? createdPipeline = null;
-            try
-            {
-                var sendspinDir = Path.Combine(_platformPaths.GetConfigDirectory(), "sendspin");
-                Directory.CreateDirectory(sendspinDir);
-
-                var identityStore = new FileSendspinIdentityStore(
-                    Path.Combine(sendspinDir, "identity.key"),
-                    _loggerFactory.CreateLogger<FileSendspinIdentityStore>());
-                _identity = SendspinIdentity.FromStore(identityStore);
-
-                var pairingStore = new FilePairingRecordStore(
-                    Path.Combine(sendspinDir, "pairings.json"),
-                    _loggerFactory.CreateLogger<FilePairingRecordStore>());
-
-                var outputDelayStore = new FileOutputDelayStore(
-                    Path.Combine(sendspinDir, "output_delay.txt"));
-
-                var clockSync = new KalmanClockSynchronizer(
-                    _loggerFactory.CreateLogger<KalmanClockSynchronizer>());
-
-                var decoderFactory = new AudioDecoderFactory(_loggerFactory);
-
-                createdPipeline = new AudioPipeline(
-                    _loggerFactory.CreateLogger<AudioPipeline>(),
-                    decoderFactory,
-                    clockSync,
-                    bufferFactory: (format, sync) => new TimedAudioBuffer(
-                        format,
-                        sync,
-                        AudioBufferCapacityMs,
-                        syncOptions: null,
-                        _loggerFactory.CreateLogger<TimedAudioBuffer>())
-                    {
-                        TargetBufferMilliseconds = 250
-                    },
-                    playerFactory: () =>
-                    {
-                        var player = _audioPlayback.CreatePlayer();
-                        lock (_initLock)
-                        {
-                            _activePlayer = player;
-                        }
-
-                        var preferredDevice = _selectedOutputDeviceId;
-                        if (!string.IsNullOrWhiteSpace(preferredDevice))
-                        {
-                            _ = player.SwitchDeviceAsync(preferredDevice);
-                        }
-
-                        return player;
-                    },
-                    sourceFactory: (buffer, timeFunc) => new SyncCorrectedSampleSource(
-                        buffer,
-                        timeFunc,
-                        logger: _loggerFactory.CreateLogger<SyncCorrectedSampleSource>()),
-                    precisionTimer: null,
-                    waitForConvergence: true,
-                    convergenceTimeoutMs: 5000);
-                _audioPipeline = createdPipeline;
-
-                var capabilities = new ClientCapabilities
-                {
-                    Roles = ["player@v1"],
-                    ClientName = ClientName,
-                    ProductName = "SillyMIDI",
-                    Manufacturer = "TemuWolverine",
-                    SoftwareVersion = typeof(SendspinPlaybackService).Assembly.GetName().Version?.ToString() ?? "1.0.0",
-                    InitialVolume = 100,
-                    InitialMuted = false,
-                    AudioBufferCapacityMs = AudioBufferCapacityMs,
-                    SupportsSetOutputDelay = true,
-                    UnpairedAccessEnabled = false,
-                    AudioFormats = AudioFormatBuilder.BuildFormats(_audioPlayback.Capabilities, preferredCodec: "flac")
-                };
-
-                _sendspinClient = SendspinClientService.CreateForDial(
-                    _loggerFactory,
-                    new SendspinClientOptions
-                    {
-                        Identity = _identity,
-                        PairingRecordStore = pairingStore,
-                        OutputDelayStore = outputDelayStore,
-                        ClockSynchronizer = clockSync,
-                        AudioPipeline = _audioPipeline,
-                        Capabilities = capabilities
-                    });
-
-                _sendspinClient.ConnectionStateChanged += HandleConnectionStateChanged;
-                _sendspinClient.PairingCompleted += HandlePairingCompleted;
-                _sendspinClient.PlayerStateChanged += HandlePlayerStateChanged;
-                _audioPipeline.StateChanged += HandlePipelineStateChanged;
-                _audioPipeline.ErrorOccurred += HandlePipelineError;
-
-                _playerState = AudioPlayerState.Stopped;
-                _lastError = null;
-                _initialized = true;
-                _logger.LogInformation(
-                    "Sendspin playback initialized ({Backend}, ClientId={ClientId}, Name={ClientName}).",
-                    BackendName,
-                    _identity.PeerId,
-                    ClientName);
-            }
-            catch (Exception ex)
-            {
-                if (createdPipeline is not null && _sendspinClient is null)
-                {
-                    _audioPipeline = null;
-                    try
-                    {
-                        _ = Task.Run(async () => await createdPipeline.DisposeAsync().ConfigureAwait(false));
-                    }
-                    catch
-                    {
-                        // Best-effort cleanup of partially initialized pipeline.
-                    }
-                }
-
-                _playerState = AudioPlayerState.Error;
-                _lastError = $"Sendspin initialization failed: {ex.Message}";
-                _logger.LogError(ex, "Failed to initialize Sendspin playback service.");
-            }
+            InitializeCore();
         }
+        finally
+        {
+            _initGate.Release();
+        }
+    }
+
+    private void InitializeCore()
+    {
+        AudioPipeline? createdPipeline = null;
+        try
+        {
+            var sendspinDir = Path.Combine(_platformPaths.GetConfigDirectory(), "sendspin");
+            Directory.CreateDirectory(sendspinDir);
+
+            var identityStore = new FileSendspinIdentityStore(
+                Path.Combine(sendspinDir, "identity.key"),
+                _loggerFactory.CreateLogger<FileSendspinIdentityStore>());
+            _identity = SendspinIdentity.FromStore(identityStore);
+
+            var pairingStore = new FilePairingRecordStore(
+                Path.Combine(sendspinDir, "pairings.json"),
+                _loggerFactory.CreateLogger<FilePairingRecordStore>());
+
+            var outputDelayStore = new FileOutputDelayStore(
+                Path.Combine(sendspinDir, "output_delay.txt"));
+
+            var clockSync = new KalmanClockSynchronizer(
+                _loggerFactory.CreateLogger<KalmanClockSynchronizer>());
+
+            var decoderFactory = new AudioDecoderFactory(_loggerFactory);
+
+            createdPipeline = new AudioPipeline(
+                _loggerFactory.CreateLogger<AudioPipeline>(),
+                decoderFactory,
+                clockSync,
+                bufferFactory: (format, sync) => new TimedAudioBuffer(
+                    format,
+                    sync,
+                    AudioBufferCapacityMs,
+                    syncOptions: null,
+                    _loggerFactory.CreateLogger<TimedAudioBuffer>())
+                {
+                    TargetBufferMilliseconds = 250
+                },
+                playerFactory: () =>
+                {
+                    var player = _audioPlayback.CreatePlayer();
+                    lock (_initLock)
+                    {
+                        _activePlayer = player;
+                    }
+
+                    var preferredDevice = _selectedOutputDeviceId;
+                    if (!string.IsNullOrWhiteSpace(preferredDevice))
+                    {
+                        _ = player.SwitchDeviceAsync(preferredDevice);
+                    }
+
+                    return player;
+                },
+                sourceFactory: (buffer, timeFunc) => new SyncCorrectedSampleSource(
+                    buffer,
+                    timeFunc,
+                    logger: _loggerFactory.CreateLogger<SyncCorrectedSampleSource>()),
+                precisionTimer: null,
+                waitForConvergence: true,
+                convergenceTimeoutMs: 5000);
+            _audioPipeline = createdPipeline;
+
+            var capabilities = new ClientCapabilities
+            {
+                Roles = ["player@v1"],
+                ClientName = ClientName,
+                ProductName = "SillyMIDI",
+                Manufacturer = "TemuWolverine",
+                SoftwareVersion = typeof(SendspinPlaybackService).Assembly.GetName().Version?.ToString() ?? "1.0.0",
+                InitialVolume = 100,
+                InitialMuted = false,
+                AudioBufferCapacityMs = AudioBufferCapacityMs,
+                SupportsSetOutputDelay = true,
+                UnpairedAccessEnabled = false,
+                AudioFormats = AudioFormatBuilder.BuildFormats(_audioPlayback.Capabilities, preferredCodec: "flac")
+            };
+
+            _sendspinClient = SendspinClientService.CreateForDial(
+                _loggerFactory,
+                new SendspinClientOptions
+                {
+                    Identity = _identity,
+                    PairingRecordStore = pairingStore,
+                    OutputDelayStore = outputDelayStore,
+                    ClockSynchronizer = clockSync,
+                    AudioPipeline = _audioPipeline,
+                    Capabilities = capabilities
+                });
+
+            _sendspinClient.ConnectionStateChanged += HandleConnectionStateChanged;
+            _sendspinClient.PairingCompleted += HandlePairingCompleted;
+            _sendspinClient.PlayerStateChanged += HandlePlayerStateChanged;
+            _audioPipeline.StateChanged += HandlePipelineStateChanged;
+            _audioPipeline.ErrorOccurred += HandlePipelineError;
+
+            _playerState = AudioPlayerState.Stopped;
+            _lastError = null;
+            _initialized = true;
+            _logger.LogInformation(
+                "Sendspin playback initialized ({Backend}, ClientId={ClientId}, Name={ClientName}).",
+                BackendName,
+                _identity.PeerId,
+                ClientName);
+        }
+        catch (Exception ex)
+        {
+            if (createdPipeline is not null && _sendspinClient is null)
+            {
+                _audioPipeline = null;
+                try
+                {
+                    _ = Task.Run(async () => await createdPipeline.DisposeAsync().ConfigureAwait(false));
+                }
+                catch
+                {
+                    // Best-effort cleanup of partially initialized pipeline.
+                }
+            }
+
+            _playerState = AudioPlayerState.Error;
+            _lastError = $"Sendspin initialization failed: {ex.Message}";
+            _logger.LogError(ex, "Failed to initialize Sendspin playback service.");
+        }
+    }
+
+    public async Task<string?> GetPairingTokenAsync(CancellationToken cancellationToken = default)
+    {
+        if (!IsSupported || Volatile.Read(ref _disposed) != 0)
+        {
+            return null;
+        }
+
+        await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
+        return ReadPairingTokenCore();
     }
 
     public string? GetPairingToken()
@@ -288,6 +333,11 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
         }
 
         EnsureInitialized();
+        return ReadPairingTokenCore();
+    }
+
+    private string? ReadPairingTokenCore()
+    {
         try
         {
             return _sendspinClient?.EnsurePairingPsk();
@@ -301,6 +351,17 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
         }
     }
 
+    public async Task<string?> RotatePairingTokenAsync(CancellationToken cancellationToken = default)
+    {
+        if (!IsSupported || Volatile.Read(ref _disposed) != 0)
+        {
+            return null;
+        }
+
+        await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
+        return RotatePairingTokenCore();
+    }
+
     public string? RotatePairingToken()
     {
         if (!IsSupported || Volatile.Read(ref _disposed) != 0)
@@ -309,6 +370,11 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
         }
 
         EnsureInitialized();
+        return RotatePairingTokenCore();
+    }
+
+    private string? RotatePairingTokenCore()
+    {
         try
         {
             var token = _sendspinClient?.RotatePairingPsk();
@@ -368,7 +434,7 @@ public sealed class SendspinPlaybackService : ISendspinPlaybackService
                     return;
                 }
 
-                EnsureInitialized();
+                await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
                 if (_sendspinClient is null)
                 {
                     RaiseStateChanged();

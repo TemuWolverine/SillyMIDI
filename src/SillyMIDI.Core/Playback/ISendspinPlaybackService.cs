@@ -26,6 +26,8 @@ public interface ISendspinPlaybackService : IDisposable, IAsyncDisposable
     Task SetOutputDeviceAsync(string? deviceId, CancellationToken cancellationToken = default) => Task.CompletedTask;
     string? GetPairingToken();
     string? RotatePairingToken();
+    Task<string?> GetPairingTokenAsync(CancellationToken cancellationToken = default) => Task.FromResult(GetPairingToken());
+    Task<string?> RotatePairingTokenAsync(CancellationToken cancellationToken = default) => Task.FromResult(RotatePairingToken());
     bool IsThisDevice(Player? player);
     Task ConnectAsync(
         string serverUrl,
