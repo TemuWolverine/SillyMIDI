@@ -41,6 +41,7 @@ public interface IMusicAssistantService
     Task SetGroupMuteAsync(string playerId, bool muted);
     Task AddPlayerToGroupAsync(string targetPlayerId, string memberPlayerId);
     Task RemovePlayerFromGroupAsync(string targetPlayerId, string memberPlayerId);
+    Task TransferQueueAsync(string sourceQueueId, string targetQueueId, bool? autoPlay = null, CancellationToken cancellationToken = default) => Task.CompletedTask;
     Task SetShuffleAsync(string queueId, bool shuffleEnabled);
     Task SetRepeatAsync(string queueId, RepeatMode repeatMode);
     Task SetCrossfadeAsync(string queueId, bool enabled);

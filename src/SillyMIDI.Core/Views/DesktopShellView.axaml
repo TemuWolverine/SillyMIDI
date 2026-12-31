@@ -368,6 +368,45 @@
               </Grid>
             </Border>
 
+            <!-- Slim dismissible remote player prompt banner -->
+            <Border DockPanel.Dock="Top"
+                    IsVisible="{Binding ShowRemotePlayerPrompt}"
+                    Margin="16,10,16,0"
+                    Padding="14,10"
+                    CornerRadius="16"
+                    Background="{DynamicResource SecondaryContainer}">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                <PathIcon Grid.Column="0"
+                          Data="{DynamicResource IconSpeaker}"
+                          Width="20"
+                          Height="20"
+                          Foreground="{DynamicResource OnSecondaryContainer}"
+                          VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1"
+                           Classes="BodySmall"
+                           Text="{Binding RemotePlayerPromptText}"
+                           Foreground="{DynamicResource OnSecondaryContainer}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center" />
+                <StackPanel Grid.Column="2"
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            VerticalAlignment="Center">
+                  <Button Classes="Filled"
+                          Content="Join group"
+                          Command="{Binding JoinRemotePlayerGroupCommand}"
+                          IsVisible="{Binding CanJoinRemotePlayerGroup}" />
+                  <Button Classes="FilledTonal"
+                          Content="Transfer here"
+                          Command="{Binding TransferQueueToThisDeviceCommand}" />
+                  <Button Classes="Text"
+                          Content="Dismiss"
+                          Command="{Binding DismissRemotePlayerPromptCommand}"
+                          Foreground="{DynamicResource OnSecondaryContainer}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+
             <!-- Slim dismissible playback error banner -->
             <Border DockPanel.Dock="Top"
                     IsVisible="{Binding PlaybackBar.HasStatusError}"

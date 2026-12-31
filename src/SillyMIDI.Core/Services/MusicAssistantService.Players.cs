@@ -111,6 +111,12 @@ public sealed partial class MusicAssistantService
         _logger.LogInformation("Removed player {MemberPlayerId} from group {TargetPlayerId}.", memberPlayerId, targetPlayerId);
     }
 
+    public async Task TransferQueueAsync(string sourceQueueId, string targetQueueId, bool? autoPlay = null, CancellationToken cancellationToken = default)
+    {
+        await RequireWs().PlayerQueuesTransferAsync(sourceQueueId, targetQueueId, autoPlay: autoPlay, cancellationToken: cancellationToken).ConfigureAwait(false);
+        _logger.LogInformation("Transferred queue from {SourceQueueId} to {TargetQueueId} (autoPlay={AutoPlay}).", sourceQueueId, targetQueueId, autoPlay);
+    }
+
     public async Task SetShuffleAsync(string queueId, bool shuffleEnabled)
     {
         await RequireWs().PlayerQueuesShuffleAsync(queueId, shuffleEnabled).ConfigureAwait(false);

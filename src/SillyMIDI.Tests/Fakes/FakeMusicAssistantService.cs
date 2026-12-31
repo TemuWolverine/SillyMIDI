@@ -95,6 +95,7 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
     public List<(string PlayerId, bool Muted)> GroupMuteCalls { get; } = [];
     public List<(string TargetPlayerId, string MemberPlayerId)> AddedToGroupCalls { get; } = [];
     public List<(string TargetPlayerId, string MemberPlayerId)> RemovedFromGroupCalls { get; } = [];
+    public List<(string SourceQueueId, string TargetQueueId, bool? AutoPlay)> TransferQueueCalls { get; } = [];
 
     public Task SetVolumeAsync(string playerId, int volumeLevel)
     {
@@ -129,6 +130,12 @@ internal sealed class FakeMusicAssistantService : IMusicAssistantService
     public Task RemovePlayerFromGroupAsync(string targetPlayerId, string memberPlayerId)
     {
         RemovedFromGroupCalls.Add((targetPlayerId, memberPlayerId));
+        return Task.CompletedTask;
+    }
+
+    public Task TransferQueueAsync(string sourceQueueId, string targetQueueId, bool? autoPlay = null, CancellationToken cancellationToken = default)
+    {
+        TransferQueueCalls.Add((sourceQueueId, targetQueueId, autoPlay));
         return Task.CompletedTask;
     }
     public bool LastCrossfadeEnabled { get; private set; }

@@ -113,6 +113,44 @@
           </StackPanel>
         </Grid>
 
+        <!-- Slim dismissible remote player prompt banner -->
+        <Border DockPanel.Dock="Top"
+                IsVisible="{Binding ShowRemotePlayerPrompt}"
+                Margin="12,6,12,0"
+                Padding="12,8"
+                CornerRadius="12"
+                Background="{DynamicResource SecondaryContainer}">
+          <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <PathIcon Grid.Column="0"
+                        Data="{DynamicResource IconSpeaker}"
+                        Width="18"
+                        Height="18"
+                        Foreground="{DynamicResource OnSecondaryContainer}"
+                        VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1"
+                         Classes="BodySmall"
+                         Text="{Binding RemotePlayerPromptText}"
+                         Foreground="{DynamicResource OnSecondaryContainer}"
+                         TextWrapping="Wrap"
+                         VerticalAlignment="Center" />
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+              <Button Classes="Filled"
+                      Content="Join group"
+                      Command="{Binding JoinRemotePlayerGroupCommand}"
+                      IsVisible="{Binding CanJoinRemotePlayerGroup}" />
+              <Button Classes="FilledTonal"
+                      Content="Transfer here"
+                      Command="{Binding TransferQueueToThisDeviceCommand}" />
+              <Button Classes="Text"
+                      Content="Dismiss"
+                      Command="{Binding DismissRemotePlayerPromptCommand}"
+                      Foreground="{DynamicResource OnSecondaryContainer}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
         <!-- Slim dismissible playback error banner -->
         <Border DockPanel.Dock="Top"
                 IsVisible="{Binding PlaybackBar.HasStatusError}"

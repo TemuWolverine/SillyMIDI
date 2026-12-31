@@ -21,7 +21,7 @@ public sealed class MainWindowViewModelTests
     }
 
     private static (MainWindowViewModel ViewModel, AppConfigService ConfigService, ArtworkBytesService Artwork, PlaybackBarViewModel PlaybackBar, FakeMusicAssistantService Service)
-        CreateShellWithService(string configPath, FakeUpdateService updates)
+        CreateShellWithService(string configPath, FakeUpdateService updates, FakeSendspinPlaybackService? sendspin = null)
     {
         var configService = new AppConfigService(new AppConfigStore(configPath));
         var fakeService = new FakeMusicAssistantService();
@@ -56,7 +56,8 @@ public sealed class MainWindowViewModelTests
             login,
             playbackBar,
             settings,
-            libraryFactory);
+            libraryFactory,
+            sendspin: sendspin);
 
         return (vm, configService, artwork, playbackBar, fakeService);
     }
@@ -699,6 +700,143 @@ public sealed class MainWindowViewModelTests
                 Assert.IsType<HomeViewModel>(vm.CurrentPage);
 
                 Assert.Equal("Still Playing", pb.TrackTitle);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task RemotePlayerPrompt_ShowsForRemotePlayer_SupportsJoinTransferAndDismiss()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"sillymidi-test-{Guid.NewGuid()}");
+        var tempPath = Path.Combine(tempDir, "config.json");
+        try
+        {
+            await new AppConfigStore(tempPath).SaveAsync(new AppConfig
+            {
+                ServerUrl = "10.0.1.20:8095",
+                AuthToken = "tok-123",
+                AutoCheckForUpdates = false,
+                DynamicColorEnabled = false,
+                LastSelectedPlayerId = "p_living"
+            });
+
+            using var sendspin = new FakeSendspinPlaybackService
+            {
+                ClientId = "p_local",
+                ClientName = "This Device",
+                IsSupported = true
+            };
+            var (vm, cfg, art, pb, fake) = CreateShellWithService(tempPath, new FakeUpdateService(), sendspin);
+            fake.PlayersToReturn =
+            [
+                new Player
+                {
+                    PlayerId = "p_living",
+                    DisplayName = "Living Room",
+                    Available = true,
+                    PlaybackState = PlaybackState.Playing,
+                    CanGroupWith = ["p_local"],
+                    SupportedFeatures = [PlayerFeature.SetMembers]
+                },
+                new Player
+                {
+                    PlayerId = "p_kitchen",
+                    DisplayName = "Kitchen",
+                    Available = true,
+                    PlaybackState = PlaybackState.Playing,
+                    CanGroupWith = []
+                },
+                new Player
+                {
+                    PlayerId = "p_local",
+                    DisplayName = "This Device",
+                    Available = true
+                }
+            ];
+            fake.ActiveQueueToReturn = new PlayerQueue
+            {
+                QueueId = "q1",
+                Items = 3
+            };
+
+            using (vm)
+            using (cfg)
+            using (art)
+            using (pb)
+            {
+                await vm.InitializeAsync();
+
+                // Controlling Living Room (remote, playing, queue non-empty, groupable with local)
+                Assert.True(vm.ShowRemotePlayerPrompt);
+                Assert.True(vm.CanJoinRemotePlayerGroup);
+                Assert.Contains("Living Room", vm.RemotePlayerPromptText);
+                Assert.Contains("Join this group or transfer the queue", vm.RemotePlayerPromptText);
+
+                // Hidden when paused even with queue items
+                pb.IsPlaying = false;
+                Assert.False(vm.ShowRemotePlayerPrompt);
+                pb.IsPlaying = true;
+                Assert.True(vm.ShowRemotePlayerPrompt);
+
+                // Hidden when queue is empty even if playing
+                var savedQueue = pb.ActiveQueue;
+                pb.ActiveQueue = new PlayerQueue { QueueId = "q1", Items = 0 };
+                Assert.False(vm.ShowRemotePlayerPrompt);
+                pb.ActiveQueue = savedQueue;
+                Assert.True(vm.ShowRemotePlayerPrompt);
+
+                // Join group calls AddPlayerToGroupAsync
+                await vm.JoinRemotePlayerGroupCommand.ExecuteAsync(null);
+                Assert.Contains(("p_living", "p_local"), fake.AddedToGroupCalls);
+
+                // Once local joins the group, prompt hides
+                fake.RaisePlayerUpdated(new Player
+                {
+                    PlayerId = "p_local",
+                    DisplayName = "This Device",
+                    Available = true,
+                    SyncedTo = "p_living"
+                });
+                Assert.False(vm.ShowRemotePlayerPrompt);
+
+                // Switch to Kitchen (remote, not groupable with local)
+                var kitchen = pb.Players.Single(p => p.PlayerId == "p_kitchen");
+                await pb.SelectPlayerCommand.ExecuteAsync(kitchen);
+                Assert.True(vm.ShowRemotePlayerPrompt);
+                Assert.False(vm.CanJoinRemotePlayerGroup);
+                Assert.Contains("Transfer the queue to this device", vm.RemotePlayerPromptText);
+
+                // Dismiss hides prompt for Kitchen
+                vm.DismissRemotePlayerPromptCommand.Execute(null);
+                Assert.False(vm.ShowRemotePlayerPrompt);
+
+                // Switching back to Living Room stays hidden while local is still synced to it
+                var living = pb.Players.Single(p => p.PlayerId == "p_living");
+                await pb.SelectPlayerCommand.ExecuteAsync(living);
+                Assert.False(vm.ShowRemotePlayerPrompt);
+
+                // Once local leaves the group, prompt shows again for Living Room
+                fake.RaisePlayerUpdated(new Player
+                {
+                    PlayerId = "p_local",
+                    DisplayName = "This Device",
+                    Available = true
+                });
+                Assert.True(vm.ShowRemotePlayerPrompt);
+
+                // Transfer queue to this device and switch selection to local player
+                var expectedSourceQueueId = pb.ActiveQueueId!;
+                await vm.TransferQueueToThisDeviceCommand.ExecuteAsync(null);
+                Assert.Contains((expectedSourceQueueId, "p_local", null), fake.TransferQueueCalls);
+                Assert.Equal("p_local", pb.SelectedPlayer?.PlayerId);
+                Assert.False(vm.ShowRemotePlayerPrompt);
             }
         }
         finally

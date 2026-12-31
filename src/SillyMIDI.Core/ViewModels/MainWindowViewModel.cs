@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows.Input;
 using Avalonia;
@@ -35,6 +36,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
 
     private bool _updateBannerDismissed;
     private bool _sendspinBannerDismissed;
+    private string? _dismissedRemotePlayerPromptForPlayerId;
+    private PlayerItemViewModel? _observedLocalPlayer;
     private bool _syncingConfig;
     private HomeViewModel? _homeViewModel;
     private SearchViewModel? _searchViewModel;
@@ -108,6 +111,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
         PlaybackBar.NowPlayingRequested += OnNowPlayingRequested;
         PlaybackBar.QueueDrawerToggleRequested += OnQueueDrawerToggleRequested;
         PlaybackBar.PropertyChanged += OnPlaybackBarPropertyChanged;
+        PlaybackBar.Players.CollectionChanged += OnPlayersCollectionChanged;
         _service.Reconnected += OnServiceReconnected;
         _navigation.StateChanged += OnNavigationStateChanged;
         _navigation.FavoriteChanged += OnFavoriteChanged;
@@ -328,6 +332,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
     public partial bool ShowSendspinPairingBanner { get; set; }
 
     [ObservableProperty]
+    public partial bool ShowRemotePlayerPrompt { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanJoinRemotePlayerGroup { get; set; }
+
+    [ObservableProperty]
+    public partial string RemotePlayerPromptText { get; set; } = string.Empty;
+
+    [ObservableProperty]
     public partial string UpdateBannerText { get; set; } = string.Empty;
 
     [ObservableProperty]
@@ -340,6 +353,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
     {
         UpdateWindowTitle();
         RaiseShellModePropertiesChanged();
+        UpdateRemotePlayerPrompt();
     }
 
     partial void OnIsSidebarExpandedChanged(bool value)
@@ -580,6 +594,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
         IsSettingsSelected = true;
         ShowUpdateBanner = false;
         ShowSendspinPairingBanner = false;
+        ShowRemotePlayerPrompt = false;
         _navigation.NavigateTo(Settings, initialize: false);
         _ = Settings.InitializeAsync();
     }
@@ -596,6 +611,53 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
     {
         _sendspinBannerDismissed = true;
         ShowSendspinPairingBanner = false;
+    }
+
+    [RelayCommand]
+    private void DismissRemotePlayerPrompt()
+    {
+        _dismissedRemotePlayerPromptForPlayerId = PlaybackBar.SelectedPlayer?.PlayerId;
+        ShowRemotePlayerPrompt = false;
+    }
+
+    [RelayCommand]
+    private async Task JoinRemotePlayerGroupAsync()
+    {
+        var localPlayer = FindLocalPlayer();
+        if (localPlayer is null || !localPlayer.CanToggleGroupMembership || localPlayer.IsInCurrentGroup)
+        {
+            return;
+        }
+
+        await PlaybackBar.TogglePlayerGroupMembershipCommand.ExecuteAsync(localPlayer);
+        UpdateRemotePlayerPrompt();
+    }
+
+    [RelayCommand]
+    private async Task TransferQueueToThisDeviceAsync()
+    {
+        var localPlayer = FindLocalPlayer();
+        var sourceQueueId = PlaybackBar.ActiveQueueId;
+        if (localPlayer is null || string.IsNullOrEmpty(sourceQueueId) ||
+            string.Equals(sourceQueueId, localPlayer.PlayerId, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        try
+        {
+            await _service.TransferQueueAsync(sourceQueueId, localPlayer.PlayerId);
+            await PlaybackBar.SelectPlayerCommand.ExecuteAsync(localPlayer);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not transfer queue from {SourceQueueId} to {TargetPlayerId}.", sourceQueueId, localPlayer.PlayerId);
+            PlaybackBar.StatusError = ex.Message;
+        }
+        finally
+        {
+            UpdateRemotePlayerPrompt();
+        }
     }
 
     [RelayCommand]
@@ -672,6 +734,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
         else if (ReferenceEquals(CurrentPage, Settings))
             ActiveMobileTab = MobileTab.Settings;
         UpdateSendspinPairingBanner();
+        UpdateRemotePlayerPrompt();
     }
 
     private void OnFavoriteChanged(SillyMIDI.MusicAssistant.Models.MediaItemBase item)
@@ -734,7 +797,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
         ShowUpdateBanner = !_updateBannerDismissed && CurrentPage != Settings;
     }
 
-    private void OnSendspinStateChanged() => UpdateSendspinPairingBanner();
+    private void OnSendspinStateChanged()
+    {
+        UpdateSendspinPairingBanner();
+        UpdateRemotePlayerPrompt();
+    }
 
     private void UpdateSendspinPairingBanner()
     {
@@ -743,6 +810,89 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
             !_sendspinBannerDismissed &&
             CurrentPage != Settings &&
             Settings.NeedsSendspinPairing;
+    }
+
+    private PlayerItemViewModel? FindLocalPlayer() =>
+        _sendspin is null
+            ? null
+            : PlaybackBar.Players.FirstOrDefault(p => _sendspin.IsThisDevice(p.Model));
+
+    private void SetObservedLocalPlayer(PlayerItemViewModel? localPlayer)
+    {
+        if (ReferenceEquals(_observedLocalPlayer, localPlayer))
+        {
+            return;
+        }
+
+        if (_observedLocalPlayer is not null)
+        {
+            _observedLocalPlayer.PropertyChanged -= OnObservedLocalPlayerPropertyChanged;
+        }
+
+        _observedLocalPlayer = localPlayer;
+        if (_observedLocalPlayer is not null)
+        {
+            _observedLocalPlayer.PropertyChanged += OnObservedLocalPlayerPropertyChanged;
+        }
+    }
+
+    private void OnObservedLocalPlayerPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(e.PropertyName) ||
+            e.PropertyName is nameof(PlayerItemViewModel.IsInCurrentGroup)
+                or nameof(PlayerItemViewModel.CanToggleGroupMembership))
+        {
+            UpdateRemotePlayerPrompt();
+        }
+    }
+
+    private void OnPlayersCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+        UpdateRemotePlayerPrompt();
+
+    private void UpdateRemotePlayerPrompt()
+    {
+        UiThread.PostOrInvoke(() =>
+        {
+            var localPlayer = FindLocalPlayer();
+            SetObservedLocalPlayer(localPlayer);
+
+            var selected = PlaybackBar.SelectedPlayer;
+            if (!IsAuthenticated ||
+                CurrentPage == Settings ||
+                _sendspin is null ||
+                selected is null ||
+                localPlayer is null ||
+                _sendspin.IsThisDevice(selected.Model))
+            {
+                if (selected is not null && _sendspin?.IsThisDevice(selected.Model) == true)
+                {
+                    _dismissedRemotePlayerPromptForPlayerId = null;
+                }
+
+                CanJoinRemotePlayerGroup = false;
+                ShowRemotePlayerPrompt = false;
+                RemotePlayerPromptText = string.Empty;
+                return;
+            }
+
+            var hasQueueContent = PlaybackBar.ActiveQueue is { Items: > 0 } ||
+                                  PlaybackBar.ActiveQueue?.CurrentItem is not null;
+            if (localPlayer.IsInCurrentGroup ||
+                !PlaybackBar.IsPlaying ||
+                !hasQueueContent ||
+                string.Equals(_dismissedRemotePlayerPromptForPlayerId, selected.PlayerId, StringComparison.Ordinal))
+            {
+                CanJoinRemotePlayerGroup = false;
+                ShowRemotePlayerPrompt = false;
+                return;
+            }
+
+            CanJoinRemotePlayerGroup = localPlayer.CanToggleGroupMembership;
+            RemotePlayerPromptText = CanJoinRemotePlayerGroup
+                ? $"Controlling {selected.DisplayName}. Join this group or transfer the queue to this device?"
+                : $"Controlling {selected.DisplayName}. Transfer the queue to this device?";
+            ShowRemotePlayerPrompt = true;
+        });
     }
 
     [RelayCommand]
@@ -778,6 +928,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
         ResetLibraryViewModels();
         IsSettingsSelected = false;
         IsQueueDrawerOpen = false;
+        _dismissedRemotePlayerPromptForPlayerId = null;
+        SetObservedLocalPlayer(null);
+        CanJoinRemotePlayerGroup = false;
+        ShowRemotePlayerPrompt = false;
+        RemotePlayerPromptText = string.Empty;
         IsAuthenticated = false;
         Settings.UpdateConnectionInfo(null, null);
 
@@ -828,6 +983,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
         {
             UpdateWindowTitle();
         }
+
+        if (string.IsNullOrEmpty(e.PropertyName) ||
+            e.PropertyName is nameof(PlaybackBarViewModel.SelectedPlayer)
+                or nameof(PlaybackBarViewModel.SelectedPlayerLabel)
+                or nameof(PlaybackBarViewModel.HasSelectedPlayer)
+                or nameof(PlaybackBarViewModel.IsGroupActive)
+                or nameof(PlaybackBarViewModel.ActiveGroupMemberCount)
+                or nameof(PlaybackBarViewModel.IsPlaying)
+                or nameof(PlaybackBarViewModel.ActiveQueue))
+        {
+            UpdateRemotePlayerPrompt();
+        }
     }
 
     private string ComputeWindowTitle()
@@ -859,6 +1026,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IQueueItemHo
         PlaybackBar.NowPlayingRequested -= OnNowPlayingRequested;
         PlaybackBar.QueueDrawerToggleRequested -= OnQueueDrawerToggleRequested;
         PlaybackBar.PropertyChanged -= OnPlaybackBarPropertyChanged;
+        PlaybackBar.Players.CollectionChanged -= OnPlayersCollectionChanged;
+        SetObservedLocalPlayer(null);
         _service.Reconnected -= OnServiceReconnected;
         _navigation.StateChanged -= OnNavigationStateChanged;
         _navigation.FavoriteChanged -= OnFavoriteChanged;
