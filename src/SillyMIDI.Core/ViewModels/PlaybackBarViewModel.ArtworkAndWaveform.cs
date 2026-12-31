@@ -199,110 +199,11 @@ public sealed partial class PlaybackBarViewModel
 
     private void UpdateArtworkUrl(string? url)
     {
-        if (string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal))
+        if (_artworkPalette.TrySetUrl(url))
         {
-            return;
-        }
-
-        _lastArtworkUrl = url;
-        ArtworkUrl = url;
-        _ = ApplyArtworkDynamicColorAsync(url);
-    }
-
-    private async Task ApplyArtworkDynamicColorAsync(string? url)
-    {
-        _artworkColorCts?.Cancel();
-        _artworkColorCts?.Dispose();
-        _artworkColorCts = null;
-
-        if (string.IsNullOrWhiteSpace(url))
-        {
-            _artworkColors.Clear();
-            _dynamicColor.Clear();
-            return;
-        }
-
-        var cts = new CancellationTokenSource();
-        var token = cts.Token;
-        _artworkColorCts = cts;
-
-        byte[]? imageBytes;
-        try
-        {
-            imageBytes = await _artworkBytes.GetImageBytesAsync(url, token);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        if (imageBytes is null || token.IsCancellationRequested || !string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        var applyDynamicTheme = _configService.Current.DynamicColorEnabled;
-        (ArtworkColorSet? colorSet, DynamicPalette? palette) extractedPair;
-        try
-        {
-            extractedPair = await Task.Run(() =>
-            {
-                token.ThrowIfCancellationRequested();
-                var extracted = _artworkColors.ExtractColors(imageBytes);
-                if (!applyDynamicTheme)
-                {
-                    return (extracted, (DynamicPalette?)null);
-                }
-
-                var seed = DynamicColorService.SelectVibrantSeed(extracted);
-                return (extracted, seed is null ? null : DynamicColorService.GeneratePalette(seed.Value));
-            }, token);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        if (token.IsCancellationRequested || !string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        var (colorSet, palette) = extractedPair;
-
-        void ApplyOnUi()
-        {
-            if (token.IsCancellationRequested || !string.Equals(_lastArtworkUrl, url, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            if (colorSet is null || colorSet.IsEmpty)
-            {
-                _artworkColors.Clear();
-            }
-            else
-            {
-                _artworkColors.ApplyColorSet(colorSet);
-            }
-
-            if (!_configService.Current.DynamicColorEnabled || palette is null)
-            {
-                _dynamicColor.Clear();
-            }
-            else
-            {
-                _dynamicColor.ApplyPalette(palette);
-            }
-        }
-
-        if (Application.Current is null)
-        {
-            ApplyOnUi();
-        }
-        else
-        {
-            Dispatcher.UIThread.Post(ApplyOnUi);
+            ArtworkUrl = url;
         }
     }
+
+    private Task ApplyArtworkDynamicColorAsync(string? url) => _artworkPalette.ApplyAsync(url);
 }

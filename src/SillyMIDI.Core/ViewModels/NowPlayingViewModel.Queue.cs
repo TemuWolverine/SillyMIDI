@@ -155,6 +155,11 @@ public sealed partial class NowPlayingViewModel
         try
         {
             await _service.RemoveQueueItemAsync(queueId, target);
+            if (_isDisposed || !string.Equals(_playbackBar.ActiveQueueId, queueId, StringComparison.Ordinal))
+            {
+                return;
+            }
+
             QueueItems.Remove(item);
             HasQueueItems = QueueItems.Count > 0;
             UpdateQueueHighlight();

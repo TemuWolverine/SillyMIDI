@@ -195,66 +195,16 @@ public sealed partial class NowPlayingViewModel
             return;
         }
 
-        var adjusted = Math.Max(0, elapsedSeconds + LyricsOffsetSeconds);
-        var nextIndex = LrcParser.FindActiveLineIndex(_parsedLines, TimeSpan.FromSeconds(adjusted));
-        var prev = ActiveLyricIndex;
-        if (nextIndex == prev)
+        var nextIndex = LyricsHighlighter.UpdateHighlight(
+            _parsedLines,
+            LyricLines,
+            ActiveLyricIndex,
+            elapsedSeconds,
+            LyricsOffsetSeconds);
+
+        if (nextIndex == ActiveLyricIndex)
         {
             return;
-        }
-
-        if (prev >= 0 && prev < LyricLines.Count && nextIndex == prev + 1 && nextIndex < LyricLines.Count)
-        {
-            LyricLines[prev].IsActive = false;
-            LyricLines[prev].IsPast = true;
-            LyricLines[nextIndex].IsPast = false;
-            LyricLines[nextIndex].IsActive = true;
-        }
-        else
-        {
-            if (prev >= 0 && prev < LyricLines.Count)
-            {
-                LyricLines[prev].IsActive = false;
-            }
-
-            if (nextIndex >= 0 && nextIndex < LyricLines.Count)
-            {
-                LyricLines[nextIndex].IsActive = true;
-                LyricLines[nextIndex].IsPast = false;
-            }
-
-            if (prev < 0)
-            {
-                var limit = Math.Min(nextIndex, LyricLines.Count);
-                for (var i = 0; i < limit; i++)
-                {
-                    LyricLines[i].IsPast = true;
-                }
-            }
-            else if (nextIndex < 0)
-            {
-                var limit = Math.Min(prev, LyricLines.Count - 1);
-                for (var i = 0; i <= limit; i++)
-                {
-                    LyricLines[i].IsPast = false;
-                }
-            }
-            else if (nextIndex > prev)
-            {
-                var limit = Math.Min(nextIndex, LyricLines.Count);
-                for (var i = prev; i < limit; i++)
-                {
-                    LyricLines[i].IsPast = true;
-                }
-            }
-            else
-            {
-                var limit = Math.Min(prev, LyricLines.Count - 1);
-                for (var i = nextIndex; i <= limit; i++)
-                {
-                    LyricLines[i].IsPast = false;
-                }
-            }
         }
 
         ActiveLyricIndex = nextIndex;

@@ -18,14 +18,6 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     public static readonly TimeSpan DefaultWaveformRetryDelay = TimeSpan.FromSeconds(15);
     public static readonly TimeSpan DefaultVolumeThrottleInterval = TimeSpan.FromMilliseconds(75);
 
-    private sealed class VolumeThrottleSlot
-    {
-        public int LastSentVolume = -1;
-        public DateTimeOffset LastSentUtc = DateTimeOffset.MinValue;
-        public int? PendingVolume;
-        public CancellationTokenSource? PendingCts;
-    }
-
     private readonly IMusicAssistantService _service;
     private readonly ArtworkBytesService _artworkBytes;
     private readonly IArtworkColorService _artworkColors;
@@ -33,20 +25,15 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     private readonly IAppConfigService _configService;
     private readonly ILogger<PlaybackBarViewModel> _logger;
     private readonly Dictionary<string, PlayerItemViewModel> _playersById = new(StringComparer.Ordinal);
-    private readonly Lock _volumeThrottleLock = new();
-    private readonly Dictionary<string, VolumeThrottleSlot> _volumeSlots = new(StringComparer.Ordinal);
+    private readonly SleepTimerController _sleepTimerController;
+    private readonly VolumeThrottleController _volumeThrottle;
+    private readonly ArtworkPaletteCoordinator _artworkPalette;
     private DispatcherTimer? _progressTimer;
-    private DispatcherTimer? _sleepTimer;
-    private DateTimeOffset? _sleepDeadlineUtc;
-    private SleepTimerMode? _sleepTimerMode;
     private bool _lastDynamicColorEnabled;
-    private bool _isDisposed;
 
-    private string? _lastArtworkUrl;
     private string? _lastWaveformTrackKey;
     private string? _preferredPlayerId;
     private CancellationTokenSource? _waveformCts;
-    private CancellationTokenSource? _artworkColorCts;
     private bool _suppressVolumeSend;
     private bool _suppressProgressSync;
     private bool _isUserSeeking;
@@ -76,6 +63,17 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         _lastDynamicColorEnabled = configService.Current.DynamicColorEnabled;
         ShowRemainingTime = configService.Current.ShowRemainingTime;
 
+        _sleepTimerController = new SleepTimerController(
+            _service,
+            (active, text) =>
+            {
+                IsSleepTimerActive = active;
+                SleepTimerText = text;
+            },
+            SetStatusErrorOnUi);
+        _volumeThrottle = new VolumeThrottleController(_service, SetStatusErrorOnUi, DefaultVolumeThrottleInterval);
+        _artworkPalette = new ArtworkPaletteCoordinator(_artworkBytes, _artworkColors, _dynamicColor, _configService, _logger);
+
         _service.PlayerUpdated += OnPlayerUpdated;
         _service.PlayerRemoved += OnPlayerRemoved;
         _service.QueueUpdated += OnQueueUpdated;
@@ -99,7 +97,11 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     public IArtworkColorService ArtworkColors => _artworkColors;
 
     public TimeSpan WaveformRetryDelay { get; set; } = DefaultWaveformRetryDelay;
-    public TimeSpan VolumeThrottleInterval { get; set; } = DefaultVolumeThrottleInterval;
+    public TimeSpan VolumeThrottleInterval
+    {
+        get => _volumeThrottle.Interval;
+        set => _volumeThrottle.Interval = value;
+    }
 
     public BulkObservableCollection<PlayerItemViewModel> Players { get; } = [];
 
@@ -815,190 +817,22 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    public async Task SetSleepTimerMinutesAsync(int minutes)
-    {
-        if (minutes <= 0)
-        {
-            await CancelSleepTimerAsync();
-            return;
-        }
-
-        if (SelectedPlayer is null)
-        {
-            return;
-        }
-
-        var playerId = SelectedPlayer.PlayerId;
-        try
-        {
-            var expiresAt = await _service.SetSleepTimerAsync(playerId, seconds: minutes * 60, mode: SleepTimerMode.Duration);
-            ApplyServerSleepTimer(expiresAt ?? (DateTimeOffset.UtcNow.AddMinutes(minutes).ToUnixTimeMilliseconds() / 1000.0), SleepTimerMode.Duration);
-        }
-        catch (Exception ex)
-        {
-            SetStatusErrorOnUi($"Failed to set sleep timer: {ex.Message}");
-        }
-    }
+    public Task SetSleepTimerMinutesAsync(int minutes) =>
+        _sleepTimerController.SetMinutesAsync(SelectedPlayer?.PlayerId, minutes);
 
     [RelayCommand]
-    public async Task SetSleepTimerEndOfTrackAsync()
-    {
-        if (SelectedPlayer is null)
-        {
-            return;
-        }
-
-        var playerId = SelectedPlayer.PlayerId;
-        try
-        {
-            var expiresAt = await _service.SetSleepTimerAsync(playerId, mode: SleepTimerMode.EndOfItem);
-            ApplyServerSleepTimer(expiresAt, SleepTimerMode.EndOfItem);
-        }
-        catch (Exception ex)
-        {
-            SetStatusErrorOnUi($"Failed to set sleep timer: {ex.Message}");
-        }
-    }
+    public Task SetSleepTimerEndOfTrackAsync() =>
+        _sleepTimerController.SetEndOfTrackAsync(SelectedPlayer?.PlayerId);
 
     [RelayCommand]
-    public async Task CancelSleepTimerAsync()
-    {
-        if (SelectedPlayer is null)
-        {
-            ClearLocalSleepTimerState();
-            return;
-        }
+    public Task CancelSleepTimerAsync() =>
+        _sleepTimerController.CancelAsync(SelectedPlayer?.PlayerId);
 
-        var playerId = SelectedPlayer.PlayerId;
-        try
-        {
-            await _service.ClearSleepTimerAsync(playerId);
-            ClearLocalSleepTimerState();
-        }
-        catch (Exception ex)
-        {
-            SetStatusErrorOnUi($"Failed to cancel sleep timer: {ex.Message}");
-        }
-    }
+    private void ApplyServerSleepTimer(double? expiresAtUnixSeconds, SleepTimerMode? mode) =>
+        _sleepTimerController.ApplyServerState(expiresAtUnixSeconds, mode);
 
-    private void ApplyServerSleepTimer(double? expiresAtUnixSeconds, SleepTimerMode? mode)
-    {
-        var hasExpiry = expiresAtUnixSeconds is > 0;
-        var hasActiveMode = mode is SleepTimerMode.Duration or SleepTimerMode.EndOfItem or SleepTimerMode.EndOfChapter;
-
-        if (!hasExpiry && !hasActiveMode)
-        {
-            ClearLocalSleepTimerState();
-            return;
-        }
-
-        DateTimeOffset? deadline = null;
-        if (hasExpiry)
-        {
-            var candidate = DateTimeOffset.FromUnixTimeMilliseconds((long)Math.Round(expiresAtUnixSeconds!.Value * 1000.0));
-            if (candidate > DateTimeOffset.UtcNow || mode is SleepTimerMode.EndOfItem or SleepTimerMode.EndOfChapter)
-            {
-                deadline = candidate;
-            }
-            else
-            {
-                ClearLocalSleepTimerState();
-                return;
-            }
-        }
-
-        _sleepTimerMode = mode ?? (deadline.HasValue ? SleepTimerMode.Duration : null);
-        _sleepDeadlineUtc = deadline;
-        IsSleepTimerActive = true;
-        UpdateSleepTimerText();
-
-        if (_sleepDeadlineUtc.HasValue)
-        {
-            EnsureSleepTimerRunning();
-        }
-        else
-        {
-            _sleepTimer?.Stop();
-        }
-    }
-
-    private void ClearLocalSleepTimerState()
-    {
-        _sleepTimer?.Stop();
-        _sleepDeadlineUtc = null;
-        _sleepTimerMode = null;
-        IsSleepTimerActive = false;
-        SleepTimerText = string.Empty;
-    }
-
-    private void EnsureSleepTimerRunning()
-    {
-        if (Application.Current is null)
-        {
-            return;
-        }
-
-        if (_sleepTimer is null)
-        {
-            _sleepTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            _sleepTimer.Tick += OnSleepTimerTick;
-        }
-
-        _sleepTimer.Start();
-    }
-
-    private void OnSleepTimerTick(object? sender, EventArgs e)
-    {
-        if (_sleepDeadlineUtc is not { } deadline)
-        {
-            _sleepTimer?.Stop();
-            return;
-        }
-
-        var remaining = deadline - DateTimeOffset.UtcNow;
-        if (remaining <= TimeSpan.Zero)
-        {
-            // Music Assistant executes the actual stop on the server; just clear the local countdown display.
-            if (_sleepTimerMode is SleepTimerMode.EndOfItem or SleepTimerMode.EndOfChapter)
-            {
-                _sleepTimer?.Stop();
-                UpdateSleepTimerText();
-            }
-            else
-            {
-                ClearLocalSleepTimerState();
-            }
-            return;
-        }
-
-        UpdateSleepTimerText();
-    }
-
-    private void UpdateSleepTimerText()
-    {
-        if (_sleepTimerMode == SleepTimerMode.EndOfItem)
-        {
-            SleepTimerText = "End of track";
-            return;
-        }
-
-        if (_sleepTimerMode == SleepTimerMode.EndOfChapter)
-        {
-            SleepTimerText = "End of chapter";
-            return;
-        }
-
-        if (_sleepDeadlineUtc is not { } deadline)
-        {
-            SleepTimerText = string.Empty;
-            return;
-        }
-
-        var remaining = deadline - DateTimeOffset.UtcNow;
-        SleepTimerText = remaining > TimeSpan.Zero
-            ? TrackRowViewModel.FormatTime(remaining.TotalSeconds)
-            : "0:00";
-    }
+    private void ClearLocalSleepTimerState() =>
+        _sleepTimerController.ClearLocalState();
 
     [RelayCommand]
     private async Task NextAsync()
@@ -1426,10 +1260,8 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
         _playersById.Clear();
         Players.Clear();
 
-        _artworkColorCts?.Cancel();
-        _artworkColorCts?.Dispose();
-        _artworkColorCts = null;
-        _lastArtworkUrl = null;
+        _artworkPalette.Reset();
+        _lastWaveformTrackKey = null;
         _preferredPlayerId = null;
         _isUserSeeking = false;
         _elapsedAtLastSync = 0;
@@ -1456,27 +1288,18 @@ public sealed partial class PlaybackBarViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
-        _isDisposed = true;
-        CancelAllVolumeThrottles();
+        _volumeThrottle.Dispose();
+        _sleepTimerController.Dispose();
+        _artworkPalette.Dispose();
 
         _waveformCts?.Cancel();
         _waveformCts?.Dispose();
         _waveformCts = null;
 
-        _artworkColorCts?.Cancel();
-        _artworkColorCts?.Dispose();
-        _artworkColorCts = null;
-
         if (_progressTimer is not null)
         {
             _progressTimer.Stop();
             _progressTimer.Tick -= OnProgressTick;
-        }
-
-        if (_sleepTimer is not null)
-        {
-            _sleepTimer.Stop();
-            _sleepTimer.Tick -= OnSleepTimerTick;
         }
 
         DetachAllPlayerHandlers();
